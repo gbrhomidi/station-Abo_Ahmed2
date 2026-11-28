@@ -324,6 +324,14 @@ jobs:
           node ./stage4-debt-unification-regression-test.js
           node ./dashboard-reminder-throttle-test.js
 
+      # Keep the activity bridge contract regression executable in CI.
+      # Its PASS line is required evidence that this specific contract was tested.
+      - name: Run activity bridge contract regression
+        run: |
+          set -e
+          test -f ./activity-bridge-contract-regression-test.js
+          node ./activity-bridge-contract-regression-test.js
+
       # The viewport acceptance suite drives real Chromium through DevTools.
       # Ubuntu runner images do not guarantee a Chrome binary; install a pinned
       # stable browser explicitly instead of allowing a false-negative CI failure.
