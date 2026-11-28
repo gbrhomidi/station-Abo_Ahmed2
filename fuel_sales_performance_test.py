@@ -137,6 +137,8 @@ def setup_db(party_count=PARTY_COUNT, sale_count=SALE_COUNT):
             ON sales_transactions(station_id, customer_party_id, is_deleted, created_at);
         CREATE INDEX idx_fuel_sales_sale
             ON fuel_sales(sale_id);
+        CREATE INDEX idx_fuel_sales_deleted_id_sale
+            ON fuel_sales(is_deleted, id DESC, sale_id);
         CREATE INDEX idx_parties_station_type_deleted_name
             ON parties(station_id, party_type_id, is_deleted, commercial_name);
         ANALYZE;
@@ -256,8 +258,8 @@ def test_query_plans(db):
     fuel_text = " | ".join(fuel_plan).upper()
     customer_text = " | ".join(customer_plan).upper()
 
-    assert "IDX_SALES_STATION_CUSTOMER_DELETED_DATE" in fuel_text, fuel_text
-    assert "IDX_FUEL_SALES_SALE" in fuel_text, fuel_text
+    assert "IDX_FUEL_SALES_DELETED_ID_SALE" in fuel_text, fuel_text
+    assert "SEARCH S USING INTEGER PRIMARY KEY" in fuel_text, fuel_text
     assert "IDX_PARTIES_STATION_TYPE_DELETED_NAME" in customer_text, customer_text
     assert "SCAN FUEL_SALES" not in fuel_text, fuel_text
     assert "SCAN PARTIES" not in customer_text, customer_text

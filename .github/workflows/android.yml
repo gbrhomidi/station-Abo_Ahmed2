@@ -350,6 +350,7 @@ jobs:
           node ./vehicle-tracking-map-bridge-regression-test.js
           node ./delivery-map-regression-test.js
           python3 ./sqlite-query-plan-regression-test.py
+          python3 ./fuel_sales_performance_test.py
 
       - name: Verify reports, pagination and Fuel Readings contracts
         run: |

@@ -2753,6 +2753,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         """.trimIndent())
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_fuel_sales_station_date ON fuel_sales(station_id, sale_date, is_deleted)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_fuel_sales_sale ON fuel_sales(sale_id)")
+        // Fuel-sales pages filter soft-deleted rows and read newest rows first
+        // before joining the parent invoice. Keep this access path ordered in
+        // SQLite instead of scanning the complete fuel_sales table.
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_fuel_sales_deleted_id_sale ON fuel_sales(is_deleted, id DESC, sale_id)")
         db.execSQL("CREATE INDEX IF NOT EXISTS idx_fuel_sales_shift ON fuel_sales(shift_id, is_deleted)")
     }
 

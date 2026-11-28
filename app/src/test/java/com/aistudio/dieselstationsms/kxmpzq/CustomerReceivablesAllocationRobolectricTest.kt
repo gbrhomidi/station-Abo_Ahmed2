@@ -297,5 +297,95 @@ class CustomerReceivablesAllocationRobolectricTest {
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
     }
 
+    @Test
+    fun allocationRejectsNonFiniteNonPositiveAndDuplicateInvoiceAmountsWithoutWrites() {
+        val before = db.rawQuery("SELECT COUNT(*) FROM customer_payment_allocations", null)
+            .use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) }
+        listOf(Double.NaN, Double.POSITIVE_INFINITY, 0.0, -1.0).forEach { invalidAmount ->
+            assertTrue(runCatching {
+                db.beginTransaction()
+                try {
+                    CustomerReceivablesRepository.recordPaymentAllocations(
+                        db, 1, customerId.toInt(), paymentId, 1L,
+                        listOf(CustomerReceivablesRepository.PaymentAllocation(invoiceId, invalidAmount))
+                    )
+                    db.setTransactionSuccessful()
+                } finally {
+                    db.endTransaction()
+                }
+            }.isFailure)
+        }
+        assertTrue(runCatching {
+            db.beginTransaction()
+            try {
+                CustomerReceivablesRepository.recordPaymentAllocations(
+                    db, 1, customerId.toInt(), paymentId, 1L,
+                    listOf(
+                        CustomerReceivablesRepository.PaymentAllocation(invoiceId, 0.01),
+                        CustomerReceivablesRepository.PaymentAllocation(invoiceId, 0.01)
+                    )
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }.isFailure)
+        assertEquals(before, db.rawQuery("SELECT COUNT(*) FROM customer_payment_allocations", null)
+            .use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
+    }
+
+    @Test
+    fun allocationRejectsCashInvoiceAndCrossStationInvoiceScopeMismatch() {
+        val cashInvoiceId = db.insertOrThrow("sales_transactions", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("sale_code", "CASH-INVOICE-${UUID.randomUUID().toString().take(8)}")
+            put("invoice_number", "CASH-INVOICE-${UUID.randomUUID().toString().take(8)}")
+            put("station_id", 1); put("shift_id", 1); put("customer_party_id", customerId)
+            put("subtotal", 20.0); put("gross_amount", 20.0); put("net_amount", 20.0)
+            put("payment_method", "cash"); put("payment_status", "pending")
+            put("paid_amount", 0.0); put("remaining_amount", 20.0)
+            put("status", "completed"); put("cashier_id", 1); put("is_deleted", 0)
+        })
+        assertTrue(runCatching {
+            db.beginTransaction()
+            try {
+                CustomerReceivablesRepository.recordPaymentAllocations(
+                    db, 1, customerId.toInt(), paymentId, 1L,
+                    listOf(CustomerReceivablesRepository.PaymentAllocation(cashInvoiceId, 1.0))
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }.isFailure)
+
+        val crossStationInvoiceId = db.insertOrThrow("sales_transactions", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("sale_code", "OTHER-STATION-${UUID.randomUUID().toString().take(8)}")
+            put("invoice_number", "OTHER-STATION-${UUID.randomUUID().toString().take(8)}")
+            put("station_id", 2); put("shift_id", 1); put("customer_party_id", customerId)
+            put("subtotal", 20.0); put("gross_amount", 20.0); put("net_amount", 20.0)
+            put("payment_method", "credit"); put("payment_status", "pending")
+            put("paid_amount", 0.0); put("remaining_amount", 20.0)
+            put("status", "completed"); put("cashier_id", 1); put("is_deleted", 0)
+        })
+        assertTrue(runCatching {
+            db.beginTransaction()
+            try {
+                CustomerReceivablesRepository.recordPaymentAllocations(
+                    db, 1, customerId.toInt(), paymentId, 1L,
+                    listOf(CustomerReceivablesRepository.PaymentAllocation(crossStationInvoiceId, 1.0))
+                )
+                db.setTransactionSuccessful()
+            } finally {
+                db.endTransaction()
+            }
+        }.isFailure)
+        assertEquals(1, db.rawQuery(
+            "SELECT COUNT(*) FROM customer_payment_allocations WHERE payment_id=?",
+            arrayOf(paymentId.toString())
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getInt(0) })
+    }
+
 
 }
