@@ -47,6 +47,14 @@ const bridge = {
     calls.push({ method: 'getEmployeePaymentOperators' });
     return JSON.stringify({ success: true, data: [{ id: 5, username: 'sami', full_name: 'Sami', full_name_ar: 'سامي المشغل', status: 'active' }] });
   },
+  getActiveCashBoxes() {
+    calls.push({ method: 'getActiveCashBoxes' });
+    return JSON.stringify({ success: true, data: [{ id: 21, box_name_ar: 'الصندوق الرئيسي', current_balance: 5000, status: 'active' }] });
+  },
+  getBankAccounts() {
+    calls.push({ method: 'getBankAccounts' });
+    return JSON.stringify({ success: true, data: [{ id: 31, account_name_ar: 'حساب البنك', status: 'active' }] });
+  },
   saveEmployeePaymentRecord(json) {
     savedPayment = JSON.parse(json);
     calls.push({ method: 'saveEmployeePaymentRecord', params: savedPayment });
@@ -93,6 +101,8 @@ async function run() {
   await pause();
   assert.equal(window.document.querySelector('#employee_id option[value="7"]')?.textContent, 'أحمد الموظف');
   assert.equal(window.document.querySelector('#operator option[value="5"]')?.textContent, 'سامي المشغل');
+  assert.equal(window.document.querySelector('#cash_box_id option[value="21"]')?.textContent.includes('الصندوق الرئيسي'), true);
+  assert.equal(window.document.querySelector('#bank_account_id option[value="31"]')?.textContent, 'حساب البنك');
   window.openEmployeePicker();
   await pause();
   window.document.querySelector('#employeePickerOverlay [data-emp-id="7"]').click();
@@ -106,6 +116,27 @@ async function run() {
   assert.equal(savedPayment.type, 'salary', 'form maps payment type to employee_payments.type');
   assert.equal(savedPayment.date, '2026-11-28', 'form maps payment date to employee_payments.date');
   assert.equal(savedPayment.operator, '5');
+  assert.equal(savedPayment.status, 'pending');
+  assert.equal(savedPayment.cash_box_id, 0, 'an unpaid payment carries no cash source or cash movement');
+  assert.equal(savedPayment.bank_account_id, 0);
+
+  window.document.getElementById('newBtn').click();
+  await pause();
+  window.document.getElementById('employee_id').value = '7';
+  window.document.getElementById('payment_type').value = 'bonus';
+  window.document.getElementById('amount').value = '25';
+  window.document.getElementById('status').value = 'paid';
+  window.document.getElementById('status').dispatchEvent(new window.Event('change'));
+  window.document.getElementById('cash_box_id').value = '21';
+  window.document.getElementById('payment_reference').value = 'BONUS-2026-01';
+  window.document.getElementById('saveBtn').click();
+  await pause();
+  await pause();
+  assert.equal(savedPayment.status, 'paid');
+  assert.equal(savedPayment.type, 'bonus');
+  assert.equal(savedPayment.cash_box_id, 21, 'paid payment carries its selected station cash source');
+  assert.equal(savedPayment.bank_account_id, 0);
+  assert.equal(savedPayment.reference, 'BONUS-2026-01');
 
   window.document.getElementById('reportBtn').click();
   window.document.getElementById('runSummaryReport').click();

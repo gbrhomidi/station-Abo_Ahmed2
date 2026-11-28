@@ -1113,6 +1113,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         addColumn("employees", "other_deductions", "REAL DEFAULT 0")
         ensureEmployeeHrSchema(db)
         addColumn("payroll", "station_id", "INTEGER")
+        addColumn("payroll", "journal_entry_id", "INTEGER")
         addColumn("employee_payments", "uuid", "TEXT")
         addColumn("employee_payments", "station_id", "INTEGER")
         addColumn("employee_payments", "payroll_id", "INTEGER")
@@ -16576,6 +16577,62 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         } finally { dbLock.unlock() }
     }
 
+    /** Post a payroll accrual once; later salary payments debit accrued payroll, not expense. */
+    fun postPayrollAccrual(payrollId: Long, stationScopeId: Int, actorId: Long): Long {
+        require(payrollId > 0 && stationScopeId > 0 && actorId > 0) { "معرف المسيرة أو نطاقها غير صالح" }
+        dbLock.lock()
+        return try {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                var code=""; var periodEnd=""; var status=""; var linkedId=0L
+                db.rawQuery("SELECT payroll_code,period_end,status,COALESCE(journal_entry_id,0) FROM payroll WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
+                    require(c.moveToFirst()) { "مسيرة الرواتب غير موجودة ضمن المحطة" }
+                    code=c.getString(0).orEmpty(); periodEnd=c.getString(1).orEmpty(); status=c.getString(2).orEmpty(); linkedId=c.getLong(3)
+                }
+                val existing=db.rawQuery("SELECT id FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=? AND is_deleted=0",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c -> if(c.moveToFirst()) c.getLong(0) else 0L }
+                if(existing>0) {
+                    require(linkedId==0L || linkedId==existing) { "رابط القيد لا يطابق القيد المرحل" }
+                    db.execSQL("UPDATE payroll SET journal_entry_id=?,status='approved',approved_by=COALESCE(approved_by,?),approved_at=COALESCE(approved_at,?),updated_at=? WHERE id=? AND station_id=?",arrayOf(existing,actorId,getCurrentDateTime(),getCurrentDateTime(),payrollId,stationScopeId))
+                    db.setTransactionSuccessful(); return existing
+                }
+                require(linkedId==0L) { "المسيرة مرتبطة بقيد مفقود؛ يلزم فحص السجل" }
+                require(status in setOf("calculated","approved")) { "لا يمكن ترحيل مسيرة بهذه الحالة: $status" }
+                val sums=mutableMapOf<String,Double>()
+                fun sum(key:String,value:Double) { val v=financialMoney(value); require(v>=0) { "مكون راتب سالب غير صالح" }; sums[key]=financialMoney((sums[key]?:0.0)+v) }
+                var itemCount=0
+                db.rawQuery("""SELECT pi.basic_salary,pi.housing_allowance,pi.transport_allowance,pi.food_allowance,pi.overtime_pay,pi.bonus,pi.other_earnings,pi.total_earnings,pi.absence_deduction,pi.late_deduction,pi.insurance,pi.tax,pi.loan_deduction,pi.other_deductions,pi.total_deductions,pi.net_salary FROM payroll_items pi JOIN employees e ON e.id=pi.employee_id WHERE pi.payroll_id=? AND e.station_id=? AND e.is_deleted=0 ORDER BY pi.id""",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
+                    while(c.moveToNext()) {
+                        itemCount++
+                        val earningParts=(0..6).map { financialMoney(c.getDouble(it)) }
+                        val earnings=financialMoney(c.getDouble(7)); val deductions=(8..13).map { financialMoney(c.getDouble(it)) }
+                        val totalDeductions=financialMoney(c.getDouble(14)); val net=financialMoney(c.getDouble(15))
+                        require(earningParts.sumOf{it}.let(::financialMoney)==earnings) { "تفاصيل الأرباح لا تطابق إجمالي الموظف" }
+                        require(deductions.sumOf{it}.let(::financialMoney)==totalDeductions && financialMoney(earnings-totalDeductions)==net) { "تفاصيل الخصومات أو صافي الموظف غير متوازنة" }
+                        sum("salary",earningParts[0]+earningParts[4]); sum("allowance",earningParts[1]+earningParts[2]+earningParts[3]); sum("bonus",earningParts[5]+earningParts[6])
+                        sum("wage_reduction",deductions[0]+deductions[1]); sum("withholding",deductions[2]+deductions[3]+deductions[5]); sum("loan",deductions[4]); sum("net",net)
+                    }
+                }
+                require(itemCount>0) { "لا تحتوي المسيرة على بنود رواتب صالحة" }
+                val debit=financialMoney((sums["salary"]?:0.0)+(sums["allowance"]?:0.0)+(sums["bonus"]?:0.0))
+                val credit=financialMoney((sums["net"]?:0.0)+(sums["wage_reduction"]?:0.0)+(sums["withholding"]?:0.0)+(sums["loan"]?:0.0))
+                require(debit>0 && debit==credit) { "إجمالي مسيرة الرواتب غير متوازن؛ لم يُرحل القيد" }
+                val lines=mutableListOf<Triple<Long,Double,Double>>()
+                fun addLine(account:String,type:String,label:String,dr:Double,cr:Double) { if(dr>0 || cr>0) lines+=Triple(findEmployeePaymentAccount(db,account,type,label),financialMoney(dr),financialMoney(cr)) }
+                addLine("6110","expense","الرواتب والأجور",sums["salary"]?:0.0,0.0)
+                addLine("6150","expense","تخفيضات مصروف الأجور للغياب والتأخير",0.0,sums["wage_reduction"]?:0.0)
+                addLine("6120","expense","البدلات والمزايا",sums["allowance"]?:0.0,0.0)
+                addLine("6140","expense","مكافآت الموظفين",sums["bonus"]?:0.0,0.0)
+                addLine("2210","liability","الرواتب والأجور المستحقة",0.0,sums["net"]?:0.0)
+                addLine("1241","asset","سلف العاملين",0.0,sums["loan"]?:0.0)
+                addLine("2620","liability","استقطاعات العاملين المحتجزة",0.0,sums["withholding"]?:0.0)
+                val journalId=postFinanceJournalLines(db,stationScopeId,actorId,"payroll","payroll",payrollId,code,"استحقاق مسيرة الرواتب $code للفترة المنتهية $periodEnd",lines,periodEnd)
+                db.execSQL("UPDATE payroll SET journal_entry_id=?,status='approved',approved_by=?,approved_at=?,updated_at=? WHERE id=? AND station_id=?",arrayOf(journalId,actorId,getCurrentDateTime(),getCurrentDateTime(),payrollId,stationScopeId))
+                require(db.rawQuery("SELECT 1 FROM payroll WHERE id=? AND station_id=? AND journal_entry_id=? AND status='approved'",arrayOf(payrollId.toString(),stationScopeId.toString(),journalId.toString())).use{it.moveToFirst()}) { "تعذر ربط قيد الاستحقاق بالمسيرة" }
+                db.setTransactionSuccessful(); journalId
+            } finally { db.endTransaction() }
+        } finally { dbLock.unlock() }
+    }
     fun getPayrollPage(data: JSONObject, stationScopeId: Int): JSONObject {
         require(stationScopeId > 0) { "معرف المحطة مطلوب" }
         val limit=data.optInt("limit",50).coerceIn(1,100); val offset=data.optInt("offset",0).coerceAtLeast(0)
@@ -16590,47 +16647,245 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         return module010Page(rows,total,limit,offset)
     }
 
-    private fun findSalaryExpenseAccount(db: SQLiteDatabase): Long {
-        return db.rawQuery("SELECT id FROM accounts WHERE account_type='expense' AND is_active=1 AND is_deleted=0 AND (account_category LIKE '%salary%' OR account_category LIKE '%payroll%' OR account_name LIKE '%salary%' OR account_name_ar LIKE '%رواتب%' OR account_name_ar LIKE '%أجور%') ORDER BY id LIMIT 1",null).use{c->if(c.moveToFirst())c.getLong(0)else db.rawQuery("SELECT id FROM accounts WHERE account_type='expense' AND is_active=1 AND is_deleted=0 ORDER BY id LIMIT 1",null).use{c->require(c.moveToFirst()){ "لا يوجد حساب مصروفات للرواتب" };c.getLong(0)}}
+    private fun findEmployeePaymentAccount(db: SQLiteDatabase, code: String, expectedType: String, label: String): Long {
+        val accountId = db.rawQuery(
+            "SELECT id FROM accounts WHERE account_code=? AND account_type=? AND is_active=1 AND is_deleted=0",
+            arrayOf(code, expectedType)
+        ).use { c ->
+            require(c.moveToFirst()) { "حساب $label ($code) غير موجود أو غير نشط؛ أوقف الترحيل وراجع دليل الحسابات" }
+            val id = c.getLong(0)
+            require(!c.moveToNext()) { "رمز حساب $label مكرر في دليل الحسابات" }
+            id
+        }
+        requireActiveLeafAccount(db, accountId, setOf(expectedType))
+        return accountId
     }
 
+    private fun hasPostedPayrollAccrual(db: SQLiteDatabase, payrollId: Long, stationId: Int): Boolean =
+        db.rawQuery(
+            "SELECT 1 FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=? AND status='posted' AND is_deleted=0 LIMIT 1",
+            arrayOf(payrollId.toString(), stationId.toString())
+        ).use { it.moveToFirst() }
+
+    /** One financial writer for both the Android bridge and the employee-payments screen. */
     fun addEmployeePaymentTyped(data: JSONObject, stationScopeId: Int, actorId: Long): Long {
         require(stationScopeId > 0 && actorId > 0L) { "نطاق المحطة والمستخدم مطلوبان" }
-        val employeeId=data.optLong("employee_id",0L); val amount=data.optDouble("amount",Double.NaN); val cashBoxId=data.optLong("cash_box_id",0L); val bankId=data.optLong("bank_account_id",0L); val payrollId=data.optLong("payroll_id",0L)
-        require(employeeId>0 && amount.isFinite() && amount>0.0) { "الموظف والمبلغ مطلوبان" }; require((cashBoxId>0L) xor (bankId>0L)) { "حدد صندوقاً أو حساباً بنكياً واحداً" }
-        dbLock.lock(); return try { val db=writableDatabase;db.beginTransaction();try{
-            require(db.rawQuery("SELECT 1 FROM employees WHERE id=? AND station_id=? AND is_deleted=0",arrayOf(employeeId.toString(),stationScopeId.toString())).use{it.moveToFirst()}){"الموظف خارج نطاق المحطة"}
-            if(payrollId>0){
-                var payrollItemId=0L; var netSalary=0.0; var paidAmount=0.0
-                db.rawQuery("SELECT pi.id, pi.net_salary, pi.paid_amount FROM payroll_items pi JOIN payroll p ON p.id=pi.payroll_id WHERE pi.payroll_id=? AND pi.employee_id=? AND p.station_id=? AND p.is_deleted=0",arrayOf(payrollId.toString(),employeeId.toString(),stationScopeId.toString())).use{c->require(c.moveToFirst()){"مسيرة الرواتب غير مرتبطة بالموظف"};payrollItemId=c.getLong(0);netSalary=c.getDouble(1);paidAmount=c.getDouble(2)}
-                require(amount <= netSalary-paidAmount+0.000001){"المبلغ يتجاوز المتبقي من الراتب"}
-            }
-            if(cashBoxId>0){val bal=db.rawQuery("SELECT current_balance FROM cash_boxes WHERE id=? AND station_id=? AND status='active' AND is_deleted=0",arrayOf(cashBoxId.toString(),stationScopeId.toString())).use{if(it.moveToFirst())it.getDouble(0)else throw IllegalArgumentException("الصندوق غير متاح")};require(bal>=amount){"رصيد الصندوق غير كافٍ"};db.update("cash_boxes",ContentValues().apply{put("current_balance",bal-amount)},"id=?",arrayOf(cashBoxId.toString()));db.insertOrThrow("cash_movements",null,ContentValues().apply{put("uuid",UUID.randomUUID().toString());put("cash_box_id",cashBoxId);put("movement_type","out");put("amount",amount);put("balance_before",bal);put("balance_after",bal-amount);put("description","دفع موظف");put("created_by",actorId);put("created_at",getCurrentDateTime())})}
-            if(bankId>0){val bal=db.rawQuery("SELECT current_balance FROM bank_accounts WHERE id=? AND station_id=? AND status='active' AND is_deleted=0",arrayOf(bankId.toString(),stationScopeId.toString())).use{if(it.moveToFirst())it.getDouble(0)else throw IllegalArgumentException("الحساب البنكي غير متاح")};require(bal>=amount){"رصيد الحساب البنكي غير كافٍ"};db.update("bank_accounts",ContentValues().apply{put("current_balance",bal-amount)},"id=?",arrayOf(bankId.toString()))}
-            val id=db.insertOrThrow("employee_payments",null,ContentValues().apply{put("uuid",UUID.randomUUID().toString());put("employee_id",employeeId);put("station_id",stationScopeId);if(payrollId>0)put("payroll_id",payrollId);put("amount",amount);put("type",data.optString("type","salary"));put("description",data.optString("description",""));put("payment_method",if(cashBoxId>0)"cash" else "bank_transfer");if(cashBoxId>0)put("cash_box_id",cashBoxId);if(bankId>0)put("bank_account_id",bankId);put("status","completed");put("reference",data.optString("reference",""));put("notes",data.optString("notes",""));put("operator",actorId.toString());put("created_at",getCurrentDateTime());put("date",getCurrentDateTime());put("is_deleted",0)})
-            val debitAccount=findSalaryExpenseAccount(db); val creditAccount=findSettlementAccount(db,cashBoxId,bankId)
-            val journalId=postFinanceJournal(db,stationScopeId,actorId,"payroll","employee_payment",id,data.optString("reference","EMP-PAY-$id"),"قيد دفعة موظف #$id",debitAccount,creditAccount,amount)
-            db.update("employee_payments",ContentValues().apply{put("journal_entry_id",journalId)},"id=?",arrayOf(id.toString()))
-            if(payrollId>0){
-                val updated=db.compileStatement("UPDATE payroll_items SET paid_amount=paid_amount+?, payment_status=CASE WHEN paid_amount+? >= net_salary THEN 'paid' ELSE 'pending' END, paid_at=? WHERE payroll_id=? AND employee_id=? AND paid_amount+? <= net_salary+0.000001").apply{bindDouble(1,amount);bindDouble(2,amount);bindString(3,getCurrentDateTime());bindLong(4,payrollId);bindLong(5,employeeId);bindDouble(6,amount)}.executeUpdateDelete()
-                require(updated==1){"تعذر تحديث حالة راتب الموظف"}
-            }
-            db.setTransactionSuccessful();id
-        }finally{db.endTransaction()}}finally{dbLock.unlock()}}
-
-    fun reverseEmployeePaymentRecord(id: Long, stationScopeId: Int, actorId: Long, reason: String): Int {
-        require(id>0&&stationScopeId>0&&actorId>0){"بيانات دفعة الموظف غير صالحة"};val db=writableDatabase;db.beginTransaction()
+        val employeeId = data.optLong("employee_id", 0L)
+        require(employeeId > 0L) { "الموظف مطلوب" }
+        val amount = financialMoney(data.optDouble("amount", Double.NaN))
+        require(amount > 0.0) { "مبلغ الدفعة يجب أن يكون أكبر من صفر" }
+        val type = data.optString("type", "salary").trim().lowercase(Locale.ROOT)
+        require(type in setOf("salary", "advance", "bonus", "deduction", "penalty", "allowance", "other")) { "نوع دفعة الموظف غير مدعوم" }
+        val requestedStatus = data.optString("status", "completed").trim().lowercase(Locale.ROOT)
+        val status = when (requestedStatus) {
+            "paid", "completed" -> "completed"
+            "pending", "under_review", "rejected" -> requestedStatus
+            else -> throw IllegalArgumentException("حالة دفعة الموظف غير مدعومة")
+        }
+        val payrollId = data.optLong("payroll_id", 0L)
+        val isDeduction = type == "deduction" || type == "penalty"
+        val cashBoxId = data.optLong("cash_box_id", 0L)
+        val bankId = data.optLong("bank_account_id", 0L)
+        val reference = data.optString("reference", "").trim()
+        require(!(cashBoxId > 0L && bankId > 0L)) { "اختر الصندوق أو الحساب البنكي فقط" }
+        if (status == "completed" && !isDeduction) {
+            require((cashBoxId > 0L) xor (bankId > 0L)) { "لا يمكن تسجيل دفعة مدفوعة دون تحديد صندوق أو حساب بنكي واحد صالح" }
+            require(reference.isNotBlank()) { "المرجع مطلوب للدفعات المدفوعة لمنع التكرار" }
+        }
+        if (status == "completed" && isDeduction) require(reference.isNotBlank()) { "المرجع مطلوب للخصم المرحّل لمنع التكرار" }
+        if (isDeduction) require(cashBoxId <= 0L && bankId <= 0L) { "الخصم تسوية غير نقدية؛ لا تحدد صندوقاً أو حساباً بنكياً" }
+        dbLock.lock()
         return try {
-            val row=db.rawQuery("SELECT amount,cash_box_id,bank_account_id,journal_entry_id,status FROM employee_payments WHERE id=? AND station_id=? AND is_deleted=0",arrayOf(id.toString(),stationScopeId.toString())).use{c->require(c.moveToFirst()){ "دفعة الموظف غير موجودة" };JSONObject().apply{put("amount",c.getDouble(0));put("cash_box_id",c.getLong(1));put("bank_account_id",c.getLong(2));put("journal_entry_id",c.getLong(3));put("status",c.getString(4))}}
-            require(row.optString("status")=="completed"){"لا يمكن عكس دفعة موظف غير مكتملة"};val amount=row.optDouble("amount");val cash=row.optLong("cash_box_id");val bank=row.optLong("bank_account_id")
-            if(cash>0){val before=db.rawQuery("SELECT current_balance FROM cash_boxes WHERE id=? AND station_id=? AND is_deleted=0",arrayOf(cash.toString(),stationScopeId.toString())).use{c->require(c.moveToFirst()){ "الصندوق غير موجود" };c.getDouble(0)};val after=before+amount;db.update("cash_boxes",ContentValues().apply{put("current_balance",after)},"id=? AND station_id=? AND is_deleted=0",arrayOf(cash.toString(),stationScopeId.toString()));db.insertOrThrow("cash_movements",null,ContentValues().apply{put("uuid",UUID.randomUUID().toString());put("cash_box_id",cash);put("movement_type","in");put("amount",amount);put("balance_before",before);put("balance_after",after);put("description","عكس دفعة موظف #$id: ${reason.trim()}");put("reference_type","employee_payment_reversal");put("reference_id",id);put("created_by",actorId);put("created_at",getCurrentDateTime())})}
-            if(bank>0){val before=db.rawQuery("SELECT current_balance FROM bank_accounts WHERE id=? AND station_id=? AND is_deleted=0",arrayOf(bank.toString(),stationScopeId.toString())).use{c->require(c.moveToFirst()){ "الحساب البنكي غير موجود" };c.getDouble(0)};val after=before+amount;db.update("bank_accounts",ContentValues().apply{put("current_balance",after)},"id=? AND station_id=? AND is_deleted=0",arrayOf(bank.toString(),stationScopeId.toString()));insertBankLedgerEntry(db,bank,"employee_payment_reversal",id,id.toString(),amount,0.0,"عكس دفعة موظف",actorId)}
-            val journal=row.optLong("journal_entry_id");if(journal>0)reverseJournalEntryWithinTransaction(db,journal,reason.ifBlank{"عكس دفعة الموظف"},actorId,stationScopeId)
-            val changed=db.update("employee_payments",ContentValues().apply{put("status","reversed");put("notes",reason.trim());put("updated_by",actorId);put("updated_at",getCurrentDateTime())},"id=? AND station_id=? AND is_deleted=0",arrayOf(id.toString(),stationScopeId.toString()))
-            db.setTransactionSuccessful();changed
-        }finally{db.endTransaction()}
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.rawQuery(
+                    "SELECT 1 FROM employees WHERE id=? AND station_id=? AND status='active' AND is_deleted=0 LIMIT 1",
+                    arrayOf(employeeId.toString(), stationScopeId.toString())
+                ).use { require(it.moveToFirst()) { "الموظف غير نشط أو خارج نطاق المحطة" } }
+                if (reference.isNotEmpty()) {
+                    val existing = db.rawQuery(
+                        "SELECT id,amount,type FROM employee_payments WHERE station_id=? AND employee_id=? AND reference=? AND is_deleted=0 LIMIT 1",
+                        arrayOf(stationScopeId.toString(), employeeId.toString(), reference)
+                    ).use { c -> if (!c.moveToFirst()) null else Triple(c.getLong(0), c.getDouble(1), c.getString(2)) }
+                    if (existing != null) {
+                        require(financialMoney(existing.second) == amount && existing.third == type) { "رقم المرجع مستخدم مسبقاً لدفعة مختلفة" }
+                        db.setTransactionSuccessful()
+                        return existing.first
+                    }
+                }
+                var payrollItemId = 0L
+                var payrollNet = 0.0
+                var payrollPaid = 0.0
+                if (payrollId > 0L) {
+                    db.rawQuery(
+                        "SELECT pi.id,pi.net_salary,pi.paid_amount FROM payroll_items pi JOIN payroll p ON p.id=pi.payroll_id WHERE pi.payroll_id=? AND pi.employee_id=? AND p.station_id=? AND p.is_deleted=0 LIMIT 1",
+                        arrayOf(payrollId.toString(), employeeId.toString(), stationScopeId.toString())
+                    ).use { c ->
+                        require(c.moveToFirst()) { "مسيرة الرواتب غير مرتبطة بهذا الموظف أو المحطة" }
+                        payrollItemId = c.getLong(0); payrollNet = financialMoney(c.getDouble(1)); payrollPaid = financialMoney(c.getDouble(2))
+                    }
+                    if (status == "completed" && (type == "salary" || isDeduction)) {
+                        require(hasPostedPayrollAccrual(db, payrollId, stationScopeId)) { "لا يمكن صرف أو تسوية راتب/خصم مرتبط دون قيد استحقاق مرحل للمسيرة" }
+                        require(financialMoney(payrollPaid + amount) <= payrollNet) { "المبلغ يتجاوز المتبقي من صافي مسيرة الرواتب" }
+                    }
+                } else require(!isDeduction || status != "completed") { "اربط الخصم بمسيرة رواتب حتى يُسوى الاستحقاق الصحيح دون حركة نقدية" }
+
+                val id = db.insertOrThrow("employee_payments", null, ContentValues().apply {
+                    put("uuid", UUID.randomUUID().toString()); put("employee_id", employeeId); put("station_id", stationScopeId)
+                    if (payrollId > 0L) put("payroll_id", payrollId)
+                    put("amount", amount); put("type", type); put("description", data.optString("description", ""))
+                    put("payment_method", if (cashBoxId > 0L) "cash" else if (bankId > 0L) "bank_transfer" else "non_cash")
+                    if (cashBoxId > 0L) put("cash_box_id", cashBoxId)
+                    if (bankId > 0L) put("bank_account_id", bankId)
+                    put("status", status); put("reference", reference); put("notes", data.optString("notes", ""))
+                    put("period_from", data.optString("period_from", "")); put("period_to", data.optString("period_to", ""))
+                    put("operator", actorId.toString()); put("date", data.optString("date").trim().ifBlank { getCurrentDate() })
+                    put("created_at", getCurrentDateTime()); put("updated_at", getCurrentDateTime()); put("created_by", actorId); put("is_deleted", 0)
+                })
+                if (status == "completed") {
+                    val employeeName = db.rawQuery("SELECT COALESCE(NULLIF(full_name_ar,''),full_name) FROM employees WHERE id=? AND station_id=?", arrayOf(employeeId.toString(), stationScopeId.toString())).use { c -> if (c.moveToFirst()) c.getString(0).orEmpty() else "" }
+                    val label = "دفعة موظف #$id — $employeeName — $type"
+                    val debitAccount: Long
+                    val creditAccount: Long
+                    if (isDeduction) {
+                        require(payrollId > 0L && hasPostedPayrollAccrual(db, payrollId, stationScopeId)) { "لا يمكن ترحيل خصم مكتمل دون قيد استحقاق مرحل لمسيرة الرواتب" }
+                        debitAccount = findEmployeePaymentAccount(db, "2210", "liability", "الرواتب والأجور المستحقة")
+                        creditAccount = if (data.optString("deduction_reason", "salary_reduction") == "advance_repayment")
+                            findEmployeePaymentAccount(db, "1241", "asset", "سلف العاملين")
+                        else findEmployeePaymentAccount(db, "6110", "expense", "الرواتب والأجور")
+                    } else {
+                        creditAccount = findSettlementAccount(db, cashBoxId, bankId)
+                        debitAccount = when (type) {
+                            "salary" -> if (payrollId > 0L && hasPostedPayrollAccrual(db, payrollId, stationScopeId))
+                                findEmployeePaymentAccount(db, "2210", "liability", "الرواتب والأجور المستحقة")
+                            else findEmployeePaymentAccount(db, "6110", "expense", "الرواتب والأجور")
+                            "advance" -> findEmployeePaymentAccount(db, "1241", "asset", "سلف العاملين")
+                            "bonus" -> findEmployeePaymentAccount(db, "6140", "expense", "مكافآت الموظفين")
+                            "allowance" -> findEmployeePaymentAccount(db, "6120", "expense", "البدلات والمزايا")
+                            "other" -> throw IllegalArgumentException("لا يوجد حساب مخصص لنوع الدفعة الأخرى؛ صنّفها كراتب أو بدل أو مكافأة أولاً")
+                            else -> throw IllegalArgumentException("نوع الدفعة لا ينشئ حركة صرف")
+                        }
+                    }
+                    val journalId = postFinanceJournalLines(
+                        db, stationScopeId, actorId, "payroll", "employee_payment", id,
+                        reference.ifBlank { "EMP-PAY-$id" }, label,
+                        listOf(Triple(debitAccount, amount, 0.0), Triple(creditAccount, 0.0, amount))
+                    )
+                    require(db.update("employee_payments", ContentValues().apply { put("journal_entry_id", journalId) }, "id=? AND station_id=?", arrayOf(id.toString(), stationScopeId.toString())) == 1) { "تعذر ربط القيد بدفعة الموظف" }
+                    if (!isDeduction && cashBoxId > 0L) {
+                        val before = db.rawQuery("SELECT current_balance FROM cash_boxes WHERE id=? AND station_id=? AND status='active' AND is_deleted=0", arrayOf(cashBoxId.toString(), stationScopeId.toString())).use { c -> require(c.moveToFirst()) { "الصندوق غير متاح أو خارج المحطة" }; financialMoney(c.getDouble(0)) }
+                        require(before >= amount) { "رصيد الصندوق غير كافٍ" }
+                        val after = financialMoney(before - amount)
+                        require(db.update("cash_boxes", ContentValues().apply { put("current_balance", after); put("updated_at", getCurrentDateTime()) }, "id=? AND station_id=? AND status='active' AND is_deleted=0", arrayOf(cashBoxId.toString(), stationScopeId.toString())) == 1) { "تعذر تحديث رصيد الصندوق" }
+                        require(!db.rawQuery("SELECT 1 FROM cash_movements WHERE reference_type='employee_payment' AND reference_id=? AND is_deleted=0 LIMIT 1", arrayOf(id.toString())).use { it.moveToFirst() }) { "حركة الصندوق موجودة مسبقاً لهذه الدفعة" }
+                        db.insertOrThrow("cash_movements", null, ContentValues().apply {
+                            put("uuid", UUID.randomUUID().toString()); put("cash_box_id", cashBoxId); put("movement_type", "out"); put("amount", amount)
+                            put("balance_before", before); put("balance_after", after); put("description", label)
+                            put("reference_type", "employee_payment"); put("reference_id", id); put("created_by", actorId.toString()); put("created_at", getCurrentDateTime()); put("is_deleted", 0)
+                        })
+                    } else if (!isDeduction && bankId > 0L) {
+                        val before = db.rawQuery("SELECT current_balance FROM bank_accounts WHERE id=? AND station_id=? AND status='active' AND is_deleted=0", arrayOf(bankId.toString(), stationScopeId.toString())).use { c -> require(c.moveToFirst()) { "الحساب البنكي غير متاح أو خارج المحطة" }; financialMoney(c.getDouble(0)) }
+                        require(before >= amount) { "الرصيد البنكي المتاح غير كافٍ" }
+                        val after = financialMoney(before - amount)
+                        require(db.update("bank_accounts", ContentValues().apply { put("current_balance", after); put("updated_at", getCurrentDateTime()) }, "id=? AND station_id=? AND status='active' AND is_deleted=0", arrayOf(bankId.toString(), stationScopeId.toString())) == 1) { "تعذر تحديث رصيد الحساب البنكي" }
+                        require(!db.rawQuery("SELECT 1 FROM bank_ledger WHERE bank_account_id=? AND transaction_type='employee_payment' AND transaction_id=? LIMIT 1", arrayOf(bankId.toString(), id.toString())).use { it.moveToFirst() }) { "حركة البنك موجودة مسبقاً لهذه الدفعة" }
+                        appendBankLedgerEntry(db, bankId, "employee_payment", id, reference.ifBlank { "EMP-PAY-$id" }, 0.0, amount, after, label, actorId)
+                    }
+                    if (payrollItemId > 0L && type == "salary") {
+                        val updated = db.compileStatement("UPDATE payroll_items SET paid_amount=paid_amount+?,payment_status=CASE WHEN paid_amount+?>=net_salary THEN 'paid' ELSE 'pending' END,paid_at=? WHERE id=? AND paid_amount+?<=net_salary").apply {
+                            bindDouble(1, amount); bindDouble(2, amount); bindString(3, getCurrentDateTime()); bindLong(4, payrollItemId); bindDouble(5, amount)
+                        }.executeUpdateDelete()
+                        require(updated == 1) { "تجاوز المبلغ المتبقي في مسيرة الرواتب أو تغير أثناء الصرف" }
+                        db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items WHERE payroll_id=? AND payment_status!='paid') THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=?", arrayOf(payrollId, getCurrentDateTime(), payrollId, stationScopeId))
+                    }
+                    if (isDeduction && payrollItemId > 0L) {
+                        val adjusted = db.compileStatement("UPDATE payroll_items SET net_salary=net_salary-?,total_deductions=total_deductions+?,payment_status=CASE WHEN paid_amount>=net_salary-? THEN 'paid' ELSE 'pending' END WHERE id=? AND net_salary-paid_amount>=?").apply {
+                            bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollItemId); bindDouble(5, amount)
+                        }.executeUpdateDelete()
+                        require(adjusted == 1) { "الخصم يتجاوز المتبقي غير المدفوع من مسيرة الرواتب" }
+                        db.execSQL("UPDATE payroll SET total_net_salary=MAX(0,total_net_salary-?),total_deductions=total_deductions+?,updated_at=? WHERE id=? AND station_id=?", arrayOf(amount, amount, getCurrentDateTime(), payrollId, stationScopeId))
+                    }
+                }
+                db.setTransactionSuccessful()
+                id
+            } finally { db.endTransaction() }
+        } finally { dbLock.unlock() }
     }
 
+    fun reverseEmployeePaymentRecord(id: Long, stationScopeId: Int, actorId: Long, reason: String): Int {
+        require(id > 0L && stationScopeId > 0 && actorId > 0L) { "بيانات دفعة الموظف غير صالحة" }
+        dbLock.lock()
+        return try {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                val row = db.rawQuery(
+                    "SELECT amount,cash_box_id,bank_account_id,journal_entry_id,status,payroll_id,employee_id,type FROM employee_payments WHERE id=? AND station_id=? AND is_deleted=0",
+                    arrayOf(id.toString(), stationScopeId.toString())
+                ).use { c ->
+                    require(c.moveToFirst()) { "دفعة الموظف غير موجودة" }
+                    JSONObject().apply {
+                        put("amount", c.getDouble(0)); put("cash_box_id", c.getLong(1)); put("bank_account_id", c.getLong(2));
+                        put("journal_entry_id", c.getLong(3)); put("status", c.getString(4)); put("payroll_id", c.getLong(5));
+                        put("employee_id", c.getLong(6)); put("type", c.getString(7))
+                    }
+                }
+                require(row.optString("status") in setOf("completed", "paid")) { "لا يمكن عكس دفعة موظف غير مكتملة أو معكوسة" }
+                val amount = financialMoney(row.optDouble("amount"))
+                val cash = row.optLong("cash_box_id"); val bank = row.optLong("bank_account_id")
+                require(!(cash > 0L && bank > 0L)) { "مرجع الصرف غير سليم؛ لا يمكن عكس الدفعة" }
+                require(row.optLong("journal_entry_id") > 0L) { "لا يوجد قيد محاسبي أصلي قابل للعكس؛ راجع الدفعة القديمة يدوياً" }
+                if (cash > 0L) {
+                    require(db.rawQuery("SELECT 1 FROM cash_movements WHERE cash_box_id=? AND reference_type='employee_payment' AND reference_id=? AND movement_type='out' AND is_deleted=0 LIMIT 1", arrayOf(cash.toString(), id.toString())).use { it.moveToFirst() }) {
+                        "لا توجد حركة صرف صندوق أصلية لهذه الدفعة؛ أوقف العكس لمنع تغيير رصيد غير متأثر"
+                    }
+                }
+                if (bank > 0L) {
+                    require(db.rawQuery("SELECT 1 FROM bank_ledger WHERE bank_account_id=? AND transaction_type='employee_payment' AND transaction_id=? LIMIT 1", arrayOf(bank.toString(), id.toString())).use { it.moveToFirst() }) {
+                        "لا توجد حركة صرف بنكية أصلية لهذه الدفعة؛ أوقف العكس لمنع تغيير رصيد غير متأثر"
+                    }
+                }
+                if (cash > 0L) {
+                    val before = db.rawQuery("SELECT current_balance FROM cash_boxes WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(cash.toString(), stationScopeId.toString())).use { c -> require(c.moveToFirst()) { "الصندوق غير موجود أو خارج المحطة" }; financialMoney(c.getDouble(0)) }
+                    val after = financialMoney(before + amount)
+                    require(db.update("cash_boxes", ContentValues().apply { put("current_balance", after); put("updated_at", getCurrentDateTime()) }, "id=? AND station_id=? AND is_deleted=0", arrayOf(cash.toString(), stationScopeId.toString())) == 1) { "تعذر إعادة المبلغ إلى الصندوق" }
+                    db.insertOrThrow("cash_movements", null, ContentValues().apply {
+                        put("uuid", UUID.randomUUID().toString()); put("cash_box_id", cash); put("movement_type", "in"); put("amount", amount)
+                        put("balance_before", before); put("balance_after", after); put("description", "عكس دفعة موظف #$id: ${reason.trim()}")
+                        put("reference_type", "employee_payment_reversal"); put("reference_id", id); put("created_by", actorId.toString()); put("created_at", getCurrentDateTime()); put("is_deleted", 0)
+                    })
+                }
+                if (bank > 0L) {
+                    val before = db.rawQuery("SELECT current_balance FROM bank_accounts WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(bank.toString(), stationScopeId.toString())).use { c -> require(c.moveToFirst()) { "الحساب البنكي غير موجود أو خارج المحطة" }; financialMoney(c.getDouble(0)) }
+                    val after = financialMoney(before + amount)
+                    require(db.update("bank_accounts", ContentValues().apply { put("current_balance", after); put("updated_at", getCurrentDateTime()) }, "id=? AND station_id=? AND is_deleted=0", arrayOf(bank.toString(), stationScopeId.toString())) == 1) { "تعذر إعادة المبلغ إلى البنك" }
+                    appendBankLedgerEntry(db, bank, "employee_payment_reversal", id, id.toString(), amount, 0.0, after, "عكس دفعة موظف #$id: ${reason.trim()}", actorId)
+                }
+                val journal = row.optLong("journal_entry_id")
+                if (journal > 0L) reverseJournalEntryWithinTransaction(db, journal, reason.ifBlank { "عكس دفعة الموظف" }, actorId, stationScopeId)
+                val payrollId = row.optLong("payroll_id")
+                if (payrollId > 0L && row.optString("type") == "salary") {
+                    val changedPayroll = db.compileStatement("UPDATE payroll_items SET paid_amount=MAX(0,paid_amount-?),payment_status=CASE WHEN MAX(0,paid_amount-?)>=net_salary THEN 'paid' ELSE 'pending' END,paid_at=CASE WHEN MAX(0,paid_amount-?)=0 THEN NULL ELSE paid_at END WHERE payroll_id=? AND employee_id=?").apply {
+                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollId); bindLong(5, row.optLong("employee_id"))
+                    }.executeUpdateDelete()
+                    require(changedPayroll == 1) { "تعذرت إعادة مزامنة دفعة مسيرة الرواتب" }
+                    db.execSQL("UPDATE payroll SET status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(getCurrentDateTime(), payrollId, stationScopeId))
+                } else if (payrollId > 0L && (row.optString("type") == "deduction" || row.optString("type") == "penalty")) {
+                    val restored = db.compileStatement("UPDATE payroll_items SET net_salary=net_salary+?,total_deductions=MAX(0,total_deductions-?),payment_status=CASE WHEN paid_amount>=net_salary+? THEN 'paid' ELSE 'pending' END WHERE payroll_id=? AND employee_id=? AND net_salary+?<=total_earnings").apply {
+                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollId); bindLong(5, row.optLong("employee_id")); bindDouble(6, amount)
+                    }.executeUpdateDelete()
+                    require(restored == 1) { "تعذرت إعادة خصم الرواتب إلى قيم المسيرة الأصلية" }
+                    db.execSQL("UPDATE payroll SET total_net_salary=total_net_salary+?,total_deductions=MAX(0,total_deductions-?),status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(amount, amount, getCurrentDateTime(), payrollId, stationScopeId))
+                }
+                require(db.update("employee_payments", ContentValues().apply {
+                    put("status", "reversed"); put("notes", reason.trim()); put("updated_by", actorId); put("updated_at", getCurrentDateTime())
+                }, "id=? AND station_id=? AND is_deleted=0 AND status IN ('completed','paid')", arrayOf(id.toString(), stationScopeId.toString())) == 1) { "تم عكس الدفعة مسبقاً أو تغيرت حالتها" }
+                db.setTransactionSuccessful()
+                1
+            } finally { db.endTransaction() }
+        } finally { dbLock.unlock() }
+    }
     fun getEmployeePaymentsPage(data: JSONObject, stationScopeId: Int): JSONObject {
         require(stationScopeId>0){"معرف المحطة مطلوب"};val limit=data.optInt("limit",50).coerceIn(1,100);val offset=data.optInt("offset",0).coerceAtLeast(0);val where=mutableListOf("e.station_id=?","ep.is_deleted=0");val args=mutableListOf(stationScopeId.toString())
         data.optString("search").trim().takeIf{it.isNotEmpty()}?.let{q->val l="%$q%";where+="(e.employee_code LIKE ? OR e.full_name LIKE ? OR ep.reference LIKE ?)";repeat(3){args+=l}}
@@ -23933,6 +24188,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests", "calibration_records")) validateModule006Record(screenKey, data)
         dbLock.lock()
         return try {
+            if (screenKey == "payroll") {
+                val posted = writableDatabase.rawQuery("SELECT COALESCE(journal_entry_id,0) FROM payroll WHERE id=? AND is_deleted=0", arrayOf(id.toString())).use { c -> c.moveToFirst() && c.getLong(0) > 0L }
+                require(!posted) { "لا يمكن تعديل مسيرة رُحّل استحقاقها؛ استخدم إجراء عكس القيد المعتمد" }
+            }
             val oldRow = if (screenKey in setOf("attendance", "employees", "inventory_movements")) operationalRowJson(screenKey, id) else null
             if (screenKey == "inventory_movements") {
                 val locked = writableDatabase.rawQuery(
@@ -24041,6 +24300,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         dbLock.lock()
         return try {
             val db = writableDatabase
+            if (screenKey == "payroll") {
+                val posted = db.rawQuery("SELECT COALESCE(journal_entry_id,0) FROM payroll WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(id.toString(), (stationId ?: 0).toString())).use { c -> c.moveToFirst() && c.getLong(0) > 0L }
+                require(!posted) { "لا يمكن حذف مسيرة رُحّل استحقاقها؛ يلزم عكس القيد أولاً" }
+            }
             val oldRow = if (screenKey in setOf("attendance", "employees", "inventory_movements")) operationalRowJson(screenKey, id) else null
             if (screenKey == "inventory_movements") {
                 val locked = db.rawQuery(
@@ -24900,7 +25163,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         referenceId: Long,
         referenceCode: String,
         description: String,
-        lines: List<Triple<Long, Double, Double>>
+        lines: List<Triple<Long, Double, Double>>,
+        accountingDate: String? = null
     ): Long {
         require(stationId > 0 && actorId > 0L && referenceId > 0L) { "مرجع القيد أو نطاقه غير صالح" }
         require(entryType in setOf("general", "sales", "purchase", "payroll", "adjustment", "closing")) { "نوع القيد غير صالح" }
@@ -24933,10 +25197,11 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             "القيد غير متوازن: إجمالي المدين لا يساوي إجمالي الدائن"
         }
         val now = getCurrentDateTime()
+        val journalDate = accountingDate?.takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) } ?: getDateOnlyFormat().format(Date())
         val entryId = db.insertOrThrow("journal_entries", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString())
             put("entry_number", journalEntryNumber(db, stationId))
-            put("entry_date", getDateOnlyFormat().format(Date()))
+            put("entry_date", journalDate)
             put("entry_type", entryType)
             put("reference_type", referenceType)
             put("reference_id", referenceId)
@@ -24949,8 +25214,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             put("status", "posted")
             put("posted_at", now)
             put("posted_by", actorId)
-            put("fiscal_year", Calendar.getInstance().get(Calendar.YEAR))
-            put("fiscal_period", Calendar.getInstance().get(Calendar.MONTH) + 1)
+            put("fiscal_year", journalDate.substring(0, 4).toInt())
+            put("fiscal_period", journalDate.substring(5, 7).toInt())
             put("station_id", stationId)
             put("created_at", now)
             put("updated_at", now)
@@ -36919,24 +37184,17 @@ private fun postSalesReversalJournal(
             ORDER BY date(ep.date) DESC, ep.id DESC LIMIT ? OFFSET ?""", args.toTypedArray())
     }
 
-    fun insertEmployeePayment(data: JSONObject, stationScopeId: Int, actorId: Long): Long {
-        require(stationScopeId > 0 && actorId > 0)
-        val employeeId = data.optLong("employee_id").also { require(it > 0) }
-        dbLock.lock()
-        return try {
-            writableDatabase.rawQuery("SELECT 1 FROM employees WHERE id = ? AND station_id = ? AND is_deleted = 0", arrayOf(employeeId.toString(), stationScopeId.toString())).use { require(it.moveToFirst()) { "الموظف خارج نطاق المحطة" } }
-            writableDatabase.insertOrThrow("employee_payments", null, ContentValues().apply {
-                put("uuid", UUID.randomUUID().toString()); put("employee_id", employeeId); put("station_id", stationScopeId); put("payroll_id", data.optLong("payroll_id").takeIf { it > 0 }); put("amount", data.optDouble("amount", 0.0)); put("type", data.optString("type", "salary")); put("description", data.optString("description")); put("date", data.optString("date", getCurrentDate())); put("operator", data.optString("operator", actorId.toString())); put("payment_method", data.optString("payment_method", "cash")); put("cash_box_id", data.optLong("cash_box_id").takeIf { it > 0 }); put("bank_account_id", data.optLong("bank_account_id").takeIf { it > 0 }); put("status", data.optString("status", "pending")); put("reference", data.optString("reference")); put("notes", data.optString("notes")); put("period_from", data.optString("period_from")); put("period_to", data.optString("period_to")); put("created_at", getCurrentDateTime()); put("updated_at", getCurrentDateTime()); put("created_by", actorId); put("is_deleted", 0)
-            })
-        } finally { dbLock.unlock() }
-    }
+    fun insertEmployeePayment(data: JSONObject, stationScopeId: Int, actorId: Long): Long =
+        addEmployeePaymentTyped(data, stationScopeId, actorId)
 
     fun updateEmployeePayment(id: Long, data: JSONObject, stationScopeId: Int, actorId: Long): Int {
         require(id > 0 && stationScopeId > 0 && actorId > 0)
         dbLock.lock()
         return try {
             val status=writableDatabase.rawQuery("SELECT status FROM employee_payments WHERE id=? AND station_id=? AND is_deleted=0",arrayOf(id.toString(),stationScopeId.toString())).use{c->require(c.moveToFirst()){ "دفعة الموظف غير موجودة" };c.getString(0)}
-            require(status != "completed"){ "لا يمكن تعديل دفعة موظف مكتملة؛ استخدم العكس المالي" }
+            require(status !in setOf("completed", "paid", "reversed")){ "لا يمكن تعديل دفعة مرحّلة أو معكوسة؛ استخدم مسار العكس المالي" }
+            val requestedStatus = data.optString("status", "pending").lowercase(Locale.ROOT)
+            require(requestedStatus in setOf("pending", "under_review", "rejected")) { "لا يمكن ترحيل الدفعة من مسار التعديل؛ أنشئها عبر المسار المالي" }
             writableDatabase.update("employee_payments", ContentValues().apply { put("type", data.optString("type", "salary")); put("description", data.optString("description")); put("date", data.optString("date", getCurrentDate())); put("operator", data.optString("operator", actorId.toString())); put("status", data.optString("status", "pending")); put("notes", data.optString("notes")); put("period_from", data.optString("period_from")); put("period_to", data.optString("period_to")); put("updated_at", getCurrentDateTime()); put("updated_by", actorId) }, "id = ? AND station_id = ? AND is_deleted = 0", arrayOf(id.toString(), stationScopeId.toString()))
         } finally { dbLock.unlock() }
     }
@@ -36944,13 +37202,27 @@ private fun postSalesReversalJournal(
     fun softDeleteEmployeePayment(id: Long, stationScopeId: Int, actorId: Long): Int {
         require(id > 0 && stationScopeId > 0 && actorId > 0)
         dbLock.lock()
-        return try { writableDatabase.update("employee_payments", ContentValues().apply { put("is_deleted", 1); put("deleted_at", getCurrentDateTime()); put("deleted_by", actorId) }, "id = ? AND station_id = ? AND is_deleted = 0", arrayOf(id.toString(), stationScopeId.toString())) } finally { dbLock.unlock() }
+        return try {
+            val db = writableDatabase
+            val status = db.rawQuery("SELECT status FROM employee_payments WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(id.toString(), stationScopeId.toString())).use { c ->
+                require(c.moveToFirst()) { "دفعة الموظف غير موجودة" }; c.getString(0)
+            }
+            require(status !in setOf("completed", "paid", "reversed")) { "لا يمكن حذف دفعة مالية مرحّلة أو معكوسة؛ استخدم مسار العكس والسجل المحاسبي" }
+            db.update("employee_payments", ContentValues().apply { put("is_deleted", 1); put("deleted_at", getCurrentDateTime()); put("deleted_by", actorId) }, "id = ? AND station_id = ? AND is_deleted = 0", arrayOf(id.toString(), stationScopeId.toString()))
+        } finally { dbLock.unlock() }
     }
 
     fun deleteEmployeePayment(id: Long, stationScopeId: Int, actorId: Long): Int {
         require(id > 0 && stationScopeId > 0 && actorId > 0)
         dbLock.lock()
-        return try { writableDatabase.delete("employee_payments", "id = ? AND station_id = ?", arrayOf(id.toString(), stationScopeId.toString())) } finally { dbLock.unlock() }
+        return try {
+            val db = writableDatabase
+            val status = db.rawQuery("SELECT status FROM employee_payments WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(id.toString(), stationScopeId.toString())).use { c ->
+                require(c.moveToFirst()) { "دفعة الموظف غير موجودة" }; c.getString(0)
+            }
+            require(status !in setOf("completed", "paid", "reversed")) { "لا يمكن حذف دفعة مالية مرحّلة أو معكوسة؛ استخدم مسار العكس والسجل المحاسبي" }
+            db.delete("employee_payments", "id = ? AND station_id = ? AND is_deleted = 0", arrayOf(id.toString(), stationScopeId.toString()))
+        } finally { dbLock.unlock() }
     }
 
     fun getEmployeePaymentReport(options: String = "{}", stationScopeId: Int? = null): List<Map<String, Any>> = getEmployeePaymentRecords(options, stationScopeId)

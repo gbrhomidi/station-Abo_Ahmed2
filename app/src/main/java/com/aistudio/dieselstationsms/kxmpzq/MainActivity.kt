@@ -14525,6 +14525,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.createPayroll(JSONObject(jsonData), requireCurrentStationId(db, activity.currentUserId), activity.currentUserId), "تم احتساب مسيرة الرواتب") }
             catch (e: Exception) { DebugLogger.logException("PayrollCreate", e); errorResponse(e.message) }
         }
+        @JavascriptInterface
+        fun postPayrollAccrual(payrollId: Long): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.postPayrollAccrual(payrollId, requireCurrentStationId(db, activity.currentUserId), activity.currentUserId), "تم ترحيل استحقاق مسيرة الرواتب") }
+            catch (e: Exception) { DebugLogger.logException("PayrollAccrual", e); errorResponse(e.message) }
+        }
 
         // MODULE-011 Bridges
         @JavascriptInterface

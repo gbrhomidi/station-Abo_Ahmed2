@@ -867,6 +867,31 @@
                         </div>
                     </div>
 
+                    <!-- تفاصيل الترحيل المحاسبي ومصدر الصرف -->
+                    <div class="field">
+                        <label>رقم مسيرة الرواتب (اختياري)</label>
+                        <input class="input" id="payroll_id" type="number" min="1" step="1" inputmode="numeric" placeholder="رقم المسيرة">
+                    </div>
+                    <div class="field">
+                        <label>سبب الخصم</label>
+                        <div class="select-wrap"><select class="input" id="deduction_reason"><option value="salary_reduction">تخفيض مصروف الراتب</option><option value="advance_repayment">استرداد سلفة</option></select></div>
+                    </div>
+                    <div class="field">
+                        <label>طريقة الصرف</label>
+                        <div class="select-wrap"><select class="input" id="settlement_method"><option value="cash">الصندوق</option><option value="bank">البنك</option></select></div>
+                    </div>
+                    <div class="field" id="cashBoxField">
+                        <label>الصندوق</label>
+                        <div class="select-wrap"><select class="input" id="cash_box_id"><option value="">اختر الصندوق</option></select></div>
+                    </div>
+                    <div class="field" id="bankAccountField">
+                        <label>الحساب البنكي</label>
+                        <div class="select-wrap"><select class="input" id="bank_account_id"><option value="">اختر الحساب البنكي</option></select></div>
+                    </div>
+                    <div class="field full">
+                        <label>المرجع (لمنع التكرار)</label>
+                        <input class="input" id="payment_reference" maxlength="100" placeholder="مرجع المستند / رقم التحويل">
+                    </div>
                     <!-- فترة الدفع من + فترة الدفع إلى -->
                     <div class="field">
                         <label>فترة الدفع من</label>
@@ -1012,6 +1037,8 @@
             editing: null,
             employees: [],
             operators: [],
+            cashBoxes: [],
+            bankAccounts: [],
             employeesLoaded: false,
             operatorsLoaded: false,
             summaryReportRows: null,
@@ -1377,6 +1404,23 @@
         }
 
         // ===== نموذج الإضافة (مع ترتيب الحقول المطلوب) =====
+        async function loadPaymentSources() {
+            try {
+                const [cashResult, bankResult] = await Promise.all([invoke('getActiveCashBoxes'), invoke('getBankAccounts')]);
+                state.cashBoxes = rowsOf(cashResult);
+                state.bankAccounts = rowsOf(bankResult).filter(x => String(x.status || '').toLowerCase() === 'active');
+                $('cash_box_id').innerHTML = '<option value="">اختر الصندوق</option>' + state.cashBoxes.map(x => `<option value="${esc(x.id)}">${esc(x.box_name_ar || x.box_name || ('صندوق #' + x.id))} — ${Number(x.current_balance || 0).toLocaleString('ar')}</option>`).join('');
+                $('bank_account_id').innerHTML = '<option value="">اختر الحساب البنكي</option>' + state.bankAccounts.map(x => `<option value="${esc(x.id)}">${esc(x.account_name_ar || x.account_name || ('حساب #' + x.id))}</option>`).join('');
+            } catch (e) { state.cashBoxes = []; state.bankAccounts = []; toast('تعذر تحميل مصادر الصرف: ' + e.message, 'warning'); }
+        }
+        function updateSettlementFields() {
+            const deduction = ['deduction', 'penalty'].includes($('payment_type').value);
+            const pending = $('status').value !== 'paid';
+            $('cashBoxField').classList.toggle('hidden', deduction || pending || $('settlement_method').value !== 'cash');
+            $('bankAccountField').classList.toggle('hidden', deduction || pending || $('settlement_method').value !== 'bank');
+            $('settlement_method').closest('.field').classList.toggle('hidden', deduction || pending);
+            $('deduction_reason').closest('.field').classList.toggle('hidden', !deduction);
+        }
         async function openForm(row = null) {
             if (!state.employeesLoaded) await loadEmployees();
             if (!state.operatorsLoaded) await loadOperators();
@@ -1387,6 +1431,7 @@
 
             // تعبئة الحقول
             const fields = ['employee_id', 'payment_type', 'amount', 'payment_date', 'period_from', 'period_to', 'status', 'description'];
+            await loadPaymentSources();
             fields.forEach(f => {
                 const el = $(f);
                 if (!el) return;
@@ -1403,6 +1448,13 @@
 
             populateEmployeeSelects();
             populateOperatorSelect(row ? row.operator : '');
+            $('payroll_id').value = row?.payroll_id || '';
+            $('deduction_reason').value = row?.deduction_reason || 'salary_reduction';
+            $('payment_reference').value = row?.reference || '';
+            $('cash_box_id').value = row?.cash_box_id || '';
+            $('bank_account_id').value = row?.bank_account_id || '';
+            $('settlement_method').value = row?.bank_account_id ? 'bank' : 'cash';
+            updateSettlementFields();
             if (row && row.employee_id) {
                 $('employee_id').value = row.employee_id;
             }
@@ -1423,7 +1475,12 @@
                 period_to: $('period_to').value || '',
                 status: $('status').value || 'pending',
                 operator: $('operator').value || '',
-                description: $('description').value || ''
+                description: $('description').value || '',
+                payroll_id: parseInt($('payroll_id').value) || 0,
+                deduction_reason: $('deduction_reason').value,
+                reference: $('payment_reference').value.trim(),
+                cash_box_id: $('status').value === 'paid' && $('payment_type').value !== 'deduction' ? (parseInt($('cash_box_id').value) || 0) : 0,
+                bank_account_id: $('status').value === 'paid' && $('payment_type').value !== 'deduction' ? (parseInt($('bank_account_id').value) || 0) : 0
             };
         }
 
@@ -1432,6 +1489,8 @@
             if (!data.employee_id || data.employee_id <= 0) errors.push('الموظف مطلوب.');
             if (!data.type) errors.push('نوع الدفعة مطلوب.');
             if (data.amount <= 0) errors.push('المبلغ يجب أن يكون أكبر من صفر.');
+            if (data.status === 'paid' && data.type !== 'deduction' && !((data.cash_box_id > 0) !== (data.bank_account_id > 0))) errors.push('حدد صندوقاً أو حساباً بنكياً واحداً لصرف الدفعة المدفوعة.');
+            if ((data.type === 'deduction') && !data.payroll_id) errors.push('الخصم يتطلب ربطاً بمسيرة الرواتب.');
             if (data.period_from && data.period_to && data.period_from > data.period_to) {
                 errors.push('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.');
             }
@@ -1696,6 +1755,9 @@
 
         // مودالات
         $('saveBtn').onclick = saveForm;
+        $('payment_type').addEventListener('change', updateSettlementFields);
+        $('status').addEventListener('change', updateSettlementFields);
+        $('settlement_method').addEventListener('change', updateSettlementFields);
         $('closeForm').onclick = () => closeOverlay('formOverlay');
         $('cancelForm').onclick = () => closeOverlay('formOverlay');
         $('closeDetails').onclick = () => closeOverlay('detailsOverlay');
