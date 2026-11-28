@@ -36870,6 +36870,18 @@ private fun postSalesReversalJournal(
         emptyArray()
     )
 
+    fun getEmployeePaymentOperators(stationScopeId: Int): List<Map<String, Any>> {
+        require(stationScopeId > 0) { "معرف المحطة مطلوب لقراءة المشغلين" }
+        return employeePaymentRows(
+            """SELECT id, username, full_name, full_name_ar, display_name, status
+               FROM users
+               WHERE station_id = ? AND is_deleted = 0 AND status = 'active'
+                 AND COALESCE(account_locked, 0) = 0
+               ORDER BY COALESCE(NULLIF(TRIM(full_name_ar), ''), NULLIF(TRIM(full_name), ''), NULLIF(TRIM(display_name), ''), username) COLLATE NOCASE, id""",
+            arrayOf(stationScopeId.toString())
+        )
+    }
+
     fun getEmployeeById(employeeId: Int, stationScopeId: Int? = null): Map<String, Any>? {
         val args = if (stationScopeId != null) arrayOf(employeeId.toString(), stationScopeId.toString()) else arrayOf(employeeId.toString())
         val scope = if (stationScopeId != null) " AND station_id = ?" else ""
@@ -36883,13 +36895,28 @@ private fun postSalesReversalJournal(
         if (stationScopeId != null) { require(stationScopeId > 0); conditions += "ep.station_id = ?"; args += stationScopeId.toString() }
         params.optInt("employee_id", 0).takeIf { it > 0 }?.let { conditions += "ep.employee_id = ?"; args += it.toString() }
         params.optString("type").takeIf { it.isNotBlank() }?.let { conditions += "ep.type = ?"; args += it }
-        params.optString("status").takeIf { it.isNotBlank() }?.let { conditions += "ep.status = ?"; args += it }
-        params.optString("from_date").takeIf { it.isNotBlank() }?.let { conditions += "ep.date >= ?"; args += it }
-        params.optString("to_date").takeIf { it.isNotBlank() }?.let { conditions += "ep.date <= ?"; args += it }
-        params.optString("search").takeIf { it.isNotBlank() }?.let { conditions += "(e.full_name LIKE ? OR e.full_name_ar LIKE ? OR ep.description LIKE ?)"; repeat(3) { args += "%$it%" } }
+        params.optString("status").takeIf { it.isNotBlank() }?.let {
+            if (it == "paid") conditions += "LOWER(ep.status) IN ('paid', 'completed')"
+            else { conditions += "ep.status = ?"; args += it }
+        }
+        params.optString("from_date").takeIf { it.isNotBlank() }?.let { conditions += "date(ep.date) >= date(?)"; args += it }
+        params.optString("to_date").takeIf { it.isNotBlank() }?.let { conditions += "date(ep.date) <= date(?)"; args += it }
+        params.optString("search").takeIf { it.isNotBlank() }?.let {
+            conditions += "(e.full_name LIKE ? OR e.full_name_ar LIKE ? OR e.employee_code LIKE ? OR ep.description LIKE ? OR ep.operator LIKE ? OR ep.type LIKE ? OR ep.status LIKE ?)"
+            repeat(7) { _ -> args += "%$it%" }
+        }
         val limit = params.optInt("limit", 500).coerceIn(1, 1000)
+        val offset = params.optInt("offset", 0).coerceAtLeast(0)
         args += limit.toString()
-        return employeePaymentRows("SELECT ep.*, e.full_name AS employee_name, e.full_name_ar AS employee_name_ar, e.employee_code, e.department, e.job_title, e.total_salary AS employee_base_salary FROM employee_payments ep LEFT JOIN employees e ON ep.employee_id = e.id WHERE ${conditions.joinToString(" AND ")} ORDER BY ep.date DESC, ep.id DESC LIMIT ?", args.toTypedArray())
+        args += offset.toString()
+        return employeePaymentRows("""SELECT ep.*, e.full_name AS employee_name, e.full_name_ar AS employee_name_ar,
+                   e.employee_code, e.department, e.job_title, e.total_salary AS employee_base_salary,
+                   COALESCE(NULLIF(TRIM(u.full_name_ar), ''), NULLIF(TRIM(u.full_name), ''), NULLIF(TRIM(u.display_name), ''), NULLIF(TRIM(u.username), ''), NULLIF(TRIM(ep.operator), '')) AS operator_name
+            FROM employee_payments ep
+            LEFT JOIN employees e ON ep.employee_id = e.id
+            LEFT JOIN users u ON CAST(u.id AS TEXT) = TRIM(ep.operator) AND u.station_id = ep.station_id AND u.is_deleted = 0
+            WHERE ${conditions.joinToString(" AND ")}
+            ORDER BY date(ep.date) DESC, ep.id DESC LIMIT ? OFFSET ?""", args.toTypedArray())
     }
 
     fun insertEmployeePayment(data: JSONObject, stationScopeId: Int, actorId: Long): Long {

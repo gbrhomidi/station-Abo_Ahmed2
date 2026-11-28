@@ -15488,6 +15488,14 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         } catch (e: Exception) { errorResponse(e.message) }
         }
         @JavascriptInterface
+        fun getEmployeePaymentOperators(): String {
+            return try {
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+                dataResponse(db.getEmployeePaymentOperators(requireCurrentStationId(db, activity.currentUserId)))
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
+        @JavascriptInterface
         fun generateEmployeePaymentReport(jsonData: String = "{}") = operationalReport("hr", "employee_payments", jsonData)
         @JavascriptInterface
         fun saveEmployeePaymentRecord(jsonData: String): String  {

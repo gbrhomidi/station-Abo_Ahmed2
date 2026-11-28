@@ -93,6 +93,7 @@
             background: var(--bg);
             color: var(--text);
             direction: rtl;
+            text-align: center;
             overflow-x: hidden;
             margin: 0;
             padding: 0;
@@ -238,6 +239,7 @@
         /* ===== التبويبات العلوية ===== */
         .tabs {
             display: flex;
+            justify-content: center;
             gap: 7px;
             overflow: auto;
             padding: 11px 1px 2px;
@@ -286,6 +288,10 @@
             text-align: center;
             animation: up .45s both;
         }
+        :root:not([data-theme="dark"]) .kpi {
+            border: 1px solid #071b49;
+            box-shadow: 0 0 0 1px rgba(7,27,73,.24), 0 0 15px rgba(7,27,73,.22), var(--shadow);
+        }
         .kpi b {
             display: block;
             font-size: 1.35rem;
@@ -308,8 +314,9 @@
         }
         .panel-head {
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
+            flex-wrap: wrap;
             gap: 10px;
             margin-bottom: 10px;
         }
@@ -349,7 +356,8 @@
         }
         .card-top {
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
+            flex-wrap: wrap;
             gap: 8px;
             align-items: center;
         }
@@ -539,8 +547,16 @@
             font-size: 1rem;
             margin: 0;
             color: var(--data-text-color);
+            text-align: center;
+            flex: 1;
         }
         .modal-body { padding: 16px; }
+        .modal, .modal-body, .modal-foot, .report-panel, .report-result,
+        .report-result table, .report-result th, .report-result td,
+        .meta-item, .field, .field label, .panel-head, .panel-head h2 {
+            text-align: center;
+        }
+        .modal-head { text-align: center; }
         .modal-foot {
             position: sticky;
             bottom: 0;
@@ -579,6 +595,7 @@
             outline: none;
             font-family: var(--font-sans);
         }
+        select.input { text-align: center; text-align-last: center; }
         .input:focus {
             border-color: var(--primary);
             box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 14%, transparent);
@@ -759,8 +776,8 @@
                 </div>
             </div>
             <div class="actions">
-                <button class="icon-btn" id="themeBtn" title="الوضع"><i class="fas fa-moon" id="themeIcon"></i></button>
-                <button class="icon-btn" id="homeBtn" title="رجوع"><i class="fas fa-arrow-right"></i></button>
+                <button class="icon-btn" id="themeBtn" type="button" title="تبديل الوضع الفاتح والداكن" aria-label="تبديل الوضع الفاتح والداكن"><i class="fas fa-moon" id="themeIcon"></i></button>
+                <button class="icon-btn" id="homeBtn" type="button" title="الرئيسية" aria-label="الرئيسية"><i class="fas fa-house"></i></button>
             </div>
         </div>
         <div class="search">
@@ -863,7 +880,11 @@
                     <!-- المشغل - عرض كامل -->
                     <div class="field full">
                         <label>المشغل</label>
-                        <input class="input" id="operator" name="operator" type="text" inputmode="text" placeholder="اسم المشغل">
+                        <div class="select-wrap">
+                            <select class="input" id="operator" name="operator">
+                                <option value="">اختر المشغل</option>
+                            </select>
+                        </div>
                     </div>
 
                     <!-- الوصف - عرض كامل -->
@@ -990,6 +1011,10 @@
             tab: 'payments',
             editing: null,
             employees: [],
+            operators: [],
+            employeesLoaded: false,
+            operatorsLoaded: false,
+            summaryReportRows: null,
             loadedAt: null
         };
 
@@ -1016,6 +1041,30 @@
             if (x && Array.isArray(x.data)) return x.data;
             if (x && typeof x === 'object') return [x];
             return [];
+        }
+
+        function normalizePaymentRow(row) {
+            return {
+                ...row,
+                payment_type: row.payment_type ?? row.type ?? '',
+                payment_date: String(row.payment_date ?? row.date ?? '').slice(0, 10),
+                employee_name: row.employee_name_ar ?? row.full_name_ar ?? row.employee_name ?? row.full_name ?? '',
+                operator_name: row.operator_name ?? row.operator ?? '',
+                status: String(row.status || '').toLowerCase() === 'completed' ? 'paid' : row.status
+            };
+        }
+
+        function employeeLabel(employee) {
+            return employee.full_name_ar || employee.full_name || employee.name || employee.employee_name || employee.employee_code || ('موظف #' + employee.id);
+        }
+
+        function statusLabel(status) {
+            const labels = { paid: 'مدفوعة', completed: 'مدفوعة', pending: 'معلقة', rejected: 'مرفوضة', under_review: 'قيد المراجعة', reversed: 'معكوسة' };
+            return labels[String(status || '').toLowerCase()] || String(status || 'غير محددة');
+        }
+
+        function reportStatusFilter(status) {
+            return status;
         }
 
         function invoke(method, args = []) {
@@ -1098,7 +1147,7 @@
 
             // الإحصائيات
             const total = rows.length;
-            const paid = rows.filter(r => (r.status || '').toLowerCase() === 'paid').length;
+            const paid = rows.filter(r => ['paid', 'completed'].includes((r.status || '').toLowerCase())).length;
             const pending = rows.filter(r => (r.status || '').toLowerCase() === 'pending').length;
             const totalAmount = rows.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
 
@@ -1116,13 +1165,7 @@
             box.innerHTML = rows.map((row, i) => {
                 const id = row.id ?? i;
                 const status = (row.status || 'pending').toLowerCase();
-                const statusMap = {
-                    'paid': 'مدفوعة',
-                    'pending': 'معلقة',
-                    'rejected': 'مرفوضة',
-                    'under_review': 'قيد المراجعة'
-                };
-                const statusLabel = statusMap[status] || status;
+                const statusClass = status === 'completed' ? 'paid' : status === 'reversed' ? 'rejected' : status;
                 const typeMap = {
                     'salary': 'راتب',
                     'advance': 'سلفة',
@@ -1137,7 +1180,7 @@
                 return `<article class="card" style="animation-delay:${Math.min(i * 35, 350)}ms">
                     <div class="card-top">
                         <span class="card-employee"><i class="fas fa-user"></i> ${esc(employeeName)}</span>
-                        <span class="status ${status}">${statusLabel}</span>
+                        <span class="status ${statusClass}">${esc(statusLabel(status))}</span>
                     </div>
                     <h3>${esc(typeLabel)}</h3>
                     <div class="card-amount">${amount.toLocaleString('ar', { maximumFractionDigits: 2 })} ₪</div>
@@ -1145,7 +1188,7 @@
                     <div class="meta">
                         <div class="meta-item"><span>التاريخ</span><b>${esc(String(row.payment_date || row.date || '—').slice(0,10))}</b></div>
                         <div class="meta-item"><span>فترة الدفع</span><b>${esc(String(row.period_from || '—').slice(0,10))} → ${esc(String(row.period_to || '—').slice(0,10))}</b></div>
-                        <div class="meta-item"><span>المشغل</span><b>${esc(row.operator || '—')}</b></div>
+                        <div class="meta-item"><span>المشغل</span><b>${esc(row.operator_name || row.operator || '—')}</b></div>
                         <div class="meta-item"><span>المعرف</span><b>#${esc(id)}</b></div>
                     </div>
                     <div class="card-actions">
@@ -1169,11 +1212,30 @@
         async function loadEmployees() {
             try {
                 const result = await invoke('getEmployees', []);
-                state.employees = rowsOf(result);
+                state.employees = rowsOf(result).filter(emp => Number(emp.is_deleted || 0) !== 1);
+                state.employeesLoaded = true;
                 populateEmployeeSelects();
+                return true;
             } catch (e) {
                 toast('فشل تحميل الموظفين: ' + e.message, 'warning');
                 state.employees = [];
+                state.employeesLoaded = false;
+                return false;
+            }
+        }
+
+        async function loadOperators() {
+            try {
+                const result = await invoke('getEmployeePaymentOperators', []);
+                state.operators = rowsOf(result);
+                state.operatorsLoaded = true;
+                populateOperatorSelect();
+                return true;
+            } catch (e) {
+                state.operators = [];
+                state.operatorsLoaded = false;
+                toast('فشل تحميل المشغلين: ' + e.message, 'warning');
+                return false;
             }
         }
 
@@ -1183,14 +1245,37 @@
                 const sel = $(id);
                 if (!sel) return;
                 const currentVal = sel.value;
-                sel.innerHTML = '<option value="">اختر الموظف</option>' +
+                const placeholder = id === 'employee_id' ? 'اختر الموظف' : 'جميع الموظفين';
+                sel.innerHTML = `<option value="">${placeholder}</option>` +
                     state.employees.map(emp =>
-                        `<option value="${esc(emp.id)}">${esc(emp.name || emp.employee_name || 'موظف #' + emp.id)}</option>`
+                        `<option value="${esc(emp.id)}">${esc(employeeLabel(emp))}</option>`
                     ).join('');
                 if (currentVal) sel.value = currentVal;
             });
             // Update display field when select changes
             updateEmployeeDisplay();
+        }
+
+        function populateOperatorSelect(selectedValue = '') {
+            const select = $('operator');
+            if (!select) return;
+            const existingValue = selectedValue || select.value;
+            select.innerHTML = '<option value="">اختر المشغل</option>' + state.operators.map(user => {
+                const label = user.full_name_ar || user.full_name || user.display_name || user.username || ('مستخدم #' + user.id);
+                return `<option value="${esc(user.id)}">${esc(label)}</option>`;
+            }).join('');
+            if (existingValue) {
+                const match = state.operators.find(user => String(user.id) === String(existingValue));
+                if (match) select.value = String(match.id);
+                else {
+                    const legacy = document.createElement('option');
+                    legacy.value = String(existingValue);
+                    legacy.textContent = String(existingValue);
+                    legacy.dataset.legacy = 'true';
+                    select.appendChild(legacy);
+                    select.value = legacy.value;
+                }
+            }
         }
 
         function updateEmployeeDisplay() {
@@ -1201,8 +1286,12 @@
             display.value = selectedOption && selectedOption.value ? selectedOption.text : '';
         }
 
-        function openEmployeePicker() {
-            // Show the hidden select as a dropdown picker
+        async function openEmployeePicker() {
+            if (!state.employeesLoaded) await loadEmployees();
+            if (!state.employees.length) {
+                toast('لا توجد أسماء موظفين متاحة في قاعدة بيانات المحطة الحالية.', 'warning');
+                return;
+            }
             const sel = $('employee_id');
             if (!sel) return;
             // Create a temporary overlay picker
@@ -1216,8 +1305,9 @@
             let html = '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;border-bottom:1px solid var(--border);padding-bottom:12px;"><h2 style="margin:0;font-size:1rem;color:var(--data-text-color);">اختر الموظف</h2><button id="closePicker" style="width:42px;height:42px;border:1px solid var(--border);border-radius:13px;background:var(--surface-2);color:var(--text);display:grid;place-items:center;font-size:19px;cursor:pointer;"><i class="fas fa-times"></i></button></div>';
             html += '<div style="display:flex;flex-direction:column;gap:8px;">';
             state.employees.forEach(emp => {
-                const name = esc(emp.name || emp.employee_name || 'موظف #' + emp.id);
-                html += `<button class="btn" style="justify-content:flex-start;text-align:right;padding:14px 16px;font-size:.85rem;" data-emp-id="${esc(emp.id)}" data-emp-name="${name}"><i class="fas fa-user" style="margin-left:10px;color:var(--primary);"></i> ${name}</button>`;
+                const name = esc(employeeLabel(emp));
+                const code = emp.employee_code ? ` — ${esc(emp.employee_code)}` : '';
+                html += `<button class="btn" style="justify-content:center;text-align:center;padding:14px 16px;font-size:.85rem;" data-emp-id="${esc(emp.id)}" data-emp-name="${name}"><i class="fas fa-user" style="margin-left:10px;color:var(--primary);"></i> ${name}${code}</button>`;
             });
             html += '</div>';
 
@@ -1253,11 +1343,14 @@
             }
             setLoading(true);
             try {
-                const result = await invoke('getEmployeePaymentRecords', [JSON.stringify({ limit: 500, search: $('searchInput').value || '' })]);
-                state.rows = rowsOf(result);
+                const [rows] = await Promise.all([
+                    fetchPaymentRows({}, 'getEmployeePaymentRecords'),
+                    state.employeesLoaded ? Promise.resolve(true) : loadEmployees(),
+                    state.operatorsLoaded ? Promise.resolve(true) : loadOperators()
+                ]);
+                state.rows = rows;
                 state.loadedAt = new Date();
                 $('offlineBanner').classList.remove('show');
-                await loadEmployees();
                 applyFilter();
             } catch (e) {
                 $('offlineBanner').classList.add('show');
@@ -1269,15 +1362,31 @@
             }
         }
 
+        async function fetchPaymentRows(filters = {}, method = 'getEmployeePaymentReport') {
+            const pageSize = 1000;
+            const rows = [];
+            let offset = 0;
+            while (true) {
+                const result = await invoke(method, [JSON.stringify({ ...filters, limit: pageSize, offset })]);
+                const page = rowsOf(result).map(normalizePaymentRow);
+                rows.push(...page);
+                offset += page.length;
+                if (page.length < pageSize) break;
+            }
+            return rows;
+        }
+
         // ===== نموذج الإضافة (مع ترتيب الحقول المطلوب) =====
-        function openForm(row = null) {
+        async function openForm(row = null) {
+            if (!state.employeesLoaded) await loadEmployees();
+            if (!state.operatorsLoaded) await loadOperators();
             state.editing = row;
             $('formTitle').textContent = row ? 'تعديل الدفعة' : 'إضافة دفعة جديدة';
             $('formError').className = 'error-box';
             $('formError').textContent = '';
 
             // تعبئة الحقول
-            const fields = ['employee_id', 'payment_type', 'amount', 'payment_date', 'period_from', 'period_to', 'status', 'operator', 'description'];
+            const fields = ['employee_id', 'payment_type', 'amount', 'payment_date', 'period_from', 'period_to', 'status', 'description'];
             fields.forEach(f => {
                 const el = $(f);
                 if (!el) return;
@@ -1293,6 +1402,7 @@
             });
 
             populateEmployeeSelects();
+            populateOperatorSelect(row ? row.operator : '');
             if (row && row.employee_id) {
                 $('employee_id').value = row.employee_id;
             }
@@ -1306,9 +1416,9 @@
         function collectForm() {
             return {
                 employee_id: parseInt($('employee_id').value) || 0,
-                payment_type: $('payment_type').value,
+                type: $('payment_type').value,
                 amount: parseFloat($('amount').value) || 0,
-                payment_date: $('payment_date').value || today(),
+                date: $('payment_date').value || today(),
                 period_from: $('period_from').value || '',
                 period_to: $('period_to').value || '',
                 status: $('status').value || 'pending',
@@ -1320,7 +1430,7 @@
         function validateForm(data) {
             const errors = [];
             if (!data.employee_id || data.employee_id <= 0) errors.push('الموظف مطلوب.');
-            if (!data.payment_type) errors.push('نوع الدفعة مطلوب.');
+            if (!data.type) errors.push('نوع الدفعة مطلوب.');
             if (data.amount <= 0) errors.push('المبلغ يجب أن يكون أكبر من صفر.');
             if (data.period_from && data.period_to && data.period_from > data.period_to) {
                 errors.push('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية.');
@@ -1379,8 +1489,9 @@
         function openDetails(row) {
             if (!row) return;
             const typeMap = { 'salary': 'راتب', 'advance': 'سلفة', 'bonus': 'مكافأة', 'deduction': 'خصم', 'allowance': 'بدل' };
-            const statusMap = { 'paid': 'مدفوعة', 'pending': 'معلقة', 'rejected': 'مرفوضة', 'under_review': 'قيد المراجعة' };
-            const employeeName = state.employees.find(e => e.id == row.employee_id)?.name || 'موظف #' + row.employee_id;
+            const statusMap = { 'paid': 'مدفوعة', 'completed': 'مدفوعة', 'pending': 'معلقة', 'rejected': 'مرفوضة', 'under_review': 'قيد المراجعة', 'reversed': 'معكوسة' };
+            const employee = state.employees.find(e => String(e.id) === String(row.employee_id));
+            const employeeName = row.employee_name || (employee ? employeeLabel(employee) : 'موظف #' + row.employee_id);
 
             $('detailsBody').innerHTML = `
                 <div class="meta">
@@ -1390,7 +1501,7 @@
                     <div class="meta-item"><span>التاريخ</span><b>${esc(String(row.payment_date||'').slice(0,10))}</b></div>
                     <div class="meta-item"><span>فترة الدفع</span><b>${esc(String(row.period_from||'').slice(0,10))} → ${esc(String(row.period_to||'').slice(0,10))}</b></div>
                     <div class="meta-item"><span>الحالة</span><b>${esc(statusMap[row.status]||row.status)}</b></div>
-                    <div class="meta-item"><span>المشغل</span><b>${esc(row.operator||'—')}</b></div>
+                    <div class="meta-item"><span>المشغل</span><b>${esc(row.operator_name || row.operator || '—')}</b></div>
                     <div class="meta-item"><span>الوصف</span><b>${esc(row.description||'—')}</b></div>
                 </div>
                 <details style="margin-top:14px">
@@ -1419,13 +1530,17 @@
             if (!rows || !rows.length) {
                 return '<div class="empty"><i class="fas fa-file-alt"></i><div>لا توجد بيانات للتقرير.</div></div>';
             }
+            const labels = { employee_name: 'الموظف', payment_type: 'نوع الدفعة', amount: 'المبلغ', payment_date: 'التاريخ', status: 'الحالة', description: 'الوصف', operator_name: 'المشغل' };
             let html = `<table><thead><tr>`;
-            columns.forEach(col => html += `<th>${esc(col)}</th>`);
+            columns.forEach(col => html += `<th>${esc(labels[col] || col)}</th>`);
             html += `</tr></thead><tbody>`;
             rows.slice(0, 200).forEach(row => {
                 html += `<tr>`;
                 columns.forEach(col => {
-                    const val = row[col] !== undefined ? row[col] : '—';
+                    let val = row[col] !== undefined ? row[col] : '—';
+                    if (col === 'status') val = statusLabel(val);
+                    if (col === 'payment_type') val = ({ salary: 'راتب', advance: 'سلفة', bonus: 'مكافأة', deduction: 'خصم', allowance: 'بدل', penalty: 'جزاء', other: 'أخرى' })[val] || val;
+                    if (col === 'payment_date') val = String(val || '').slice(0, 10) || '—';
                     html += `<td>${esc(typeof val === 'object' ? JSON.stringify(val) : val)}</td>`;
                 });
                 html += `</tr>`;
@@ -1434,23 +1549,35 @@
             return html;
         }
 
+        async function runDatabaseReport(target, filters, render, message) {
+            setLoading(true);
+            try {
+                const rows = await fetchPaymentRows(filters, 'getEmployeePaymentReport');
+                $(target).innerHTML = render(rows);
+                toast(message, 'success');
+                return rows;
+            } catch (e) {
+                $(target).innerHTML = `<div class="empty"><i class="fas fa-triangle-exclamation"></i><div>${esc(e.message || 'تعذر جلب بيانات التقرير من قاعدة البيانات.')}</div></div>`;
+                toast(e.message || 'تعذر جلب بيانات التقرير', 'error');
+                return null;
+            } finally {
+                setLoading(false);
+            }
+        }
+
         // --- ملخص الدفعات ---
         async function runSummaryReport() {
-            const from = $('reportFrom').value || '';
-            const to = $('reportTo').value || '';
-            let filtered = state.rows;
-            if (from) filtered = filtered.filter(r => r.payment_date && String(r.payment_date) >= from);
-            if (to) filtered = filtered.filter(r => r.payment_date && String(r.payment_date) <= to);
-
-            const total = filtered.length;
-            const paid = filtered.filter(r => (r.status || '').toLowerCase() === 'paid').length;
-            const pending = filtered.filter(r => (r.status || '').toLowerCase() === 'pending').length;
-            const rejected = filtered.filter(r => (r.status || '').toLowerCase() === 'rejected').length;
-            const totalAmount = filtered.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
-            const salaryTotal = filtered.filter(r => r.payment_type === 'salary').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-            const advanceTotal = filtered.filter(r => r.payment_type === 'advance').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-
-            $('summaryResult').innerHTML = `
+            state.summaryReportRows = null;
+            const filters = { from_date: $('reportFrom').value || '', to_date: $('reportTo').value || '' };
+            state.summaryReportRows = await runDatabaseReport('summaryResult', filters, filtered => {
+                const total = filtered.length;
+                const paid = filtered.filter(r => ['paid', 'completed'].includes((r.status || '').toLowerCase())).length;
+                const pending = filtered.filter(r => (r.status || '').toLowerCase() === 'pending').length;
+                const rejected = filtered.filter(r => ['rejected', 'reversed'].includes((r.status || '').toLowerCase())).length;
+                const totalAmount = filtered.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
+                const salaryTotal = filtered.filter(r => r.payment_type === 'salary').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                const advanceTotal = filtered.filter(r => r.payment_type === 'advance').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                return `
                 <div class="kpis" style="grid-template-columns:repeat(4,1fr);margin-top:12px;">
                     <div class="kpi"><b>${total}</b><span>إجمالي الدفعات</span></div>
                     <div class="kpi"><b>${paid}</b><span>مدفوعة</span></div>
@@ -1460,69 +1587,56 @@
                     <div class="kpi"><b>${advanceTotal.toFixed(2)}</b><span>إجمالي السلف</span></div>
                     <div class="kpi"><b>${rejected}</b><span>مرفوضة</span></div>
                 </div>
-                ${renderReportTable(filtered, ['employee_name','payment_type','amount','payment_date','status','description'])}
+                ${renderReportTable(filtered, ['employee_name','payment_type','amount','payment_date','status','operator_name','description'])}
             `;
-            toast('تم توليد الملخص', 'success');
+            }, 'تم جلب وتوليد الملخص من قاعدة البيانات');
         }
 
         // --- كشف الرواتب ---
         async function runSalaryReport() {
             const month = $('salaryMonth').value || '';
             const empId = $('salaryEmployee').value || '';
-            let filtered = state.rows.filter(r => r.payment_type === 'salary');
-            if (month) {
-                const m = month.slice(0, 7);
-                filtered = filtered.filter(r => {
-                    const d = String(r.payment_date || '');
-                    return d.startsWith(m);
-                });
-            }
-            if (empId) filtered = filtered.filter(r => String(r.employee_id) === String(empId));
-
-            const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-            $('salaryResult').innerHTML = `
+            const filters = { type: 'salary', employee_id: empId, from_date: month ? `${month}-01` : '', to_date: month ? `${month}-${String(new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate()).padStart(2, '0')}` : '' };
+            await runDatabaseReport('salaryResult', filters, filtered => {
+                const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                return `
                 <div style="padding:12px;text-align:center;font-weight:800;color:var(--primary);">
                     إجمالي الرواتب: ${total.toFixed(2)} ₪ (${filtered.length} دفعة)
                 </div>
-                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','description'])}
+                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','operator_name','description'])}
             `;
-            toast('تم توليد كشف الرواتب', 'success');
+            }, 'تم جلب كشف الرواتب من قاعدة البيانات');
         }
 
         // --- تقرير السلف ---
         async function runAdvanceReport() {
             const empId = $('advanceEmployee').value || '';
             const statusFilter = $('advanceStatus').value || 'all';
-            let filtered = state.rows.filter(r => r.payment_type === 'advance');
-            if (empId) filtered = filtered.filter(r => String(r.employee_id) === String(empId));
-            if (statusFilter !== 'all') {
-                filtered = filtered.filter(r => (r.status || '').toLowerCase() === statusFilter);
-            }
-            const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-            $('advanceResult').innerHTML = `
+            const filters = { type: 'advance', employee_id: empId, status: statusFilter === 'all' ? '' : reportStatusFilter(statusFilter) };
+            await runDatabaseReport('advanceResult', filters, filtered => {
+                const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                return `
                 <div style="padding:12px;text-align:center;font-weight:800;color:var(--primary);">
                     إجمالي السلف: ${total.toFixed(2)} ₪ (${filtered.length} دفعة)
                 </div>
-                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','description'])}
+                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','operator_name','description'])}
             `;
-            toast('تم توليد تقرير السلف', 'success');
+            }, 'تم جلب تقرير السلف من قاعدة البيانات');
         }
 
         // --- تحليل الخصومات ---
         async function runDeductionReport() {
             const from = $('deductionFrom').value || '';
             const to = $('deductionTo').value || '';
-            let filtered = state.rows.filter(r => r.payment_type === 'deduction');
-            if (from) filtered = filtered.filter(r => r.payment_date && String(r.payment_date) >= from);
-            if (to) filtered = filtered.filter(r => r.payment_date && String(r.payment_date) <= to);
-            const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
-            $('deductionResult').innerHTML = `
+            await runDatabaseReport('deductionResult', { type: 'deduction', from_date: from, to_date: to }, filtered => {
+                const total = filtered.reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
+                return `
                 <div style="padding:12px;text-align:center;font-weight:800;color:var(--primary);">
                     إجمالي الخصومات: ${total.toFixed(2)} ₪ (${filtered.length} دفعة)
                 </div>
-                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','description'])}
+                ${renderReportTable(filtered, ['employee_name','amount','payment_date','status','operator_name','description'])}
             `;
-            toast('تم تحليل الخصومات', 'success');
+            }, 'تم تحليل الخصومات من قاعدة البيانات');
         }
 
         // ===== تصدير CSV =====
@@ -1575,7 +1689,7 @@
 
         // أزرار التقارير
         $('runSummaryReport').onclick = runSummaryReport;
-        $('exportSummaryReport').onclick = () => exportData(state.filtered);
+        $('exportSummaryReport').onclick = () => exportData(state.summaryReportRows !== null ? state.summaryReportRows : state.filtered);
         $('runSalaryReport').onclick = runSalaryReport;
         $('runAdvanceReport').onclick = runAdvanceReport;
         $('runDeductionReport').onclick = runDeductionReport;
@@ -1613,6 +1727,7 @@
         window.reloadData = loadData;
         window.exportData = exportData;
         window.openForm = openForm;
+        window.openEmployeePicker = openEmployeePicker;
 
     })();
     </script>
