@@ -193,16 +193,20 @@ class MainActivity : AppCompatActivity() {
         private const val BIOMETRIC_SUBTITLE = "استخدم بصمة الإصبع أو الوجه للدخول"
         private const val BIOMETRIC_CANCEL = "إلغاء"
 
-        private const val PREFS_NAME = "auth_prefs"
+        private const val PREFS_NAME = SessionBootState.AUTH_PREFS_NAME
         private const val KEY_TOKEN = "auth_token"
         private const val KEY_USER_ID = "user_id"
         private const val KEY_USER_ROLE = "user_role"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_SYSTEM_SETUP_COMPLETED = "system_setup_completed"
         private const val KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH = "require_login_on_next_launch"
-        private const val KEY_LAST_BOOT_COUNT = "last_boot_count"
+        private const val KEY_LAST_BOOT_COUNT = SessionBootState.KEY_LAST_BOOT_COUNT
+        private const val KEY_REBOOT_CLEANUP_PENDING = SessionBootState.KEY_REBOOT_CLEANUP_PENDING
+        private const val KEY_LAST_OBSERVED_ELAPSED_REALTIME =
+            SessionBootState.KEY_LAST_OBSERVED_ELAPSED_REALTIME
         private const val KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME = "security_background_at_elapsed_realtime"
         private const val KEY_SECURITY_REAUTH_PENDING = "security_reauthentication_pending"
+        private const val KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED = "security_biometric_reauthentication_required"
         private const val KEY_AUTHENTICATED_SHELL_PENDING_RESTORE = "authenticated_shell_pending_restore"
         private const val STATE_WAS_AUTHENTICATED_SHELL = "state_was_authenticated_shell"
 
@@ -377,6 +381,7 @@ class MainActivity : AppCompatActivity() {
     private var securityLockPending: Boolean = false
     private var securityPromptActive: Boolean = false
     private var appInForeground: Boolean = false
+    @Volatile private var explicitCloseRequested: Boolean = false
     private var biometricPrompt: androidx.biometric.BiometricPrompt? = null
     private var biometricPromptGeneration: Long = 0L
     private var securityFallbackDialog: androidx.appcompat.app.AlertDialog? = null
@@ -472,11 +477,8 @@ class MainActivity : AppCompatActivity() {
             wasAuthenticatedShellAtRecreation = true
             isActivityRecreation = true
             processRestartedWithAuthenticatedShell = true
-            // A cold launch after the process/task was closed must go through the
-            // Remember-Me biometric flow, even when the background interval was short.
-            sharedPrefs.edit()
-                .putBoolean(KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH, true)
-                .apply()
+            // Process death is not an explicit close. Restore the protected shell and
+            // require its native biometric gate; only exitApplication() owns the login route.
         }
 
         try {
@@ -709,11 +711,16 @@ class MainActivity : AppCompatActivity() {
                     securityReauthenticationEnabled = requiresSecurityReauthentication(),
                     processRestartedWithAuthenticatedShell = processRestartedWithAuthenticatedShell
                 )
+                val biometricReauthenticationRequired = lockPending && (
+                    sharedPrefs.getBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, false) ||
+                        backgroundTimeoutReached || processRestartedWithAuthenticatedShell
+                    )
                 // Consume an elapsed-realtime background marker only after startup security
                 // settings and the current session have both been read successfully.
                 sharedPrefs.edit()
                     .remove(KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME)
                     .putBoolean(KEY_SECURITY_REAUTH_PENDING, lockPending)
+                    .putBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, biometricReauthenticationRequired)
                     .apply()
                 val developerModeEnabled = dbHelper.getSetting("developerMode").trim().lowercase(Locale.ROOT) in
                     setOf("1", "true", "yes", "on")
@@ -732,9 +739,8 @@ class MainActivity : AppCompatActivity() {
                 if (startupExpectedAsset == "main.html" && securityLockPending) {
                     webView?.visibility = View.INVISIBLE
                 }
-                if (startupExpectedAsset != "login.html") {
-                    loadWebViewFromAssets()
-                } else if (webView?.url?.substringBefore('?')?.substringBefore('#')
+                loadWebViewFromAssets()
+                if (startupExpectedAsset == "login.html" && webView?.url?.substringBefore('?')?.substringBefore('#')
                         ?.endsWith("/login.html") == true
                 ) {
                     applySecurityRuntimeSettings()
@@ -846,10 +852,9 @@ class MainActivity : AppCompatActivity() {
             val authenticationPageOwnsFlow = webPageOwnsAuthentication()
             if (backgroundDurationExceeded &&
                 !authenticationPageOwnsFlow &&
-                !currentAuthToken.isNullOrBlank() &&
-                requiresSecurityReauthentication()
+                !currentAuthToken.isNullOrBlank()
             ) {
-                updateSecurityLockPending(true)
+                updateSecurityLockPending(true, requireBiometric = true)
                 webView?.visibility = View.INVISIBLE
                 DebugLogger.logEvent(
                     "security_background_timeout",
@@ -857,7 +862,7 @@ class MainActivity : AppCompatActivity() {
                 )
             }
 
-            if (timeoutMinutes > 0 && !currentAuthToken.isNullOrBlank() &&
+            if (!backgroundDurationExceeded && timeoutMinutes > 0 && !currentAuthToken.isNullOrBlank() &&
                 nowElapsed - lastSecurityInteractionElapsed >= timeoutMinutes * 60_000L
             ) {
                 forceSecurityLogout("security_auto_logout", allowRememberMeBiometric = true)
@@ -937,11 +942,12 @@ class MainActivity : AppCompatActivity() {
         appInForeground = false
         // Persist the monotonic start time in encrypted preferences. This survives
         // Activity recreation while avoiding wall-clock changes and Activity-age timing.
-        val shouldStartBackgroundClock = BackgroundReauthenticationPolicy.shouldRecordBackgroundTransition(
-            isChangingConfigurations = isChangingConfigurations,
-            isExternalPickerActive = isDatabaseBackupPickerActive,
-            hasOtherStartedActivity = MyApplication.hasOtherStartedActivity(this)
-        )
+        val shouldStartBackgroundClock = !explicitCloseRequested &&
+            BackgroundReauthenticationPolicy.shouldRecordBackgroundTransition(
+                isChangingConfigurations = isChangingConfigurations,
+                isExternalPickerActive = isDatabaseBackupPickerActive,
+                hasOtherStartedActivity = MyApplication.hasOtherStartedActivity(this)
+            )
         if (shouldStartBackgroundClock) {
             val pagePath = webView?.url?.substringBefore('?')?.substringBefore('#').orEmpty()
             val activeAuthenticatedShell = !currentAuthToken.isNullOrBlank() && currentUserId > 0L &&
@@ -1653,18 +1659,29 @@ class MainActivity : AppCompatActivity() {
             DebugLogger.warn("SessionBoot", "Unable to read Android BOOT_COUNT: ${e.javaClass.simpleName}")
             -1
         }
-        if (bootCount < 0) {
-            DebugLogger.warn("SessionBoot", "BOOT_COUNT unavailable; authentication state was preserved")
-            return
-        }
-
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
         val previousBootCount = sharedPrefs.getInt(KEY_LAST_BOOT_COUNT, -1)
-        if (previousBootCount < 0) {
-            sharedPrefs.edit().putInt(KEY_LAST_BOOT_COUNT, bootCount).apply()
-            DebugLogger.info("SessionBoot", "Initialized boot marker=$bootCount without clearing authentication")
+        val previousElapsed = sharedPrefs.getLong(KEY_LAST_OBSERVED_ELAPSED_REALTIME, -1L)
+        val rebootCleanupPending = sharedPrefs.getBoolean(KEY_REBOOT_CLEANUP_PENDING, false)
+        val rebootDetected = SessionBootState.shouldClearSession(
+            previousBootCount = previousBootCount,
+            currentBootCount = bootCount,
+            rebootCleanupPending = rebootCleanupPending,
+            previousElapsedRealtime = previousElapsed,
+            currentElapsedRealtime = nowElapsed
+        )
+
+        if (!rebootDetected) {
+            val marker = sharedPrefs.edit()
+                .putLong(KEY_LAST_OBSERVED_ELAPSED_REALTIME, nowElapsed)
+                .putBoolean(KEY_REBOOT_CLEANUP_PENDING, false)
+            if (bootCount >= 0) marker.putInt(KEY_LAST_BOOT_COUNT, bootCount)
+            check(marker.commit()) { "Unable to persist device boot marker" }
+            if (previousBootCount < 0) {
+                DebugLogger.info("SessionBoot", "Initialized boot marker=$bootCount without clearing authentication")
+            }
             return
         }
-        if (previousBootCount == bootCount) return
 
         val tokens = listOf(
             sharedPrefs.getString(KEY_TOKEN, null),
@@ -1679,7 +1696,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        sharedPrefs.edit()
+        val cleared = sharedPrefs.edit()
             .remove(KEY_TOKEN)
             .remove(KEY_USER_ID)
             .remove(KEY_USER_ROLE)
@@ -1690,10 +1707,18 @@ class MainActivity : AppCompatActivity() {
             .remove("saved_user_id")
             .remove("saved_timestamp")
             .remove(KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH)
+            .remove(KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME)
+            .putBoolean(KEY_SECURITY_REAUTH_PENDING, false)
+            .putBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, false)
             .putBoolean(KEY_AUTHENTICATED_SHELL_PENDING_RESTORE, false)
-            .putInt(KEY_LAST_BOOT_COUNT, bootCount)
-            .apply()
-        DebugLogger.info("SessionBoot", "Device reboot detected ($previousBootCount -> $bootCount); authentication and Remember-Me cleared")
+            .putBoolean(KEY_REBOOT_CLEANUP_PENDING, false)
+            .putLong(KEY_LAST_OBSERVED_ELAPSED_REALTIME, nowElapsed)
+        if (bootCount >= 0) cleared.putInt(KEY_LAST_BOOT_COUNT, bootCount)
+        check(cleared.commit()) { "Unable to persist device reboot authentication cleanup" }
+        DebugLogger.info(
+            "SessionBoot",
+            "Device reboot detected (bootCount=$previousBootCount->$bootCount, marker=$rebootCleanupPending); authentication and Remember-Me cleared"
+        )
     }
 
     /**
@@ -1880,7 +1905,7 @@ class MainActivity : AppCompatActivity() {
         }
 
     private fun loadWebViewFromAssets() {
-        if (isDestroyed.get()) return
+        if (isDestroyed.get() || !startupDatabaseReady) return
         val wv = webView ?: return
 
         try {
@@ -2190,20 +2215,31 @@ class MainActivity : AppCompatActivity() {
      * challenge also removes any stale background timestamp, without touching auth or
      * Remember-Me tokens.
      */
-    private fun updateSecurityLockPending(pending: Boolean) {
+    private fun updateSecurityLockPending(pending: Boolean, requireBiometric: Boolean = false) {
         securityLockPending = pending
         if (::sharedPrefs.isInitialized) {
             val editor = sharedPrefs.edit().putBoolean(KEY_SECURITY_REAUTH_PENDING, pending)
-            if (!pending) editor.remove(KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME)
+            if (pending && requireBiometric) {
+                editor.putBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, true)
+            }
+            if (!pending) {
+                editor.remove(KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME)
+                    .putBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, false)
+                    .putBoolean(KEY_AUTHENTICATED_SHELL_PENDING_RESTORE, false)
+            }
             editor.apply()
         }
     }
 
-    private fun requestSecurityReauthentication() {
+    private fun requestSecurityReauthentication(
+        forceBiometric: Boolean = ::sharedPrefs.isInitialized &&
+            sharedPrefs.getBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, false)
+    ) {
         if (!appInForeground || !securityLockPending || securityPromptActive || currentAuthToken.isNullOrBlank() || isFinishing) return
         webView?.visibility = View.INVISIBLE
         securityPromptActive = true
-        if (isTrueSetting(securitySettingValue("biometricLockEnabled")) ||
+        if (forceBiometric ||
+            isTrueSetting(securitySettingValue("biometricLockEnabled")) ||
             hasRememberedBiometricCredentials()
         ) {
             showBiometricPrompt(
@@ -10467,12 +10503,18 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun exitApplication(): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try {
-                // "إغلاق" ends the app task but deliberately keeps the encrypted session
-                // and Remember-Me token. The next launch opens login.html for one biometric
-                // check; only a changed Android BOOT_COUNT clears these values.
-                activity.sharedPrefs.edit()
+                // Explicit close is its own transition: next launch starts at login.html,
+                // where only complete Remember-Me credentials can launch biometrics.
+                val loginRouteSaved = activity.sharedPrefs.edit()
                     .putBoolean(KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH, true)
-                    .apply()
+                    .putBoolean(KEY_SECURITY_REAUTH_PENDING, false)
+                    .putBoolean(KEY_SECURITY_BIOMETRIC_REAUTH_REQUIRED, false)
+                    .putBoolean(KEY_AUTHENTICATED_SHELL_PENDING_RESTORE, false)
+                    .remove(KEY_SECURITY_BACKGROUND_AT_ELAPSED_REALTIME)
+                    .commit()
+                check(loginRouteSaved) { "Unable to persist explicit-close login route" }
+                activity.securityLockPending = false
+                activity.explicitCloseRequested = true
                 activity.runOnUiThread {
                     if (!activity.isFinishing) {
                         activity.finishAndRemoveTask()

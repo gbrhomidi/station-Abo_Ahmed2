@@ -22,6 +22,7 @@ class BackgroundReauthenticationPolicyTest {
         assertTrue(BackgroundReauthenticationPolicy.shouldRequireReauthentication(backgroundedAt, backgroundedAt + 60_000L))
         assertTrue(BackgroundReauthenticationPolicy.shouldRequireReauthentication(backgroundedAt, backgroundedAt + 60_001L))
         assertTrue(BackgroundReauthenticationPolicy.shouldRequireReauthentication(backgroundedAt, backgroundedAt + 5 * 60_000L))
+        assertTrue(BackgroundReauthenticationPolicy.shouldRequireReauthentication(backgroundedAt, backgroundedAt + 2 * 60 * 60_000L))
     }
 
     @Test

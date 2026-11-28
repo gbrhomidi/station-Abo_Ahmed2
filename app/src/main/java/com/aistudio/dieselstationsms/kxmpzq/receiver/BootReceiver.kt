@@ -3,17 +3,21 @@ package com.aistudio.dieselstationsms.kxmpzq.receiver
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
+import android.provider.Settings
 import android.util.Log
 import androidx.work.BackoffPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import com.aistudio.dieselstationsms.kxmpzq.SessionBootState
 import com.aistudio.dieselstationsms.kxmpzq.startup.DatabaseInitializationCoordinator
 import com.aistudio.dieselstationsms.kxmpzq.startup.StartupReason
 import com.aistudio.dieselstationsms.kxmpzq.startup.config.DatabaseConfigurationProvider
 import com.aistudio.dieselstationsms.kxmpzq.startup.di.StartupCompositionRoot
 import com.aistudio.dieselstationsms.kxmpzq.startup.recovery.StartupRecoveryWorker
+import com.aistudio.dieselstationsms.kxmpzq.settings.security.SecurePreferences
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +41,9 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         if (action !in SUPPORTED_ACTIONS) return
+        if (action == Intent.ACTION_BOOT_COMPLETED || action == Intent.ACTION_LOCKED_BOOT_COMPLETED) {
+            recordBootForSessionCleanup(context.applicationContext)
+        }
         if (!bootWorkInFlight.compareAndSet(false, true)) {
             Log.i(TAG, "Ignoring duplicate boot action while startup is already being coordinated")
             return
@@ -86,6 +93,30 @@ class BootReceiver : BroadcastReceiver() {
                 pending.finish()
                 if (releaseBootClaimOnExit) bootWorkInFlight.set(false)
             }
+        }
+    }
+
+    /**
+     * Persist a trusted Android boot signal before any Activity can decide which page
+     * to show. Session tokens are invalidated and removed later on the startup IO path.
+     */
+    private fun recordBootForSessionCleanup(context: Context) {
+        try {
+            val prefs = SecurePreferences.open(context, SessionBootState.AUTH_PREFS_NAME)
+            val bootCount = runCatching {
+                Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+            }.getOrDefault(-1)
+            val editor = prefs.edit()
+                .putBoolean(SessionBootState.KEY_REBOOT_CLEANUP_PENDING, true)
+                .putLong(
+                    SessionBootState.KEY_LAST_OBSERVED_ELAPSED_REALTIME,
+                    SystemClock.elapsedRealtime()
+                )
+            if (bootCount >= 0) editor.putInt(SessionBootState.KEY_LAST_BOOT_COUNT, bootCount)
+            check(editor.commit()) { "Unable to persist device reboot session marker" }
+            Log.i(TAG, "Recorded device boot for authentication cleanup (bootCount=$bootCount)")
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to record boot for authentication cleanup", error)
         }
     }
 
