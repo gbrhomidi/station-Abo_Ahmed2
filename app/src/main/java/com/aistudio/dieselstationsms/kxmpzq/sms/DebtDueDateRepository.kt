@@ -881,6 +881,17 @@ object DebtDueDateRepository {
     }
 
     /**
+     * Returns the highest escalation stage reached by an open invoice.
+     * The first/second/final thresholds are 9, 19 and 25 elapsed days.
+     */
+    fun overdueReminderStage(daysOverdue: Int): String = when {
+        daysOverdue >= 25 -> "third"
+        daysOverdue >= 19 -> "second"
+        daysOverdue >= 9 -> "first"
+        else -> "catch_up"
+    }
+
+    /**
      * Catch up on a missed due-day reminder once SMS permissions/network were unavailable.
      * The event keeps the original invoice maturity date as its dedupe key, so reopening the
      * app does not send a repeated daily reminder for the same maturity date.
@@ -912,7 +923,12 @@ object DebtDueDateRepository {
             val phone = PhoneUtils.normalize(nearest.phone)
             val invoiceSet = overdueRows.filter { it.dueDate == dueDate }
                 .map { it.transactionId }.sorted().joinToString(",")
-            val eventId = "debt-reminder:$stationId:$customerId:$dueDate:$invoiceSet:overdue"
+            val daysOverdue = -daysRemaining
+            val reminderStage = overdueReminderStage(daysOverdue)
+            // Each escalation stage has its own durable event identity. This allows one
+            // first notice, one second notice, and one final notice for the same invoice
+            // without re-sending an earlier stage on every worker run.
+            val eventId = "debt-reminder:$stationId:$customerId:$dueDate:$invoiceSet:overdue:$reminderStage"
             val dedupeKey = if (phone != null) "$eventId:$phone" else ""
             val dueDayEventIds = listOf(
                 "debt-reminder:$stationId:$customerId:$dueDate:$invoiceSet:due",
@@ -920,8 +936,8 @@ object DebtDueDateRepository {
             )
             val dueDayWasSent = phone != null &&
                 dueDayEventIds.any { hasSentDebtReminder(helper.readableDatabase, it, phone) }
-            val alreadyQueued = (dedupeKey.isNotBlank() && hasOutboxDedupeKey(helper.readableDatabase, dedupeKey)) ||
-                dueDayWasSent
+            val stageWasQueued = dedupeKey.isNotBlank() && hasOutboxDedupeKey(helper.readableDatabase, dedupeKey)
+            val alreadyQueued = stageWasQueued || (reminderStage == "catch_up" && dueDayWasSent)
             output.put(JSONObject().apply {
                 put("id", nearest.transactionId)
                 put("transaction_id", nearest.transactionId)
@@ -938,6 +954,9 @@ object DebtDueDateRepository {
                 put("nearest_due_date", dueDate)
                 put("due_date", dueDate)
                 put("days_remaining", daysRemaining)
+                put("days_overdue", daysOverdue)
+                put("reminder_stage", reminderStage)
+                put("reminder_threshold_days", when (reminderStage) { "first" -> 10; "second" -> 20; "third" -> 25; else -> 0 })
                 put("due_soon_amount", dueAmount)
                 put("total_outstanding", totalOutstanding)
                 put("remaining_amount", nearest.remaining)

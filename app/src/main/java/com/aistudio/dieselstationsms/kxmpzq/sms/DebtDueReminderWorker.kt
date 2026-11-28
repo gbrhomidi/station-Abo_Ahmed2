@@ -113,7 +113,17 @@ class DebtDueReminderWorker(
                 val dueAmountText = formatAmount(dueAmount)
                 val customerName = row.optString("customer_name").trim().ifBlank { "عميلنا الكريم" }
                 val overdueDays = (-daysRemaining).coerceAtLeast(0)
+                val reminderStage = row.optString("reminder_stage", "catch_up")
                 val message = when {
+                    daysRemaining < 0 && reminderStage == "first" ->
+                        "السلام عليكم $customerName، نحيطكم علماً بتأخر سداد الفاتورة المستحقة عليكم عشرة أيام. " +
+                            "نرجو التكرم بالسداد، وشكراً لتعاونكم."
+                    daysRemaining < 0 && reminderStage == "second" ->
+                        "السلام عليكم $customerName، هذا تذكير من الدرجة الثانية بتأخر سداد الفاتورة المستحقة عليكم عشرين يوماً. " +
+                            "يرجى التسديد ما لم سيتم اللجوء إلى رفع دعوى قضائية ضدكم."
+                    daysRemaining < 0 && reminderStage == "third" ->
+                        "السلام عليكم $customerName، إنذار أخير: تأخر سداد الفاتورة المستحقة عليكم خمسة وعشرون يوماً. " +
+                            "نمنحكم ثلاثة أيام مهلة أخيرة لتسديد ما عليكم، ما لم سنطلبكم للنيابة."
                     daysRemaining < 0 ->
                         "مرحباً $customerName، نذكّركم بأن موعد استحقاق الدين ($dueDate) قد مضى منذ $overdueDays يوم. " +
                             "المبلغ المتأخر $dueAmountText ر. ي، وإجمالي الرصيد القائم $balanceText ر. ي. شاكرين تعاونكم."

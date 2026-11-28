@@ -19628,6 +19628,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         stats.put("total_customer_debts", customerDebtSummary.optDouble("total_customer_debts", 0.0))
         stats.put("overdue_customer_debts", customerDebtSummary.optDouble("total_overdue_amount", 0.0))
         stats.put("overdue_customer_invoice_count", customerDebtSummary.optInt("overdue_invoice_count", 0))
+        // Explicit dashboard aliases keep overdue invoices distinct from upcoming dues.
+        stats.put("overdue_invoices", customerDebtSummary.optInt("overdue_invoice_count", 0))
+        stats.put("overdue_amount", customerDebtSummary.optDouble("total_overdue_amount", 0.0))
         stats.put("due_invoices", customerDebtSummary.optInt("due_next_7_days_invoice_count", 0))
         stats.put("undated_customer_invoice_count", customerDebtSummary.optInt("undated_invoice_count", 0))
 
@@ -19848,6 +19851,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         val hasNotifications =
             stats.optInt("low_stock", 0) > 0 ||
             stats.optInt("due_invoices", 0) > 0 ||
+            stats.optInt("overdue_invoices", 0) > 0 ||
+            (stats.optDouble("occupancy_rate", 0.0) < 40.0 && stats.optInt("tank_count", 0) > 0) ||
             stats.optInt("pending_tasks", 0) > 0 ||
             stats.optInt("expiry_soon", 0) > 0 ||
             stats.optDouble("returned_fuel_today", 0.0) > 0.0 ||

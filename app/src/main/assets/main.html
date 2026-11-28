@@ -4035,6 +4035,10 @@
                     ], cls: 'danger-card', fullWidth: true },
                 { id: 'card-due-invoices', header: 'الفواتير المستحقة', icon: 'fa-file-invoice',
                     value: stats.due_invoices || 0, label: 'فاتورة خلال 8 أيام (اليوم + 7)', cls: 'info-card' },
+                { id: 'card-overdue-invoices', header: 'الفواتير المتأخرة', icon: 'fa-file-circle-exclamation',
+                    value: stats.overdue_invoices || stats.overdue_customer_invoice_count || 0,
+                    label: `فاتورة متأخرة — ${(Number(stats.overdue_amount || stats.overdue_customer_debts || 0)).toFixed(2)} ${CURRENCY}`,
+                    badge: stats.overdue_invoices || stats.overdue_customer_invoice_count || 0, cls: 'danger-card' },
                 { id: 'card-expiry-soon', header: 'المنتهية قريباً', icon: 'fa-hourglass-half',
                     value: stats.expiry_soon || 0, label: 'منتج خلال 30 يومًا',
                     badge: stats.expiry_soon || 0, cls: 'warning-card' },
@@ -4164,7 +4168,7 @@
         }
 
         // ================================================================
-        // Notifications — six dashboard bubbles
+        // Notifications — dashboard bubbles
         // ================================================================
         const REENABLE_DELAY = 3000;
 
@@ -4179,6 +4183,18 @@
                 type: 'due_invoices', icon: 'fa-file-invoice', color: 'info',
                 targetCard: 'card-due-invoices',
                 message: `${Number(stats.due_invoices)} فاتورة مستحقة خلال 8 أيام`
+            });
+            const overdueInvoices = Number(stats.overdue_invoices || stats.overdue_customer_invoice_count) || 0;
+            if (overdueInvoices > 0) addNotificationToQueue({
+                type: 'overdue_invoices', icon: 'fa-file-circle-exclamation', color: 'danger',
+                targetCard: 'card-overdue-invoices',
+                message: `${overdueInvoices} فاتورة متأخرة عن السداد`
+            });
+            const occupancyRate = Number(stats.occupancy_rate) || 0;
+            if (Number(stats.tank_count) > 0 && occupancyRate < 40) addNotificationToQueue({
+                type: 'low_tank_occupancy', icon: 'fa-tachometer-alt', color: 'warning',
+                targetCard: 'card-occupancy',
+                message: `امتلاء الخزانات أقل من 40٪ (${occupancyRate.toFixed(2)}٪)`
             });
 
             const damagedFuel = Number(stats.damaged_fuel_today) || 0;
@@ -4234,7 +4250,7 @@
             if (!notification || activeBubbles.has(notification.type)) return;
             const container = document.getElementById('bubbleContainer') || createBubbleContainer();
             const bubble = document.createElement('div');
-            const bubbleColors = { low_stock:'#FF4757', due_invoices:'#3D8BC4', damaged_products:'#EA5808', returned_products:'#6F42C1', expiry_soon:'#F59E0B', pending_tasks:'#14B8A6' };
+            const bubbleColors = { low_stock:'#FF4757', due_invoices:'#3D8BC4', overdue_invoices:'#B91C1C', low_tank_occupancy:'#F59E0B', damaged_products:'#EA5808', returned_products:'#6F42C1', expiry_soon:'#F59E0B', pending_tasks:'#14B8A6' };
             bubble.className = `notification-bubble bubble-${notification.color}`;
             bubble.style.setProperty('--bubble-color', bubbleColors[notification.type] || '#3D8BC4');
             bubble.dataset.target = notification.targetCard;
@@ -4358,6 +4374,7 @@
                 'card-expiry-soon': 'screens/expiry-soon.html',
                 'card-low-stock': 'screens/stock-levels.html',
                 'card-due-invoices': 'screens/customer-debts.html?drilldown=due-invoices',
+                'card-overdue-invoices': 'screens/customer-debts.html?drilldown=overdue-invoices',
                 'card-returned-products': 'screens/returned-products.html',
                 'card-damaged-products': 'screens/damaged-products.html',
                 'card-customer-debts': 'screens/customer-debts.html',

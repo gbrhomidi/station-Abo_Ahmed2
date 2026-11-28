@@ -224,6 +224,16 @@ class DebtDueDatePolicyTest {
         assertEquals("PAID", DebtDueDateRepository.maturityStatusFor(0.0, "2026-11-04", today))
     }
 
+    @Test fun overdueReminderStagesEscalateAtNineNineteenAndTwentyFiveDays() {
+        assertEquals("catch_up", DebtDueDateRepository.overdueReminderStage(8))
+        assertEquals("first", DebtDueDateRepository.overdueReminderStage(9))
+        assertEquals("first", DebtDueDateRepository.overdueReminderStage(18))
+        assertEquals("second", DebtDueDateRepository.overdueReminderStage(19))
+        assertEquals("second", DebtDueDateRepository.overdueReminderStage(24))
+        assertEquals("third", DebtDueDateRepository.overdueReminderStage(25))
+        assertEquals("third", DebtDueDateRepository.overdueReminderStage(60))
+    }
+
     @Test fun customerDebtSummaryIsCanonicalStationScopedAndUsesOneExplicitBusinessDate() {
         DebtDueDateRepository.ensureSchema(helper)
         val db = helper.writableDatabase
