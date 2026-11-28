@@ -48,6 +48,7 @@ class SmsCognitiveRepository(private val db: DatabaseHelper) {
                 put("intent", plan.intentResult.intent)
                 put("confidence", plan.intentResult.confidence)
                 put("plan_json", plan.toJson().toString().take(12000))
+                put("suggested_state", plan.suggestedState)
                 put("created_at", now)
             }
         )

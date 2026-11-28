@@ -26,6 +26,7 @@ assert('RTL Support (dir="rtl")', document.documentElement.getAttribute('dir') =
 
 // 2. CSS Theme Integration
 assert('Links to theme.css', html.includes('theme.css'));
+assert('Links to screen stylesheet', html.includes('sms-messages.css'));
 assert('No legacy inline styles for main components', !html.includes('.stats-bar {') && !html.includes('.message-card {'));
 
 // 3. UI Components Exist

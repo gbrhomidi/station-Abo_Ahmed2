@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 76
+        const val VERSION = 78
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -396,6 +396,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     67 -> { /* V67 -> V68: re-apply additive inventory schema repair for installed V67 databases. */ }
                     68 -> { /* V68 -> V69: add durable station-scoped outbox metadata. */ }
                     74 -> { /* V74 -> V75: additive wet/dry stock movement audit infrastructure. */ }
+                    76 -> { /* V76 -> V77: legacy SMS message columns are repaired below. */ }
+                    77 -> { /* V77 -> V78: persist cognitive plan state for the message-list query. */ }
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -480,6 +482,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             createSmsOutboundDedupeTable(db)
             createSmsPlatformTables(db)
             createSmsCognitiveTables(db)
+            ensureSmsCognitivePlanStateColumn(db)
             ensureActivityPermissions(db)
             ensurePartyTypePermissions(db)
             ensureModule003Indexes(db)
@@ -2855,6 +2858,33 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     private fun ensureSmsMessagesColumns(db: SQLiteDatabase) {
         ensureColumn(db, "sms_messages", "is_read", "INTEGER DEFAULT 0")
         ensureColumn(db, "sms_messages", "read_at", "TEXT")
+        ensureColumn(db, "sms_messages", "error_message", "TEXT")
+        ensureColumn(db, "sms_messages", "retry_count", "INTEGER DEFAULT 0")
+        ensureColumn(db, "sms_messages", "processed_at", "TEXT")
+    }
+
+    private fun ensureSmsCognitivePlanStateColumn(db: SQLiteDatabase) {
+        ensureColumn(db, "sms_cognitive_plans", "suggested_state", "TEXT")
+        val statesToBackfill = mutableListOf<Pair<Long, String>>()
+        db.rawQuery(
+            "SELECT id, plan_json FROM sms_cognitive_plans WHERE suggested_state IS NULL OR TRIM(suggested_state) = ''",
+            null
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val suggestedState = runCatching {
+                    JSONObject(cursor.getString(1)).optString("suggested_state").trim()
+                }.getOrNull()
+                if (!suggestedState.isNullOrBlank()) statesToBackfill += cursor.getLong(0) to suggestedState
+            }
+        }
+        statesToBackfill.forEach { (id, state) ->
+            db.update(
+                "sms_cognitive_plans",
+                ContentValues().apply { put("suggested_state", state) },
+                "id = ?",
+                arrayOf(id.toString())
+            )
+        }
     }
 
     /** Idempotent indexes for the high-volume local messaging and notification queries. */
@@ -8035,6 +8065,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 intent TEXT NOT NULL,
                 confidence INTEGER NOT NULL,
                 plan_json TEXT NOT NULL,
+                suggested_state TEXT,
                 created_at INTEGER NOT NULL
             )
         """)
@@ -27496,13 +27527,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 where += "sm.is_read = 0"
             } else if (status == "pending") {
                 where += "LOWER(sm.status) IN ('pending', 'queued', 'sending', 'retry_pending', 'delivery_pending')"
+            } else if (status == "processed") {
+                where += "(LOWER(sm.status) = 'processed' OR sm.processed_at IS NOT NULL)"
             } else if (status.isNotBlank()) {
                 where += "LOWER(sm.status) = ?"
                 args += status
             }
             if (messageType.isNotBlank()) {
-                where += "LOWER(sm.message_type) = ?"
-                args += messageType
+                when (messageType) {
+                    "incoming", "received" -> where += "LOWER(sm.message_type) IN ('incoming', 'received')"
+                    "outgoing", "sent" -> where += "LOWER(sm.message_type) IN ('outgoing', 'sent')"
+                    else -> {
+                        where += "LOWER(sm.message_type) = ?"
+                        args += messageType
+                    }
+                }
             }
             if (dateFrom.isNotBlank()) {
                 where += "date(created_at) >= date(?)"
@@ -27608,24 +27647,24 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val db = readableDatabase
             val stats = JSONObject()
             val scopeSql = if (stationScopeId > 0) " WHERE (party_id IS NULL OR party_id IN (SELECT id FROM parties WHERE station_id = $stationScopeId))" else ""
-            val andScopeSql = if (stationScopeId > 0) " AND (party_id IS NULL OR party_id IN (SELECT id FROM parties WHERE station_id = $stationScopeId))" else ""
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages$scopeSql", null).use { cursor ->
-                stats.put("total", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
-            }
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages WHERE status = 'sent'$andScopeSql", null).use { cursor ->
-                stats.put("sent", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
-            }
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages WHERE status = 'pending'$andScopeSql", null).use { cursor ->
-                stats.put("pending", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
-            }
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages WHERE status = 'failed'$andScopeSql", null).use { cursor ->
-                stats.put("failed", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
-            }
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages WHERE LOWER(message_type) = 'incoming'$andScopeSql", null).use { cursor ->
-                stats.put("incoming", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
-            }
-            db.rawQuery("SELECT COUNT(*) FROM sms_messages WHERE LOWER(message_type) = 'outgoing'$andScopeSql", null).use { cursor ->
-                stats.put("outgoing", if (cursor.moveToFirst()) cursor.getInt(0) else 0)
+            val aggregateSql = """
+                SELECT COUNT(*) AS total,
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(message_type,'')) IN ('incoming','received') THEN 1 ELSE 0 END),0) AS incoming,
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(message_type,'')) IN ('outgoing','sent') THEN 1 ELSE 0 END),0) AS outgoing,
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(status,'')) IN ('pending','queued','sending','retry_pending','delivery_pending') THEN 1 ELSE 0 END),0) AS pending,
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(status,'')) = 'failed' THEN 1 ELSE 0 END),0) AS failed,
+                       COALESCE(SUM(CASE WHEN LOWER(COALESCE(status,'')) IN ('sent','delivered') THEN 1 ELSE 0 END),0) AS sent
+                FROM sms_messages$scopeSql
+            """.trimIndent()
+            db.rawQuery(aggregateSql, null).use { cursor ->
+                if (cursor.moveToFirst()) {
+                    stats.put("total", cursor.getInt(0))
+                    stats.put("incoming", cursor.getInt(1))
+                    stats.put("outgoing", cursor.getInt(2))
+                    stats.put("pending", cursor.getInt(3))
+                    stats.put("failed", cursor.getInt(4))
+                    stats.put("sent", cursor.getInt(5))
+                }
             }
             stats
         } finally {

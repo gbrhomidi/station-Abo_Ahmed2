@@ -6820,9 +6820,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val trace = JSONArray()
+                val normalizedPhone = PhoneUtils.normalize(phone)
+                    ?: throw IllegalArgumentException("رقم الهاتف غير صالح")
+                val phoneDigits = normalizedPhone.filter(Char::isDigit).takeLast(9)
                 val conversationId = db.readableDatabase.rawQuery(
-                    "SELECT conversation_id FROM sms_conversation_context WHERE phone = ? LIMIT 1",
-                    arrayOf(phone.trim())
+                    "SELECT conversation_id FROM sms_conversation_context WHERE substr(replace(replace(replace(replace(replace(replace(COALESCE(phone, ''), '+', ''), ' ', ''), '-', ''), '(', ''), ')', ''), '.', ''), -9) = ? ORDER BY updated_at DESC, id DESC LIMIT 1",
+                    arrayOf(phoneDigits)
                 ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else "" }
                 if (conversationId.isNotBlank()) {
                     db.readableDatabase.rawQuery(
@@ -6841,6 +6844,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 dataResponse(JSONObject().apply {
                     put("conversation_id", conversationId)
                     put("trace", trace)
+                    put("normalized_phone", normalizedPhone)
                 })
             } catch (e: Exception) {
                 DebugLogger.logException("SMS_TRACE", e)

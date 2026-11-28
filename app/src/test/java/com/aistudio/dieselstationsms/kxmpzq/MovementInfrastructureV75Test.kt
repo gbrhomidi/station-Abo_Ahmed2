@@ -56,7 +56,7 @@ class MovementInfrastructureV75Test {
 
         helper = DatabaseHelper.getInstance(context)
         val upgraded = helper.writableDatabase
-        assertEquals(76, upgraded.version)
+        assertEquals(DatabaseHelper.VERSION, upgraded.version)
         listOf("fuel_shifts","fuel_shift_readings","fuel_dips","fuel_deliveries","movement_reasons","movement_audit_log").forEach { table ->
             val exists = upgraded.rawQuery("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", arrayOf(table)).use { it.moveToFirst() }
             assertTrue("V74 upgrade must create $table", exists)
@@ -84,7 +84,7 @@ class MovementInfrastructureV75Test {
         // A second open is a no-op: DDL and reference seeding are idempotent.
         DatabaseHelper.closeInstance()
         helper = DatabaseHelper.getInstance(context)
-        assertEquals(76, helper.writableDatabase.version)
+        assertEquals(DatabaseHelper.VERSION, helper.writableDatabase.version)
     }
 
     @Test fun auditJournalIsAppendOnlyAndDaosExposeCoreQueries() {
