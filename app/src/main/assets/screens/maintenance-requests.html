@@ -1503,6 +1503,7 @@
         // إظهار بيانات التقرير في نافذة التفاصيل، مع بقاء البيانات التشغيلية في SQLite.
         openReport=function(){setDateDefaults();$('maintenanceReportType').value='all';$('maintenanceReportName').value='تقرير طلبات الصيانة';$('reportResults').innerHTML='<div class="empty-state">حدد الفترة ونوع التقرير ثم أنشئه من SQLite.</div>';openModal(null,'reportModal');};
         document.querySelectorAll('[data-view-mode]').forEach(b=>b.addEventListener('click',()=>{maintenanceViewState.mode=b.dataset.viewMode;document.querySelectorAll('[data-view-mode]').forEach(x=>x.classList.toggle('active',x===b));renderCards();}));
+        Object.assign(window, {goHome, openReport, exportData, reloadData, openForm, saveForm, openModal, closeModal, startAsync, loadDbInfo, askAI, printMaintenanceReport});
         // اجعل تاريخي التقرير متجاورين دائماً، بما في ذلك العرض الضيق.
         $('reportFrom').addEventListener('change',()=>{if($('reportTo').value&&$('reportFrom').value>$('reportTo').value)$('reportTo').value=$('reportFrom').value;});
         const oldSaveBtn=$('saveBtn');oldSaveBtn.addEventListener('click',()=>{});
