@@ -22833,12 +22833,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     where += "(" + spec.searchColumns.joinToString(" OR ") { "$it LIKE ?" } + ")"
                     repeat(spec.searchColumns.size) { args += "%$search%" }
                 }
-                appendMaintenanceRequestFilters(screenKey, params, where, args)
             if (screenKey == "sales_transactions") {
                     where += "(EXISTS (SELECT 1 FROM products p WHERE p.id = sales_transactions.product_id AND (p.product_name LIKE ? OR p.product_name_ar LIKE ? OR p.product_code LIKE ?)) OR EXISTS (SELECT 1 FROM parties party WHERE party.id = sales_transactions.customer_party_id AND (party.legal_name LIKE ? OR party.commercial_name LIKE ? OR party.commercial_name_ar LIKE ?)))"
                     repeat(6) { args += "%$search%" }
                 }
             }
+            appendMaintenanceRequestFilters(screenKey, params, where, args)
             if (spec.hasStatus && spec.columns.contains("status")) {
                 val status = params.optString("status", "").trim()
                 if (status.isNotBlank()) { where += "status = ?"; args += status }
@@ -22977,12 +22977,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     where += "(" + spec.searchColumns.joinToString(" OR ") { "$it LIKE ?" } + ")"
                     repeat(spec.searchColumns.size) { args += "%$search%" }
                 }
-                appendMaintenanceRequestFilters(screenKey, params, where, args)
             if (screenKey == "sales_transactions") {
                     where += "(EXISTS (SELECT 1 FROM products p WHERE p.id = sales_transactions.product_id AND (p.product_name LIKE ? OR p.product_name_ar LIKE ? OR p.product_code LIKE ?)) OR EXISTS (SELECT 1 FROM parties party WHERE party.id = sales_transactions.customer_party_id AND (party.legal_name LIKE ? OR party.commercial_name LIKE ? OR party.commercial_name_ar LIKE ?)))"
                     repeat(6) { args += "%$search%" }
                 }
             }
+            appendMaintenanceRequestFilters(screenKey, params, where, args)
             if (spec.hasStatus && spec.columns.contains("status")) {
                 val status = params.optString("status", "").trim()
                 if (status.isNotBlank()) { where += "status = ?"; args += status }
