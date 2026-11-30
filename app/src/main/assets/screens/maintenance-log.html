@@ -645,122 +645,130 @@
             top: 50%;
             right: 0;
             transform: translateY(-50%);
-            background: linear-gradient(145deg, #4B0082, #5a1a9a);
-            color: white;
-            width: 35px; height: 35px;
+            background: var(--sage-700);
+            color: #FFFFFF;
+            width: 32px;
+            height: 40px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 50% 0 0 50%;
+            border-radius: var(--radius-small) 0 0 var(--radius-small);
             cursor: pointer;
             z-index: 1001;
-            box-shadow: -3px 0 10px rgba(0,0,0,0.4);
-            transition: all 0.3s;
-            border: 1px solid rgba(255,255,255,0.2);
+            box-shadow: -4px 0 14px rgba(74, 106, 87, 0.25);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            border: none;
             touch-action: manipulation;
         }
-        .sidebar-toggle:active { transform: translateY(-50%) scale(0.9); }
-        .sidebar-toggle.hidden { opacity: 0; pointer-events: none; }
+        .sidebar-toggle:active { transform: translateY(-50%) scale(0.94); }
+        .sidebar-toggle.hidden {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-50%) translateX(20px);
+        }
+        [data-theme="dark"] .sidebar-toggle { background: var(--bronze-600); color: var(--ivory-50); }
+        
         .sidebar {
             position: fixed;
             top: 50%;
-            right: -90px;
+            right: -140px;
             transform: translateY(-50%);
-            width: 70px;
-            background: var(--surface-elevated);
+            width: 118px;
+            background: var(--bg-secondary);
             z-index: 999;
-            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
-            padding: 8px;
-            border-radius: 15px 0 0 15px;
+            transition: all 0.4s cubic-bezier(0.34, 1.2, 0.64, 1);
+            padding: 10px 8px;
+            border-radius: var(--radius-card) 0 0 var(--radius-card);
             overflow-y: auto;
-            box-shadow: -5px 0 20px rgba(0,0,0,0.4);
-            backdrop-filter: blur(10px);
-            border: var(--border-width) var(--border-style) var(--border-color);
+            box-shadow: -12px 0 40px rgba(58, 54, 46, 0.12);
+            border: 1px solid var(--border-strong);
+            border-right: none;
             opacity: 0;
         }
+        [data-theme="dark"] .sidebar { background: var(--bg-secondary); }
         .sidebar.open { right: 0; opacity: 1; }
-        .sidebar-content { display: flex; flex-direction: column; gap: 8px; }
+        .sidebar-content { display: flex; flex-direction: column; gap: 6px; }
+        
         .sidebar-btn {
             position: relative;
-            background: rgba(75, 0, 130, 0.8);
-            border: var(--border-width) var(--border-style) var(--border-color);
-            padding: 8px 4px;
-            border-radius: 10px;
-            color: white;
-            font-weight: bold;
+            background: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 10px 5px;
+            border-radius: var(--radius-small);
+            color: var(--charcoal-700);
+            font-weight: 600;
             cursor: pointer;
-            transition: all 0.3s;
+            transition: var(--transition);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 4px;
-            min-height: 55px;
+            gap: 3px;
+            min-height: 56px;
             text-align: center;
-            font-size: 0.75rem;
-            font-family: 'Cairo', sans-serif;
+            font-size: 0.72rem;
+            font-family: inherit;
             touch-action: manipulation;
+            text-shadow: var(--glow-data);
         }
-        .sidebar-btn:active { transform: scale(0.95); }
+        [data-theme="dark"] .sidebar-btn {
+            background: var(--bg-card);
+            border-color: var(--border-color);
+            color: var(--text-secondary);
+        }
+        .sidebar-btn:active { transform: scale(0.96); }
         .sidebar-btn:hover {
-            transform: scale(1.05);
-            background: rgba(75,0,130,0.35);
-            box-shadow: 0 0 15px rgba(0,212,255,0.2);
+            background: var(--sage-50);
+            border-color: var(--sage-400);
+            color: var(--sage-800);
+            transform: translateX(-2px);
         }
-        .sidebar-btn i { font-size: 1.1rem; }
-        .sidebar-btn span { font-size: 0.65rem; }
-
-        /* ============================================================
-           القائمة السفلية (Bottom Navigation)
-           ============================================================ */
-        .bottom-nav {
+        [data-theme="dark"] .sidebar-btn:hover {
+            background: rgba(107, 142, 127, 0.08);
+            color: var(--sage-300);
+        }
+        .sidebar-btn i {
+            font-size: 1.15rem;
+            color: var(--sage-700);
+            transition: var(--transition);
+            text-shadow: var(--glow-badge);
+        }
+        [data-theme="dark"] .sidebar-btn i { color: var(--bronze-400); }
+        .sidebar-btn:hover i { transform: scale(1.1); color: var(--sage-800); }
+        [data-theme="dark"] .sidebar-btn:hover i { color: var(--bronze-300); }
+        .sidebar-btn span { font-size: 0.6rem; margin-top: 1px; font-weight: 700; }
+        
+        .sidebar-btn[data-back="true"] {
+            background: var(--brick-50) !important;
+            border-color: rgba(165, 78, 78, 0.35) !important;
+            color: var(--brick-700) !important;
+        }
+        [data-theme="dark"] .sidebar-btn[data-back="true"] {
+            background: rgba(165, 78, 78, 0.12) !important;
+            color: #D68B8B !important;
+        }
+        .sidebar-btn[data-back="true"]:hover {
+            background: var(--brick-600) !important;
+            color: #FFFFFF !important;
+            border-color: var(--brick-600) !important;
+        }
+        .sidebar-btn[data-back="true"] i { color: var(--brick-600) !important; }
+        .sidebar-btn[data-back="true"]:hover i { color: #FFFFFF !important; }
+        
+        .sidebar-overlay {
             position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            background: var(--glass-bg);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            border-top: var(--border-width) var(--border-style) var(--border-color);
-            display: flex;
-            justify-content: space-around;
-            padding: 8px 0 env(safe-area-inset-bottom, 8px) 0;
-            z-index: 300;
+            inset: 0;
+            background: rgba(38, 36, 31, 0.3);
+            backdrop-filter: blur(3px);
+            -webkit-backdrop-filter: blur(3px);
+            z-index: 998;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.3s;
         }
-        .bottom-nav .nav-item {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 2px;
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-family: 'Cairo', sans-serif;
-            font-size: 0.55rem;
-            cursor: pointer;
-            transition: all 0.3s;
-            padding: 4px 8px;
-            position: relative;
-            touch-action: manipulation;
-            flex: 1;
-        }
-        .bottom-nav .nav-item:active { transform: scale(0.9); }
-        .bottom-nav .nav-item i { font-size: 18px; transition: all 0.3s; }
-        .bottom-nav .nav-item span { font-weight: 600; margin-top: 2px; }
-        .bottom-nav .nav-item.active { color: var(--primary-color); }
-        .bottom-nav .nav-item.active i { transform: translateY(-3px); text-shadow: 0 0 20px var(--primary-dim); }
-        .bottom-nav .nav-item.active::after {
-            content: '';
-            position: absolute;
-            top: -1px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 20px;
-            height: 3px;
-            background: var(--primary-color);
-            border-radius: 10px;
-        }
-
+        .sidebar-overlay.show { opacity: 1; pointer-events: auto; }
+        
+        
         /* ============================================================
            مودال التقارير
            ============================================================ */
@@ -1549,14 +1557,6 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
 .sidebar-btn{width:100%;text-align:center!important;border-radius:10px!important}
 .sidebar-toggle{z-index:1001!important;transition:var(--transition)}
 .sidebar.open~.sidebar-toggle,.sidebar-toggle.is-hidden{opacity:0!important;visibility:hidden!important;pointer-events:none!important}
-.sidebar-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.24);z-index:990;display:none}
-.sidebar-backdrop.show{display:block}
-.bottom-nav{background:rgba(253,252,248,.96)!important;border-top:1px solid var(--border-color)!important;backdrop-filter:blur(16px)!important;z-index:900!important}
-[data-theme="dark"] .bottom-nav{background:rgba(36,33,28,.96)!important}
-.bottom-nav .nav-item{color:var(--text-muted)!important}
-.bottom-nav .nav-item.active{color:var(--sage-700)!important;font-weight:900}
-[data-theme="dark"] .bottom-nav .nav-item.active{color:var(--bronze-400)!important}
-.bottom-nav .nav-item span{font-size:.62rem!important}
 .export-sheet{position:fixed;inset:0;z-index:1800;background:rgba(20,24,21,.48);display:none;align-items:flex-end;justify-content:center}
 .export-sheet.show{display:flex}
 .export-sheet-card{width:min(640px,100%);background:var(--bg-elevated);border:1px solid var(--border-color);border-radius:20px 20px 0 0;padding:20px;box-shadow:var(--shadow-xl);animation:sheetUp .24s ease-out}
@@ -1589,6 +1589,51 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
  body{padding:0!important;background:#fff!important;color:#111!important}
  .data-panel,.data-card{box-shadow:none!important;border:1px solid #aaa!important;break-inside:avoid}
 }
+
+/* Cashboxes-equivalent sage/ivory stat cards and sidebar; maintenance actions remain local. */
+.stat-card{position:relative;padding:18px 14px!important;background:var(--bg-card)!important;border:1px solid var(--border-strong)!important;border-radius:var(--radius-card)!important;box-shadow:var(--shadow-sm)!important;transition:var(--transition)!important;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden}
+[data-theme="dark"] .stat-card{border-color:var(--border-color)!important}
+.stat-card::before{content:'';position:absolute;inset:5px;border:1px dashed var(--sage-300);border-radius:calc(var(--radius-card) - 5px);opacity:.55;pointer-events:none;transition:var(--transition)}
+[data-theme="dark"] .stat-card::before{border-color:rgba(147,175,163,.35)}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--sage-400)!important}
+.stat-card:active{transform:scale(.98)}
+.stat-icon{width:36px;height:36px;border-radius:var(--radius-tiny);display:flex;align-items:center;justify-content:center;font-size:.95rem;background:var(--sage-100);color:var(--sage-700);margin-bottom:9px;border:1px solid var(--sage-200);position:relative;z-index:1}
+[data-theme="dark"] .stat-icon{background:var(--sage-800);color:var(--sage-300);border-color:var(--sage-600)}
+.stat-icon.blue{color:var(--sky-700);background:var(--sky-100);border-color:rgba(74,116,136,.2)}
+.stat-icon.green{color:var(--moss-700);background:var(--moss-100);border-color:rgba(74,124,89,.2)}
+.stat-icon.orange{color:var(--bronze-700);background:var(--bronze-100);border-color:var(--bronze-300)}
+.stat-icon.purple{color:var(--sage-800);background:var(--sage-100);border-color:var(--sage-300)}
+.stat-value{font-size:1.4rem;font-weight:800;font-family:'Inter','Cairo',sans-serif;letter-spacing:-.4px;line-height:1.15;color:var(--charcoal-900);margin:2px 0 4px;direction:ltr;text-align:center;font-variant-numeric:tabular-nums;position:relative;z-index:1;text-shadow:var(--glow-value)}
+[data-theme="dark"] .stat-value{color:var(--ivory-100)}
+.stat-label{font-size:.7rem;color:var(--text-muted);font-weight:600;text-align:center;letter-spacing:.2px;position:relative;z-index:1}
+.sidebar-toggle{background:var(--sage-700)!important;color:#fff!important;width:32px!important;height:40px!important;border:0!important;border-radius:var(--radius-small) 0 0 var(--radius-small)!important;box-shadow:-4px 0 14px rgba(74,106,87,.25)!important}
+.sidebar-toggle.hidden{opacity:0!important;pointer-events:none!important;transform:translateY(-50%) translateX(20px)!important}
+[data-theme="dark"] .sidebar-toggle{background:var(--bronze-600)!important;color:var(--ivory-50)!important}
+#sidebar{right:-140px!important;width:118px!important;background:var(--bg-secondary)!important;padding:10px 8px!important;border-radius:var(--radius-card) 0 0 var(--radius-card)!important;box-shadow:-12px 0 40px rgba(58,54,46,.12)!important;border:1px solid var(--border-strong)!important;border-right:none!important;backdrop-filter:none!important;z-index:999!important}
+#sidebar.open{right:0!important;width:118px!important;opacity:1!important}
+#sidebar .sidebar-content{gap:6px!important}
+#sidebar .sidebar-btn{width:100%!important;min-height:56px!important;padding:10px 5px!important;background:var(--bg-card)!important;border:1px solid var(--border-color)!important;border-radius:var(--radius-small)!important;color:var(--charcoal-700)!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;font-family:inherit!important;font-size:.72rem!important;font-weight:600!important;text-align:center!important;white-space:normal!important;transform:none}
+[data-theme="dark"] #sidebar .sidebar-btn{background:var(--bg-card)!important;border-color:var(--border-color)!important;color:var(--text-secondary)!important}
+#sidebar .sidebar-btn:hover{background:var(--sage-50)!important;border-color:var(--sage-400)!important;color:var(--sage-800)!important;transform:translateX(-2px)!important}
+[data-theme="dark"] #sidebar .sidebar-btn:hover{background:rgba(107,142,127,.08)!important;color:var(--sage-300)!important}
+#sidebar .sidebar-btn i{font-size:1.15rem!important;color:var(--sage-700)!important}
+[data-theme="dark"] #sidebar .sidebar-btn i{color:var(--bronze-400)!important}
+#sidebar .sidebar-btn span{font-size:.6rem!important;margin-top:1px!important;font-weight:700!important}
+#sidebar .sidebar-btn[data-back="true"]{background:var(--brick-50)!important;border-color:rgba(165,78,78,.35)!important;color:var(--brick-700)!important}
+#sidebar .sidebar-btn[data-back="true"] i{color:var(--brick-600)!important}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(38,36,31,.3);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:998;opacity:0;pointer-events:none;transition:opacity .3s}
+.sidebar-overlay.show{opacity:1;pointer-events:auto}
+.maintenance-section-title{display:flex!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:6px!important}
+.maintenance-section-title h3{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:.84rem!important;flex-shrink:0}
+.maintenance-view-actions{display:flex;align-items:center;flex-wrap:nowrap!important;gap:3px!important;min-width:0}
+.maintenance-view-actions .view-toggle{display:flex;flex-wrap:nowrap;gap:1px;padding:2px}
+.maintenance-view-actions .view-toggle button{padding:6px 6px!important;font-size:.65rem!important;white-space:nowrap}
+#reportModal{align-items:flex-start!important;justify-content:center!important;padding:0!important;overflow-y:auto!important}
+#reportModal .modal{align-self:flex-start!important;margin:0 auto!important;margin-top:0!important;width:100%!important;max-height:calc(100vh - env(safe-area-inset-top,0px))!important;border-radius:0 0 var(--radius-card) var(--radius-card)!important;border-top:0!important;transform:translateY(-110%)!important}
+#reportModal.show .modal{transform:translateY(0)!important}
+#recordForm textarea[data-key="event_description"]{resize:both!important;min-width:100%!important;max-width:100%!important;min-height:90px!important;overflow:auto!important}
+@media(max-width:420px){.maintenance-section-title h3{font-size:.75rem!important}.maintenance-view-actions .view-toggle button{padding:5px 4px!important;font-size:.59rem!important}.maintenance-view-actions .view-toggle button i{display:none}}
+
 </style>
 </head>
 <body>
@@ -1608,35 +1653,35 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
     </header>
     <main class="page-container">
         <section class="stats-grid" id="statsGrid">
-            <article class="stat-card"><div class="stat-icon blue"><i class="fas fa-history"></i></div><div class="stat-value" id="statCount">—</div><div class="stat-label">عدد السجلات المعروضة</div></article>
-            <article class="stat-card"><div class="stat-icon green"><i class="fas fa-check-circle"></i></div><div class="stat-value" id="statActive">—</div><div class="stat-label">نشط / مكتمل</div></article>
-            <article class="stat-card"><div class="stat-icon orange"><i class="fas fa-calculator"></i></div><div class="stat-value" id="statTotal">—</div><div class="stat-label">المجموع الرقمي المتاح</div></article>
-            <article class="stat-card"><div class="stat-icon purple"><i class="fas fa-clock"></i></div><div class="stat-value" id="statUpdated">—</div><div class="stat-label">آخر تحديث</div></article>
+            <article class="stat-card" data-stat="count" role="button" tabindex="0" aria-label="تفاصيل عدد سجلات الصيانة"><div class="stat-icon blue"><i class="fas fa-history"></i></div><div class="stat-value" id="statCount">—</div><div class="stat-label">عدد السجلات المعروضة</div></article>
+            <article class="stat-card" data-stat="active" role="button" tabindex="0" aria-label="تفاصيل طلبات الصيانة المرتبطة"><div class="stat-icon green"><i class="fas fa-link"></i></div><div class="stat-value" id="statActive">—</div><div class="stat-label">طلبات الصيانة المرتبطة</div></article>
+            <article class="stat-card" data-stat="total" role="button" tabindex="0" aria-label="تفاصيل إجمالي تغير القيم"><div class="stat-icon orange"><i class="fas fa-calculator"></i></div><div class="stat-value" id="statTotal">—</div><div class="stat-label">إجمالي فروق القيم</div></article>
+            <article class="stat-card" data-stat="updated" role="button" tabindex="0" aria-label="تفاصيل أحدث سجلات الصيانة"><div class="stat-icon purple"><i class="fas fa-clock"></i></div><div class="stat-value" id="statUpdated">—</div><div class="stat-label">آخر تحديث</div></article>
         </section>
         <section class="data-panel">
-            <div class="section-title">
-    <h3><i class="fas fa-history"></i> سجل الصيانة <span class="count-badge" id="itemCount">0</span></h3>
-    <div id="viewActions">
+            <div class="section-title maintenance-section-title">
+    <h3><i class="fas fa-history"></i><span>سجل الصيانة</span><span class="count-badge" id="itemCount">0</span></h3>
+    <div id="viewActions" class="maintenance-view-actions">
       <div class="view-toggle" role="group" aria-label="طريقة عرض السجلات">
         <button type="button" class="active" data-view-mode="cards"><i class="fas fa-th-large"></i> بطاقات</button>
         <button type="button" data-view-mode="table"><i class="fas fa-table"></i> جدول</button>
         <button type="button" data-view-mode="tree"><i class="fas fa-sitemap"></i> شجرة</button>
       </div>
-      <button type="button" class="btn primary" id="addRecordBtn"><i class="fas fa-plus"></i> إضافة سجل جديد</button>
     </div>
   </div>
             <div class="cards-container" id="cardsContainer"></div>
         </section>
     </main>
     <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة"><i class="fas fa-bars"></i></button>
-    <div class="sidebar-backdrop" id="sidebarBackdrop"></div><aside class="sidebar" id="sidebar"><div class="sidebar-content">
-        <button type="button" class="sidebar-btn" onclick="reloadData()"><i class="fas fa-sync-alt"></i><span>تحديث</span></button>
-        <button type="button" class="sidebar-btn" onclick="openReport()"><i class="fas fa-file-alt"></i><span>تقارير</span></button>
-        <button type="button" class="sidebar-btn" onclick="exportData()"><i class="fas fa-file-export"></i><span>تصدير التقرير</span></button>
-        <button type="button" class="sidebar-btn" onclick="printCurrentReport()"><i class="fas fa-print"></i><span>طباعة التقرير</span></button>
-        <button type="button" class="sidebar-btn" onclick="goHome()"><i class="fas fa-home"></i><span>رجوع</span></button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar"><div class="sidebar-content">
+        <button type="button" class="sidebar-btn" data-action="refresh" onclick="reloadData()"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+        <button type="button" class="sidebar-btn" onclick="openForm()"><i class="fas fa-plus-circle"></i><span>إضافة سجل جديد</span></button>
+        <button type="button" class="sidebar-btn" data-action="report" onclick="openReport()"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
+        <button type="button" class="sidebar-btn" data-action="export" onclick="exportData()"><i class="fas fa-file-arrow-down"></i><span>تصدير التقرير</span></button>
+        <button type="button" class="sidebar-btn" data-action="print" onclick="printCurrentReport()"><i class="fas fa-print"></i><span>طباعة التقرير</span></button>
+        <button type="button" class="sidebar-btn" data-back="true" data-action="home" onclick="goHome()"><i class="fas fa-arrow-right-from-bracket"></i><span>رجوع</span></button>
     </div></aside>
-    <nav class="bottom-nav" id="bottomNav" aria-label="التقارير والعمليات"></nav>
     <div class="modal-overlay" id="formModal" onclick="closeModal(event,'formModal')"><div class="modal" onclick="event.stopPropagation()">
         <div class="modal-header"><h3 class="modal-title" id="formTitle">إضافة سجل</h3><button type="button" class="modal-close" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i></button></div>
         <div id="modalContext"><span id="modalStation">المحطة: جارٍ التحقق من الجلسة...</span><span id="modalRecordId">المعرّف: يُنشأ تلقائياً</span></div><div class="modal-body"><form id="recordForm" class="form-grid"></form></div>
@@ -1753,6 +1798,25 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    const latest=rows.map(r=>r.performed_at||r.created_at).filter(Boolean).sort().at(-1);
    $('statUpdated').textContent=latest?String(latest).replace('T',' ').slice(0,16):'—';
  }
+ function showStatDetails(stat){
+   const rows=state.filtered.slice();
+   const titles={count:'تفاصيل سجلات الصيانة',active:'طلبات الصيانة المرتبطة',total:'تفاصيل تغيّر القيم',updated:'أحدث سجلات الصيانة'};
+   const title=titles[stat]||'تفاصيل الإحصائية';
+   $('detailsModal').querySelector('.modal-title').textContent=title;
+   let selected=rows;
+   let body='';
+   if(stat==='active'){
+     const grouped=new Map();
+     rows.forEach(r=>{const k=String(r.maintenance_request_id||'غير مرتبط');grouped.set(k,(grouped.get(k)||0)+1);});
+     body=grouped.size?'<div class="report-summary">'+[...grouped.entries()].map(([k,n])=>'<div class="report-summary-card"><div class="label">طلب الصيانة</div><div class="value">'+esc(k)+'</div><div class="label">عدد الأحداث: '+n+'</div></div>').join('')+'</div>':'<div class="empty-state">لا توجد طلبات صيانة مرتبطة بالسجلات المعروضة.</div>';
+   }else{
+     if(stat==='total') selected=rows.filter(r=>r.old_value!==null&&r.old_value!==undefined||r.new_value!==null&&r.new_value!==undefined);
+     if(stat==='updated') selected.sort((a,b)=>String(b.performed_at||b.created_at||'').localeCompare(String(a.performed_at||a.created_at||''))).splice(20);
+     body=selected.length?'<div class="report-results"><table><thead><tr><th>رقم السجل</th><th>طلب الصيانة</th><th>نوع الحدث</th><th>القيمة السابقة</th><th>القيمة الجديدة</th><th>المنفذ</th><th>التاريخ</th></tr></thead><tbody>'+selected.slice(0,200).map(r=>'<tr><td>'+esc(idOf(r))+'</td><td>'+esc(requestId(r)||'—')+'</td><td>'+esc(r.event_type||'—')+'</td><td>'+esc(r.old_value??'—')+'</td><td>'+esc(r.new_value??'—')+'</td><td>'+esc(r.performed_by||'—')+'</td><td>'+esc(r.performed_at||r.created_at||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty-state">لا توجد سجلات مطابقة لهذه الإحصائية.</div>';
+   }
+   $('detailsBody').innerHTML=body;
+   modal('detailsModal');
+ }
  function actions(r){const id=esc(idOf(r));return '<div class="action-row"><button class="btn" data-view="'+id+'"><i class="fas fa-eye"></i> عرض</button><button class="btn warning" data-edit="'+id+'"><i class="fas fa-edit"></i> تعديل</button><button class="btn danger" data-delete="'+id+'"><i class="fas fa-trash"></i> حذف</button></div>';}
  function renderCard(r){
    const desc=value(r,'event_description');
@@ -1856,11 +1920,6 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    $('filterChips').innerHTML=filters.map((f,i)=>'<button type="button" class="filter-chip '+(!i?'active':'')+'" data-filter="'+f[0]+'">'+f[1]+'</button>').join('');
    $('filterChips').querySelectorAll('[data-filter]').forEach(b=>b.addEventListener('click',()=>{state.upper=b.dataset.filter;$('filterChips').querySelectorAll('.filter-chip').forEach(x=>x.classList.toggle('active',x===b));applyUpperFilter();}));
  }
- function renderBottom(){
-   const items=[['event-report','fa-tags','تقرير أنواع الأحداث'],['request-report','fa-link','تقرير الطلبات'],['value-report','fa-exchange-alt','تقرير تغيّر القيم'],['timeline','fa-stream','التسلسل الزمني'],['performer-report','fa-user-check','تقرير المنفذين']];
-   $('bottomNav').innerHTML=items.map((x,i)=>'<button type="button" class="nav-item '+(!i?'active':'')+'" data-report-action="'+x[0]+'"><i class="fas '+x[1]+'"></i><span>'+x[2]+'</span></button>').join('');
-   $('bottomNav').querySelectorAll('[data-report-action]').forEach(b=>b.addEventListener('click',()=>{ $('bottomNav').querySelectorAll('.nav-item').forEach(x=>x.classList.toggle('active',x===b));openReport(b.dataset.reportAction);}));
- }
  function reportParams(){
    return {from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',event_type:$('reportEvent').value.trim(),maintenance_request_id:$('reportRequest').value.trim(),performed_by:$('reportPerformer').value.trim(),include_archived:true,limit:5000,offset:0};
  }
@@ -1946,15 +2005,15 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    else{document.documentElement.dataset.theme='dark';localStorage.setItem('theme','dark');$('themeIcon').className='fas fa-sun';}
  }
  function goHome(){window.location.href='../main.html';}
- function sidebarClose(){ $('sidebar')?.classList.remove('open');$('sidebarToggle')?.classList.remove('is-hidden');$('sidebarBackdrop')?.classList.remove('show');}
- function sidebarOpen(){ $('sidebar')?.classList.add('open');$('sidebarToggle')?.classList.add('is-hidden');$('sidebarBackdrop')?.classList.add('show');}
+ function sidebarClose(){ $('sidebar')?.classList.remove('open');$('sidebarToggle')?.classList.remove('hidden');$('sidebarOverlay')?.classList.remove('show');}
+ function sidebarOpen(){ $('sidebar')?.classList.add('open');$('sidebarToggle')?.classList.add('hidden');$('sidebarOverlay')?.classList.add('show');}
  function bind(){
    $('searchInput').addEventListener('input',()=>{clearTimeout(state.searchTimer);state.searchTimer=setTimeout(reloadData,280);});
    $('themeToggle').addEventListener('click',toggleTheme);
+   document.querySelectorAll('.stat-card[data-stat]').forEach(card=>{const open=()=>showStatDetails(card.dataset.stat);card.addEventListener('click',open);card.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}});});
    $('sidebarToggle').addEventListener('click',()=>{$('sidebar').classList.contains('open')?sidebarClose():sidebarOpen();});
-   $('sidebarBackdrop').addEventListener('click',sidebarClose);
+   $('sidebarOverlay').addEventListener('click',sidebarClose);
    $('sidebar').querySelectorAll('.sidebar-btn').forEach(b=>b.addEventListener('click',sidebarClose));
-   $('addRecordBtn').addEventListener('click',()=>openForm());
    $('saveBtn').addEventListener('click',saveForm);
    $('generateReportBtn').addEventListener('click',generateReport);
    $('exportReportBtn').addEventListener('click',exportData);
@@ -1962,13 +2021,13 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    $('confirmExportBtn').addEventListener('click',confirmExport);
    document.querySelectorAll('[data-view-mode]').forEach(b=>b.addEventListener('click',()=>{state.view=b.dataset.viewMode;document.querySelectorAll('[data-view-mode]').forEach(x=>x.classList.toggle('active',x===b));renderAll();}));
    document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('show');}));
-   document.addEventListener('click',e=>{if($('sidebar').classList.contains('open')&&!$('sidebar').contains(e.target)&&!$('sidebarToggle').contains(e.target)&&!$('sidebarBackdrop').contains(e.target))sidebarClose();});
+   document.addEventListener('click',e=>{if($('sidebar').classList.contains('open')&&!$('sidebar').contains(e.target)&&!$('sidebarToggle').contains(e.target)&&!$('sidebarOverlay').contains(e.target))sidebarClose();});
    window.addEventListener('offline',()=>$('offlineBanner').classList.add('show'));
    window.addEventListener('online',()=>notify('عاد الاتصال؛ جارٍ التحقق من قاعدة البيانات.'));
  }
  Object.assign(window,{goHome,openReport,generateReport,exportData,reloadData:reloadData,openForm,saveForm,closeModal,closeExportSheet,printCurrentReport});
  window.onExportFolderResult=null;
- setTheme();renderTopFilters();renderBottom();bind();
+ setTheme();renderTopFilters();bind();
  (async()=>{await loadSessionContext();await reloadData();})();
 })();
 </script>
