@@ -1314,6 +1314,12 @@
         #bottomNav .nav-item span{white-space:normal;text-align:center}
         @media(max-width:480px){#recordForm.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#recordForm .form-group{font-size:.88rem}.maintenance-toolbar{justify-content:space-between}}
         @media print{.top-bar,.sidebar-toggle,.sidebar,.bottom-nav,.maintenance-toolbar,.filter-chips,.action-row,.modal-footer{display:none!important}.data-card{break-inside:avoid}}
+        .maintenance-photo-control{display:flex;flex-direction:column;gap:8px;width:100%}
+        .maintenance-photo-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+        .maintenance-photo-preview figure{margin:0;position:relative;min-width:0}
+        .maintenance-photo-preview img{width:100%;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color)}
+        .maintenance-photo-preview button{width:100%;font-size:11px;padding:4px}
+        #recordForm .maintenance-full{grid-column:1/-1}
 </style>
   <script src="file:///android_asset/assets-local/js/business-day.js"></script>
     <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
@@ -1653,13 +1659,6 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         // زر الحفظ مرتبط بمسار saveForm الفعلي؛ لا نضيف معالجاً فارغاً.
         
 
-        .maintenance-photo-control{display:flex;flex-direction:column;gap:8px;width:100%}
-        .maintenance-photo-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-        .maintenance-photo-preview figure{margin:0;position:relative;min-width:0}
-        .maintenance-photo-preview img{width:100%;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color)}
-        .maintenance-photo-preview button{width:100%;font-size:11px;padding:4px}
-        .maintenance-reference-loading{opacity:.65}
-        #recordForm .maintenance-full{grid-column:1/-1}
         const maintenancePhotoState={before_photos:[],after_photos:[]};
         function maintenanceUnwrap(value){const v=dataOf(value);return v&&typeof v==='object'&&Array.isArray(v.rows)?v.rows:Array.isArray(v)?v:v&&Array.isArray(v.data)?v.data:[];}
         function maintenanceLabel(row){return String(row.asset_name||row.name||row.employee_name||row.full_name||row.display_name||row.asset_code||row.code||row.username||row.title||row.id||'').trim();}
