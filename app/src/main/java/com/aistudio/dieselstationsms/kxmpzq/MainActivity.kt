@@ -15355,7 +15355,9 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                     normalized == "station_photo" ||
                     normalized == "layout_plan" ||
                     normalized == "sleep_image" ||
-                    normalized == "lock_bg_image"
+                    normalized == "lock_bg_image" ||
+                    normalized == "maintenance_before" ||
+                    normalized == "maintenance_after"
                 ) { "نوع ملف المحطة غير صالح" }
                 pendingStationFileKind = normalized
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -15367,7 +15369,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 activity.stationFilePickerLauncher.launch(
                     Intent.createChooser(
                         intent,
-                        if (normalized == "station_photo") "اختيار صورة المحطة" else "اختيار مخطط المحطة"
+                        when (normalized) { "station_photo" -> "اختيار صورة المحطة"; "maintenance_before" -> "اختيار صورة قبل الصيانة"; "maintenance_after" -> "اختيار صورة بعد الصيانة"; "sleep_image" -> "اختيار صورة وضع السكون"; "lock_bg_image" -> "اختيار خلفية القفل"; else -> "اختيار مخطط المحطة" }
                     )
                 )
                 successResponse(1, "تم فتح مدير ملفات الهاتف")
@@ -15635,6 +15637,29 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun deleteMaintenanceRequestRecord(id: Long) = operationalDelete("maintenance", "maintenance_requests", id)
         @JavascriptInterface
         fun resolveMaintenanceRequestRecord(id: Long, note: String = "") = operationalResolve("maintenance", "maintenance_requests", id, note)
+
+        @JavascriptInterface
+        fun getMaintenanceRequestContext(): String {
+            val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val userId = activity.currentUserId
+                if (userId <= 0L) return errorResponse("لا توجد جلسة مستخدم صالحة")
+                val stationId = requireCurrentStationId(db, userId)
+                JSONObject().apply {
+                    put("success", true)
+                    put("data", JSONObject().apply {
+                        put("user_id", userId)
+                        put("user_name", activity.currentUserName)
+                        put("user_role", activity.currentUserRole)
+                        put("station_id", stationId)
+                    })
+                }.toString()
+            } catch (e: Exception) {
+                DebugLogger.logException("MaintenanceRequestContext", e)
+                errorResponse(e.message ?: "تعذر قراءة سياق المستخدم والمحطة")
+            }
+        }
         
         @JavascriptInterface
         fun executeCustodyOperation(action: String, jsonData: String): String {
