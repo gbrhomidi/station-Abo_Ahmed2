@@ -1386,8 +1386,8 @@
         function dueDateOf(row){return field(row,['next_due_date','due_date','scheduled_date','next_maintenance_date','planned_date']);}
         function isCompleted(row){return /complete|done|closed|مكتمل|منجز|تمت/.test(statusOf(row));}
         function isInactive(row){const s=statusOf(row);return /inactive|disabled|cancel|غير نشط|ملغي/.test(s)||s==='0'||s==='false';}
-        function isOverdue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<today();}
-        function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\\d{4}-\\d{2}-\\d{2}$/.test(d)&&d<=today();}
+        function isOverdue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<today();}
+        function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=today();}
         function renderFilters(){
             const filters=[['all','الكل'],['active','نشطة'],['inactive','غير نشطة'],['due','مستحقة'],['overdue','متأخرة'],['completed','مكتملة']];
             $('filterChips').innerHTML=filters.map(([key,label])=>`<button type="button" class="filter-chip ${key===state.filter?'active':''}" data-filter="${key}">${label}</button>`).join('');
@@ -1474,7 +1474,7 @@
         function exportData(){
             const rows=state.filtered;if(!rows.length){toast('لا توجد بيانات حقيقية لتصديرها',true);return;}
             const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
-            const csv='\\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/"/g,'""')))].map(row=>row.map(v=>`"${v}"`).join(',')).join('\\n');
+            const csv='\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/"/g,'""')))].map(row=>row.map(v=>`"${v}"`).join(',')).join('\n');
             const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
             a.href=url;a.download='maintenance-schedule.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
         }
