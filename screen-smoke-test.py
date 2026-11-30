@@ -92,7 +92,7 @@ for name, required in CASES.items():
             ('data-action="add"' in html and html.index('data-action="refresh"') < html.index('data-action="add"'), 'new request is directly below sidebar refresh'),
             ('maintenance-cashboxes-parity' in html and '.sidebar-btn' in html and '.stats-grid .stat-card' in html, 'sidebar and KPI visual system follows cashboxes'),
             ('sidebarOverlay' in html and 'maintenanceCloseSidebar' in html, 'sidebar overlay and dismissal are wired'),
-            ('.bottom-nav .nav-item{font-size:.76rem!important;font-weight:800!important}' in html and '.filter-chip{font-size:.84rem!important;font-weight:800!important}' in html, 'top and bottom tab typography is enlarged and bold'),
+            ('.bottom-nav .nav-item{font-size:.84rem!important;font-weight:800!important}' in html and '.filter-chip{font-size:.84rem!important;font-weight:800!important}' in html, 'top and bottom tab typography is identically sized and bold'),
             (not any(x in html for x in ('Math.random(', 'Mock Data', 'Fake Data')), 'no mock maintenance records'),
         ]
     if name == 'users.html':
