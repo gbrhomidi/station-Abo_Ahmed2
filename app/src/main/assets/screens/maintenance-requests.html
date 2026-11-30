@@ -1724,11 +1724,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         /* معالجة استجابة النقر على القائمة في اللمس وإغلاقها بعد أي إجراء أو نقرة خارجها */
         const maintenanceSide=$('sidebar'),maintenanceSideToggle=$('sidebarToggle');
         function maintenanceCloseSidebar(){maintenanceSide.classList.remove('open');maintenanceSideToggle.classList.remove('hidden');}
-        maintenanceSideToggle.addEventListener('click',()=>{
-          const opening=!maintenanceSide.classList.contains('open');
-          maintenanceSide.classList.toggle('open',opening);
-          maintenanceSideToggle.classList.toggle('hidden',opening);
-        });
+        /* يعتمد فتح القائمة على مستمعها الأصلي الوحيد؛ هذا الجزء يعالج الإغلاق خارجها فقط. */
         maintenanceSide.querySelectorAll('button').forEach(button=>button.addEventListener('click',maintenanceCloseSidebar));
         document.addEventListener('pointerdown',event=>{
           if(maintenanceSide.classList.contains('open')&&!maintenanceSide.contains(event.target)&&!maintenanceSideToggle.contains(event.target))maintenanceCloseSidebar();
