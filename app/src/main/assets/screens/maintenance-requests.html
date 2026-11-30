@@ -1290,7 +1290,31 @@
         .notice-card{display:none!important}
         @media(max-width:640px){.report-range{grid-template-columns:repeat(2,minmax(0,1fr))!important}.maintenance-toolbar{align-items:stretch}.maintenance-views{width:100%}.maintenance-views button{flex:1}.maintenance-table{min-width:760px}}
         @media print{.maintenance-toolbar,#reportModal .modal-header,.report-actions{display:none!important}#reportModal{position:static!important;display:block!important;background:#fff!important}#reportModal .modal{box-shadow:none!important;max-height:none!important;overflow:visible!important}}
-    </style>
+    
+        /* تحسينات تخطيط نموذج وبيانات طلبات الصيانة */
+        .stats-grid .stat-card,.stat-card{text-align:center}
+        .stat-card .stat-value,.stat-card .stat-label{text-align:center}
+        #recordForm.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+        #recordForm .form-group{min-width:0;text-align:center}
+        #recordForm .form-group.maintenance-full{grid-column:1/-1}
+        #recordForm .form-group.maintenance-hidden-field{display:none!important}
+        #recordForm input,#recordForm select,#recordForm textarea{text-align:center;max-width:100%;min-width:0}
+        #recordForm textarea{text-align:right;line-height:1.8}
+        .maintenance-code{direction:ltr;text-align:center}
+        .maintenance-cost{font-weight:800}
+        .maintenance-tree-group{background:var(--surface-elevated);border:1px solid var(--border-color);border-radius:14px;padding:12px;margin:10px 0}
+        .maintenance-tree-group>summary{cursor:pointer;font-weight:800;padding:6px}
+        .maintenance-toolbar,.maintenance-views{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        .maintenance-views button{min-height:40px}
+        .maintenance-views button.active{background:var(--primary-dim);color:var(--primary-color);border-color:var(--primary-color)}
+        .data-card,.data-field{text-align:center}
+        .data-card-head{align-items:center}
+        .action-row{justify-content:center;flex-wrap:wrap}
+        #bottomNav .nav-item{min-width:0;flex:1 1 0}
+        #bottomNav .nav-item span{white-space:normal;text-align:center}
+        @media(max-width:480px){#recordForm.form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}#recordForm .form-group{font-size:.88rem}.maintenance-toolbar{justify-content:space-between}}
+        @media print{.top-bar,.sidebar-toggle,.sidebar,.bottom-nav,.maintenance-toolbar,.filter-chips,.action-row,.modal-footer{display:none!important}.data-card{break-inside:avoid}}
+</style>
   <script src="file:///android_asset/assets-local/js/business-day.js"></script>
     <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
 <style>
@@ -1475,7 +1499,8 @@
           box.innerHTML=rows.map(r=>'<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">'+esc(r.title||r.request_code||'طلب صيانة')+'</div><div class="data-card-subtitle">'+esc(r.request_code)+' · '+esc(r.asset_type)+' · '+esc(maintenanceStatusLabel(r.status))+'</div></div><div class="data-card-value">'+esc(r.total_cost||'—')+'</div></div><div class="data-fields">'+[['الأولوية',r.priority],['الأصل',r.asset_id],['تاريخ البلاغ',r.reported_at],['الموعد',r.scheduled_date],['المكلّف',r.assigned_to],['المدة الفعلية',r.actual_duration]].filter(x=>x[1]!==undefined&&x[1]!==null&&x[1]!=='').map(x=>'<div class="data-field"><span>'+x[0]+'</span><strong>'+esc(x[1])+'</strong></div>').join('')+'</div>'+maintenanceActionButtons(r)+'</article>').join('');bindMaintenanceRowActions(box);
         }
         renderCards=maintenanceRenderCards;
-        applyFilter=function(){const q=String($('searchInput').value||'').trim().toLowerCase();const status=state.filter==='all'?'':String(state.filter);state.filtered=state.rows.filter(r=>(!q||JSON.stringify(r).toLowerCase().includes(q))&&(!status||String(r.status||'').toLowerCase()===status));renderCards();};
+        const maintenanceNormalizeStatus=value=>{const s=String(value??'').trim().toLowerCase();if(['open','pending','new','مفتوح','مفتوحة','جديد','جديدة'].includes(s))return 'open';if(['in_progress','in progress','working','assigned','قيد التنفيذ','جارٍ العمل','مسند'].includes(s))return 'in_progress';if(['resolved','completed','complete','done','تمت المعالجة','معالج','مكتمل','مكتملة'].includes(s))return 'resolved';if(['closed','cancelled','canceled','مغلق','مغلقة','ملغي','ملغاة'].includes(s))return 'closed';return s;};
+        applyFilter=function(){const q=String($('searchInput').value||'').trim().toLowerCase();const status=state.filter==='all'?'':String(state.filter);state.filtered=state.rows.filter(r=>{const hay=JSON.stringify(r||{}).toLowerCase();const rowStatus=maintenanceNormalizeStatus(r.status??r.state);return(!q||hay.includes(q))&&(!status||rowStatus===status);});renderCards();};
         renderFilters=function(){const filters=[['all','الكل'],['open','مفتوحة'],['in_progress','قيد التنفيذ'],['resolved','معالجة'],['closed','مغلقة']];$('filterChips').innerHTML=filters.map(([v,t],i)=>'<button type="button" class="filter-chip '+(i===0?'active':'')+'" data-maint-filter="'+v+'">'+t+'</button>').join('');$('filterChips').querySelectorAll('[data-maint-filter]').forEach(b=>b.addEventListener('click',()=>{state.filter=b.dataset.maintFilter;$('filterChips').querySelectorAll('.filter-chip').forEach(x=>x.classList.toggle('active',x===b));applyFilter();}));
           const actions=[['report','تقرير شامل'],['costs','تحليل التكاليف'],['overdue','المتأخرة'],['resolved','المعالجة'],['assets','حسب الأصل']];$('bottomNav').innerHTML=actions.map(([v,t])=>'<button type="button" class="nav-item" data-maint-report="'+v+'"><i class="fas fa-chart-bar"></i><span>'+t+'</span></button>').join('');$('bottomNav').querySelectorAll('[data-maint-report]').forEach(b=>b.addEventListener('click',()=>{openReport();$('maintenanceReportType').value=b.dataset.maintReport==='report'?'all':b.dataset.maintReport==='assets'?'asset':b.dataset.maintReport;}));};
         reloadData=async function(){if(!bridge){$('offlineBanner').classList.add('show');return;}const seq=++maintenanceViewState.requestSeq;setLoading(true);try{const query={limit:500,search:String($('searchInput').value||'').trim(),include_archived:false};const result=await invoke('getMaintenanceRequestRecords',[JSON.stringify(query)]);if(seq!==maintenanceViewState.requestSeq)return;state.rows=rowsFrom(result);state.loadedAt=new Date();$('offlineBanner').classList.remove('show');applyFilter();}catch(e){if(seq===maintenanceViewState.requestSeq){state.rows=[];state.filtered=[];renderCards();toast(e.message||'تعذر تحميل طلبات الصيانة من SQLite',true);}}finally{if(seq===maintenanceViewState.requestSeq)setLoading(false);}};
@@ -1495,6 +1520,9 @@
           const reported=byKey('reported_by');if(reported&& !row)reported.value=reported.value||'';
           form.querySelectorAll('input,select,textarea').forEach(el=>{el.addEventListener('focus',()=>{const g=el.closest('.form-group');if(g)g.classList.add('focused');});});
           loadMaintenanceReferences(row);
+          // تبقى حقول النص العربي المنسوخة ضمن البيانات دون تكرارها بصرياً.
+          ['description_ar','resolution_ar','station_id'].forEach(k=>{const el=byKey(k);if(el)el.closest('.form-group')?.classList.add('maintenance-hidden-field');});
+          ['reported_at','assigned_at','approved_at'].forEach(k=>{const el=byKey(k);if(el&&el.tagName==='INPUT'&&el.type==='text')el.type='datetime-local';});
         };
 
         async function loadMaintenanceReferences(row){
@@ -1523,7 +1551,7 @@
         }
         const originalCollectMaintenance=collectForm;
         collectForm=function(){const p=originalCollectMaintenance();if(p.description!==undefined)p.description_ar=p.description;if(p.resolution!==undefined)p.resolution_ar=p.resolution;delete p.station_id;p.asset_id=Number(p.asset_id)||0;p.total_cost=(Number(p.labor_cost)||0)+(Number(p.parts_cost)||0);return p;};
-        generateReport=async function(){setLoading(true);try{const type=$('maintenanceReportType').value,from=$('reportFrom').value,to=$('reportTo').value;if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');const payload={from_date:from,to_date:to,search:String($('searchInput').value||''),status:['open','in_progress','resolved','closed'].includes(type)?type:'',report_type:type,limit:2000,include_archived:false};const result=await invoke('generateMaintenanceRequestReport',[JSON.stringify(payload)]);maintenanceViewState.reportRows=rowsFrom(result);$('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);toast('اكتمل استعلام التقرير من SQLite');}catch(e){toast(e.message||'فشل توليد التقرير',true);}finally{setLoading(false);}};
+        generateReport=async function(){setLoading(true);try{const type=$('maintenanceReportType').value,from=$('reportFrom').value,to=$('reportTo').value;if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');const payload={from_date:from,to_date:to,search:String($('searchInput').value||''),status:['open','in_progress','resolved','closed'].includes(type)?type:'',report_type:type,limit:2000,include_archived:false};const result=await invoke('generateMaintenanceRequestReport',[JSON.stringify(payload)]);let reportRows=rowsFrom(result);const todayKey=new Date().toISOString().slice(0,10);if(type==='costs')reportRows=reportRows.filter(r=>(Number(r.labor_cost)||0)+(Number(r.parts_cost)||0)+(Number(r.total_cost)||0)>0);else if(type==='overdue')reportRows=reportRows.filter(r=>{const due=String(r.scheduled_date||'').slice(0,10);return due&&due<todayKey&&!['resolved','closed'].includes(maintenanceNormalizeStatus(r.status));});maintenanceViewState.reportRows=reportRows;$('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);toast('اكتمل استعلام التقرير من SQLite');}catch(e){toast(e.message||'فشل توليد التقرير',true);}finally{setLoading(false);}};
         exportData=function(){const rows=maintenanceViewState.reportRows.length?maintenanceViewState.reportRows:maintenanceRowsForView();if(!rows.length){toast('لا توجد بيانات لتصديرها',true);return;}const keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];const csv='\ufeff'+[keys,...rows.map(r=>keys.map(k=>String(r[k]??'').replace(/"/g,'""')))].map(line=>line.map(v=>'"'+v+'"').join(',')).join('\r\n');const name=(String($('maintenanceReportName')?.value||'تقرير طلبات الصيانة').trim()||'تقرير طلبات الصيانة').replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'.csv';if(!bridge||typeof bridge.chooseExportFolder!=='function'){toast('منتقي حفظ Android غير متاح في الجسر الحالي',true);return;}const encoded=btoa(unescape(encodeURIComponent(csv)));window.onExportFolderResult=function(raw){const result=typeof raw==='string'?JSON.parse(raw):raw;if(result&&result.success)toast('تم حفظ '+(result.file_name||name)+' في المجلد المحدد');else if(!result?.cancelled)toast(result?.error||'فشل حفظ التقرير',true);};try{const started=parse(bridge.chooseExportFolder(name,'text/csv',encoded));if(started.status!=='picker_opened')toast('لم يفتح منتقي الحفظ',true);}catch(e){toast(e.message||'تعذر فتح منتقي الحفظ',true);}};
         function printMaintenanceReport() {const title=String($('maintenanceReportName')?.value||'تقرير طلبات الصيانة').trim()||'تقرير طلبات الصيانة';if(!bridge||typeof bridge.printCurrentPageWithTitle!=='function'){toast('خدمة الطباعة الأصلية غير متاحة',true);return;}try{parse(bridge.printCurrentPageWithTitle(title));}catch(e){toast(e.message||'تعذر فتح معاينة الطباعة',true);}};
         // إظهار بيانات التقرير في نافذة التفاصيل، مع بقاء البيانات التشغيلية في SQLite.
@@ -1532,7 +1560,7 @@
         Object.assign(window, {goHome, openReport, exportData, reloadData, openForm, saveForm, openModal, closeModal, startAsync, loadDbInfo, askAI, printMaintenanceReport});
         // اجعل تاريخي التقرير متجاورين دائماً، بما في ذلك العرض الضيق.
         $('reportFrom').addEventListener('change',()=>{if($('reportTo').value&&$('reportFrom').value>$('reportTo').value)$('reportTo').value=$('reportFrom').value;});
-        const oldSaveBtn=$('saveBtn');oldSaveBtn.addEventListener('click',()=>{});
+        // زر الحفظ مرتبط بمسار saveForm الفعلي؛ لا نضيف معالجاً فارغاً.
         
         applyTheme(); renderFilters(); initSpecial(); if(CFG.mode!=='unsupported'&&CFG.mode!=='backup'&&CFG.mode!=='ai')reloadData(); else renderCards();
     })();
