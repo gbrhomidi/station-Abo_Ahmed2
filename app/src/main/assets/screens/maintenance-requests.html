@@ -1322,6 +1322,85 @@
 .stats-grid .stat-card, .stat-card { text-align: center; }
 .stat-card .stat-value, .stat-card .stat-label { text-align: center; }
 </style>
+
+<style id="maintenance-ivory-sage-theme">
+/* هوية Ivory Sage المنقولة من شاشة إدارة الصناديق مع الحفاظ على هيكل الشاشة */
+:root{
+ --ivory-50:#FDFCF8;--ivory-100:#F8F6EF;--ivory-200:#F1EEE3;--ivory-300:#E8E4D6;
+ --sage-900:#1F2D24;--sage-800:#2E4034;--sage-700:#3D5A4C;--sage-600:#4E7060;--sage-500:#6B8E7F;--sage-400:#93AFA3;--sage-300:#B8CBC1;--sage-200:#D5E0DA;--sage-100:#E8EFEB;--sage-50:#F2F7F4;
+ --bronze-700:#8C6D3F;--bronze-600:#A67C45;--bronze-500:#B8935A;--bronze-400:#C9A976;--bronze-300:#DBC29A;--bronze-100:#F5EBD9;
+ --charcoal-900:#26241F;--charcoal-700:#4F4A40;--charcoal-600:#686156;--charcoal-500:#827A6E;
+ --moss-600:#4A7C59;--brick-600:#A54E4E;--clay-600:#A87444;--sky-600:#4A7488;
+ --bg-color:var(--ivory-100);--surface-color:var(--ivory-50);--surface-elevated:#fff;
+ --primary-color:var(--sage-700);--primary-dim:rgba(61,90,76,.12);--primary-hover:var(--sage-800);
+ --accent-color:var(--bronze-600);--accent-dim:rgba(166,124,69,.13);
+ --success:var(--moss-600);--error:var(--brick-600);--warning:var(--clay-600);
+ --text-color:var(--charcoal-900);--text-muted:var(--charcoal-600);--data-text-color:var(--charcoal-900);--data-text-muted:var(--charcoal-600);
+ --border-color:var(--sage-300);--border-style:solid;--border-width:1px;--shadow-glow:0 6px 18px rgba(74,106,87,.12);
+ --glass-bg:rgba(253,252,248,.94);--header-bg:rgba(253,252,248,.94);--card-hover-bg:rgba(107,142,127,.06);
+ --toast-bg:#fff;--scrollbar-track:transparent;--scrollbar-thumb:rgba(61,90,76,.25);
+ --skeleton-bg:var(--ivory-200);--skeleton-shine:var(--ivory-50);--modal-border-color:var(--sage-300);--modal-border-style:solid;
+ --input-bg:#fff;--input-border:var(--sage-300);--input-border-style:solid;--fab-shadow:rgba(61,90,76,.2);
+ --radius-card:14px;--radius-small:10px;--radius-tiny:8px;
+}
+[data-theme="dark"]{
+ --bg-color:#1C1A15;--surface-color:#24211C;--surface-elevated:#2B2822;
+ --primary-color:#93AFA3;--primary-dim:rgba(147,175,163,.15);--primary-hover:#B8CBC1;
+ --accent-color:#C9A976;--accent-dim:rgba(201,169,118,.15);
+ --text-color:#EDE9E1;--text-muted:#BEB7AC;--data-text-color:#EDE9E1;--data-text-muted:#BEB7AC;
+ --border-color:rgba(190,183,172,.22);--glass-bg:rgba(36,33,28,.95);--header-bg:rgba(36,33,28,.95);
+ --card-hover-bg:rgba(147,175,163,.08);--toast-bg:#2B2822;--input-bg:#24211C;--input-border:rgba(147,175,163,.35);
+ --modal-border-color:rgba(147,175,163,.35);--scrollbar-thumb:rgba(147,175,163,.35);
+}
+html,body{min-height:100%;text-align:center;-webkit-font-smoothing:antialiased}
+body{background-image:radial-gradient(circle at 12% 8%,rgba(107,142,127,.055),transparent 38%),radial-gradient(circle at 88% 92%,rgba(184,147,90,.045),transparent 40%);color:var(--text-color)}
+.top-bar{background:var(--glass-bg);border-bottom:1px solid var(--border-color);box-shadow:0 3px 14px rgba(58,54,46,.045)}
+.top-title h2{background:none;color:var(--sage-900);-webkit-text-fill-color:currentColor;text-shadow:0 0 14px rgba(107,142,127,.12)}
+[data-theme="dark"] .top-title h2{color:#EDE9E1}
+.icon-btn,.btn,.filter-chip,.maintenance-views button{border-style:solid;border-width:1px;border-color:var(--border-color);border-radius:var(--radius-small);transition:all .22s cubic-bezier(.4,0,.2,1)}
+.icon-btn{background:var(--surface-elevated);color:var(--text-muted)}
+.icon-btn:active,.btn:active,.filter-chip:active{transform:scale(.96)}
+.btn{background:var(--surface-elevated);color:var(--text-color);box-shadow:0 2px 5px rgba(58,54,46,.045)}
+.btn.primary,.btn:not(.warning):not(.danger):hover{background:var(--sage-700);color:#fff;border-color:var(--sage-700)}
+.btn.warning{background:var(--bronze-100);color:var(--bronze-700);border-color:var(--bronze-300)}
+.btn.danger{background:#F3E0E0;color:#8B3D3D;border-color:#D8B2B2}
+.search-input,.form-input{background:var(--surface-elevated);border:1px solid var(--sage-300);border-radius:10px;color:var(--text-color);text-align:center}
+.search-input:focus,.form-input:focus{border-color:var(--sage-600);box-shadow:0 0 0 3px rgba(107,142,127,.14);outline:0}
+.stat-card,.data-card,.data-panel,.modal,.report-modal{background:var(--surface-elevated);border:1px solid var(--border-color);border-radius:14px;box-shadow:0 4px 12px rgba(58,54,46,.055)}
+.stat-card{border-top:3px solid var(--sage-500)}
+.data-card{transition:transform .2s,box-shadow .2s,border-color .2s}
+.data-card:active{transform:translateY(-1px)}
+.data-card-title,.data-card-subtitle,.data-field,.detail-item,.stat-value,.stat-label,.section-title,.form-label{text-align:center}
+.data-field{background:var(--ivory-50);border:1px solid var(--ivory-200);border-radius:9px;padding:9px}
+[data-theme="dark"] .data-field{background:#24211C;border-color:var(--border-color)}
+.filter-chip{background:var(--surface-color);color:var(--text-muted)}
+.filter-chip.active{background:var(--sage-100);border-color:var(--sage-500);color:var(--sage-800);font-weight:800}
+[data-theme="dark"] .filter-chip.active{background:rgba(107,142,127,.18);color:#D5E0DA}
+.bottom-nav{background:var(--glass-bg);border-top:1px solid var(--border-color);box-shadow:0 -5px 20px rgba(58,54,46,.06)}
+.bottom-nav .nav-item{color:var(--text-muted);font-size:.66rem}
+.bottom-nav .nav-item.active{color:var(--sage-700)}
+.sidebar{background:var(--sage-900);border-left:1px solid var(--sage-700);box-shadow:-12px 0 32px rgba(31,45,36,.2)}
+.sidebar-btn{border-radius:10px}
+.sidebar-toggle{background:var(--sage-700);border:1px solid var(--sage-500);box-shadow:0 5px 16px rgba(61,90,76,.24)}
+.modal-overlay{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:rgba(26,32,27,.52)}
+.modal{border-color:var(--sage-300)}
+.modal-header{border-bottom:1px solid var(--border-color)}
+.modal-footer{border-top:1px solid var(--border-color)}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.form-grid .form-group{min-width:0;text-align:center}
+.form-grid .form-group:has(textarea),.form-grid .maintenance-full{grid-column:1/-1}
+.form-input{width:100%;min-width:0}
+textarea.form-input{resize:both;min-height:110px;max-width:100%}
+input[type=number],input[type=date],input[type=datetime-local]{text-align:center;direction:ltr}
+.maintenance-code{color:#C62828!important;font-weight:900!important}
+.maintenance-cost{color:#8B1E3F!important;font-weight:900!important}
+.maintenance-hidden-field{display:none!important}
+.report-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.maintenance-table th,.maintenance-table td{text-align:center;vertical-align:middle}
+.empty-state{text-align:center}
+@media(max-width:380px){.top-bar{padding:11px}.form-grid{gap:8px}.form-label{font-size:.78rem}.form-input{font-size:.84rem;padding:9px 7px}.bottom-nav .nav-item{padding:4px 2px;font-size:.58rem}}
+@media print{.top-bar,.sidebar-toggle,.sidebar,.bottom-nav,.maintenance-toolbar,.filter-chips,.action-row,.modal-footer{display:none!important}.data-card{break-inside:avoid}}
+</style>
 </head>
 <body>
     <div class="offline-banner" id="offlineBanner"><i class="fas fa-triangle-exclamation"></i> Android Bridge غير متاح؛ لن تُحفظ أو تُعرض بيانات تجارية بديلة</div>
@@ -1379,7 +1458,7 @@
     <script>
     (() => {
         'use strict';
-        const CFG = {"title":"طلبات الصيانة","icon":"fa-tools","module":"assets","listMethod":"getMaintenanceRequestRecords","listArgs":["{}"],"fields":[{"label":"كود الطلب","key":"request_code","type":"text","required":true,"placeholder":""},{"label":"نوع الأصل","key":"asset_type","type":"select","required":true,"placeholder":""},{"label":"معرّف الأصل","key":"asset_id","type":"number","required":true,"placeholder":""},{"label":"نوع الطلب","key":"request_type","type":"text","required":true,"placeholder":""},{"label":"الأولوية","key":"priority","type":"select","required":false,"placeholder":""},{"label":"العنوان","key":"title","type":"text","required":true,"placeholder":""},{"label":"الوصف","key":"description","type":"textarea","required":true,"placeholder":""},{"label":"الوصف بالعربية","key":"description_ar","type":"textarea","required":false,"placeholder":""},{"label":"الأعراض","key":"symptoms","type":"text","required":false,"placeholder":""},{"label":"رموز الأخطاء","key":"error_codes","type":"text","required":false,"placeholder":""},{"label":"المبلّغ","key":"reported_by","type":"text","required":true,"placeholder":""},{"label":"تاريخ الإبلاغ","key":"reported_at","type":"text","required":false,"placeholder":""},{"label":"مسند إلى","key":"assigned_to","type":"text","required":false,"placeholder":""},{"label":"تاريخ الإسناد","key":"assigned_at","type":"text","required":false,"placeholder":""},{"label":"التاريخ المجدول","key":"scheduled_date","type":"date","required":false,"placeholder":""},{"label":"الوقت المجدول","key":"scheduled_time","type":"datetime-local","required":false,"placeholder":""},{"label":"المدة المقدّرة","key":"estimated_duration","type":"number","required":false,"placeholder":""},{"label":"تاريخ البدء","key":"started_at","type":"datetime-local","required":false,"placeholder":""},{"label":"تاريخ الإكمال","key":"completed_at","type":"datetime-local","required":false,"placeholder":""},{"label":"المدة الفعلية","key":"actual_duration","type":"number","required":false,"placeholder":""},{"label":"الحل","key":"resolution","type":"textarea","required":false,"placeholder":""},{"label":"الحل بالعربية","key":"resolution_ar","type":"text","required":false,"placeholder":""},{"label":"قطع الغيار المستخدمة","key":"parts_used","type":"text","required":false,"placeholder":""},{"label":"تكلفة العمالة","key":"labor_cost","type":"number","required":false,"placeholder":""},{"label":"تكلفة قطع الغيار","key":"parts_cost","type":"number","required":false,"placeholder":""},{"label":"إجمالي التكلفة","key":"total_cost","type":"number","required":false,"placeholder":""},{"label":"الحالة","key":"status","type":"select","required":false,"placeholder":""},{"label":"اعتمد بواسطة","key":"approved_by","type":"text","required":false,"placeholder":""},{"label":"تاريخ الاعتماد","key":"approved_at","type":"text","required":false,"placeholder":""},{"label":"صور ما قبل الصيانة","key":"before_photos","type":"text","required":false,"placeholder":""},{"label":"صور ما بعد الصيانة","key":"after_photos","type":"text","required":false,"placeholder":""},{"label":"المحطة","key":"station_id","type":"number","required":true,"placeholder":""}],"valueFields":["labor_cost","parts_cost","total_cost"],"titleFields":["title","description"],"subtitleFields":["request_code","asset_type","asset_id","request_type","priority","title","description","description_ar"],"createMethod":"saveMaintenanceRequestRecord","updateMethod":"updateMaintenanceRequestRecord","deleteMethod":"deleteMaintenanceRequestRecord","note":"تُنفذ هذه الشاشة عمليات القراءة والإضافة والتعديل والحذف عبر جدول maintenance_requests وعقود Typed Bridge الفعلية.","mode":"list","objectMode":false,"updateAction":"maintenanceStatus","reportKind":"operational:MaintenanceRequest","aiMethod":null,"reports":["الكل","ملخص","تفصيلي","تحليل","حركات"],"resolveMethod":"resolveMaintenanceRequestRecord","operationKey":"maintenance_requests"};
+        const CFG = {"title":"طلبات الصيانة","icon":"fa-tools","module":"assets","listMethod":"getMaintenanceRequestRecords","listArgs":["{}"],"fields":[{"label":"كود الطلب","key":"request_code","type":"text","required":true,"placeholder":""},{"label":"نوع الأصل","key":"asset_type","type":"select","required":true,"placeholder":""},{"label":"معرّف الأصل","key":"asset_id","type":"number","required":true,"placeholder":""},{"label":"نوع الطلب","key":"request_type","type":"text","required":true,"placeholder":""},{"label":"الأولوية","key":"priority","type":"select","required":false,"placeholder":""},{"label":"العنوان","key":"title","type":"text","required":true,"placeholder":""},{"label":"الوصف","key":"description","type":"textarea","required":true,"placeholder":""},{"label":"الوصف بالعربية","key":"description_ar","type":"textarea","required":false,"placeholder":""},{"label":"الأعراض","key":"symptoms","type":"text","required":false,"placeholder":""},{"label":"رموز الأخطاء","key":"error_codes","type":"text","required":false,"placeholder":""},{"label":"المبلّغ","key":"reported_by","type":"text","required":true,"placeholder":""},{"label":"تاريخ الإبلاغ","key":"reported_at","type":"text","required":false,"placeholder":""},{"label":"مسند إلى","key":"assigned_to","type":"text","required":false,"placeholder":""},{"label":"تاريخ الإسناد","key":"assigned_at","type":"text","required":false,"placeholder":""},{"label":"التاريخ المجدول","key":"scheduled_date","type":"date","required":false,"placeholder":""},{"label":"الوقت المجدول","key":"scheduled_time","type":"datetime-local","required":false,"placeholder":""},{"label":"المدة المقدّرة","key":"estimated_duration","type":"number","required":false,"placeholder":""},{"label":"تاريخ البدء","key":"started_at","type":"datetime-local","required":false,"placeholder":""},{"label":"تاريخ الإكمال","key":"completed_at","type":"datetime-local","required":false,"placeholder":""},{"label":"المدة الفعلية","key":"actual_duration","type":"number","required":false,"placeholder":""},{"label":"الحل","key":"resolution","type":"textarea","required":false,"placeholder":""},{"label":"الحل بالعربية","key":"resolution_ar","type":"text","required":false,"placeholder":""},{"label":"قطع الغيار المستخدمة","key":"parts_used","type":"text","required":false,"placeholder":""},{"label":"تكلفة العمالة","key":"labor_cost","type":"number","required":false,"placeholder":""},{"label":"تكلفة قطع الغيار","key":"parts_cost","type":"number","required":false,"placeholder":""},{"label":"إجمالي التكلفة","key":"total_cost","type":"number","required":false,"placeholder":""},{"label":"الحالة","key":"status","type":"select","required":false,"placeholder":""},{"label":"اعتمد بواسطة","key":"approved_by","type":"text","required":false,"placeholder":""},{"label":"تاريخ الاعتماد","key":"approved_at","type":"text","required":false,"placeholder":""},{"label":"صور ما قبل الصيانة","key":"before_photos","type":"text","required":false,"placeholder":""},{"label":"صور ما بعد الصيانة","key":"after_photos","type":"text","required":false,"placeholder":""},{"label":"المحطة","key":"station_id","type":"number","required":true,"placeholder":""}],"valueFields":["labor_cost","parts_cost","total_cost"],"titleFields":["title","description"],"subtitleFields":["request_code","asset_type","asset_id","request_type","priority","title","description","description_ar"],"createMethod":"saveMaintenanceRequestRecord","updateMethod":"updateMaintenanceRequestRecord","deleteMethod":"deleteMaintenanceRequestRecord","note":"","mode":"list","objectMode":false,"updateAction":"maintenanceStatus","reportKind":"operational:MaintenanceRequest","aiMethod":null,"reports":["الكل","ملخص","تفصيلي","تحليل","حركات"],"resolveMethod":"resolveMaintenanceRequestRecord","operationKey":"maintenance_requests"};
         const bridge = window.AndroidInterface;
         const state = { rows: [], filtered: [], editing: null, filter: 'all', loadedAt: null };
         const $ = (id) => document.getElementById(id);
@@ -1562,6 +1641,107 @@
         $('reportFrom').addEventListener('change',()=>{if($('reportTo').value&&$('reportFrom').value>$('reportTo').value)$('reportTo').value=$('reportFrom').value;});
         // زر الحفظ مرتبط بمسار saveForm الفعلي؛ لا نضيف معالجاً فارغاً.
         
+
+        /* إصلاح مرشحات طلبات الصيانة وربط التقارير الجانبية دون تغيير عقود SQLite */
+        const maintenanceTopFilters=[
+          ['all','الكل'],['open','مفتوحة'],['in_progress','قيد التنفيذ'],
+          ['resolved','تمت المعالجة'],['closed','مغلقة'],['overdue','متأخرة'],['urgent','عاجلة']
+        ];
+        const maintenanceBottomReports=[
+          ['scheduled','جدول المواعيد','fa-calendar-days'],
+          ['unassigned','طلبات غير مسندة','fa-user-clock'],
+          ['costs','تحليل المصروفات','fa-coins'],
+          ['approval','بانتظار الاعتماد','fa-user-check'],
+          ['assets','أكثر الأصول أعطالاً','fa-screwdriver-wrench']
+        ];
+        function maintenanceIsOverdue(row){
+          const due=String(row.scheduled_date||'').slice(0,10);
+          return !!due&&due<businessDayDate()&&!['resolved','closed'].includes(maintenanceNormalizeStatus(row.status));
+        }
+        function maintenanceMatchesFilter(row,key){
+          const status=maintenanceNormalizeStatus(row.status??row.state);
+          if(key==='all')return true;
+          if(key==='overdue')return maintenanceIsOverdue(row);
+          if(key==='urgent')return ['high','critical','عالية','حرجة'].includes(String(row.priority||'').toLowerCase());
+          return status===key;
+        }
+        applyFilter=function(){
+          const q=String($('searchInput').value||'').trim().toLocaleLowerCase('ar');
+          state.filtered=state.rows.filter(row=>{
+            const hay=Object.entries(row||{}).map(([k,v])=>String(v??'')).join(' ').toLocaleLowerCase('ar');
+            return maintenanceMatchesFilter(row,state.filter||'all')&&(!q||hay.includes(q));
+          });
+          renderCards();
+        };
+        renderFilters=function(){
+          $('filterChips').innerHTML=maintenanceTopFilters.map(([key,label],i)=>'<button type="button" class="filter-chip '+(i===0?'active':'')+'" data-maint-filter="'+key+'">'+label+'</button>').join('');
+          $('filterChips').querySelectorAll('[data-maint-filter]').forEach(button=>button.addEventListener('click',()=>{
+            state.filter=button.dataset.maintFilter;
+            $('filterChips').querySelectorAll('.filter-chip').forEach(item=>item.classList.toggle('active',item===button));
+            applyFilter();
+          }));
+          $('bottomNav').innerHTML=maintenanceBottomReports.map(([key,label,icon])=>'<button type="button" class="nav-item" data-maint-report="'+key+'"><i class="fas '+icon+'"></i><span>'+label+'</span></button>').join('');
+          $('bottomNav').querySelectorAll('[data-maint-report]').forEach(button=>button.addEventListener('click',()=>{
+            const key=button.dataset.maintReport;
+            openReport();
+            const typeMap={scheduled:'all',unassigned:'all',costs:'costs',approval:'all',assets:'asset'};
+            $('maintenanceReportType').value=typeMap[key]||'all';
+            const titleMap={scheduled:'تقرير جدول مواعيد الصيانة',unassigned:'تقرير الطلبات غير المسندة',costs:'تقرير تحليل تكاليف الصيانة',approval:'تقرير الطلبات بانتظار الاعتماد',assets:'تقرير الأصول الأكثر أعطالاً'};
+            $('maintenanceReportName').value=titleMap[key]||'تقرير طلبات الصيانة';
+            generateReport().then(()=>{
+              if(key==='unassigned')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!r.assigned_to);
+              if(key==='approval')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!r.approved_by);
+              if(key==='scheduled')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!!r.scheduled_date);
+              $('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);
+            });
+          }));
+        };
+        /* جلب البحث من SQLite فعلياً، مع منع الاستجابات القديمة من استبدال النتائج الأحدث */
+        reloadData=async function(){
+          if(!bridge||typeof bridge.getMaintenanceRequestRecords!=='function'){
+            $('offlineBanner').classList.add('show');
+            state.rows=[];state.filtered=[];renderCards();
+            toast('عقد قراءة طلبات الصيانة غير متاح في Android Bridge',true);return;
+          }
+          const seq=++maintenanceViewState.requestSeq;
+          setLoading(true);
+          try{
+            const query={limit:500,offset:0,search:String($('searchInput').value||'').trim(),include_archived:false};
+            const result=await invoke('getMaintenanceRequestRecords',[JSON.stringify(query)]);
+            if(seq!==maintenanceViewState.requestSeq)return;
+            state.rows=rowsFrom(result);
+            state.loadedAt=new Date();
+            $('offlineBanner').classList.remove('show');
+            applyFilter();
+          }catch(error){
+            if(seq===maintenanceViewState.requestSeq){
+              state.rows=[];state.filtered=[];renderCards();
+              $('offlineBanner').classList.add('show');
+              toast(error.message||'تعذر تحميل سجلات الصيانة من SQLite',true);
+            }
+          }finally{if(seq===maintenanceViewState.requestSeq)setLoading(false);}
+        };
+        /* معالجة استجابة النقر على القائمة في اللمس وإغلاقها بعد أي إجراء أو نقرة خارجها */
+        const maintenanceSide=$('sidebar'),maintenanceSideToggle=$('sidebarToggle');
+        function maintenanceCloseSidebar(){maintenanceSide.classList.remove('open');maintenanceSideToggle.classList.remove('hidden');}
+        maintenanceSideToggle.addEventListener('click',()=>{
+          const opening=!maintenanceSide.classList.contains('open');
+          maintenanceSide.classList.toggle('open',opening);
+          maintenanceSideToggle.classList.toggle('hidden',opening);
+        });
+        maintenanceSide.querySelectorAll('button').forEach(button=>button.addEventListener('click',maintenanceCloseSidebar));
+        document.addEventListener('pointerdown',event=>{
+          if(maintenanceSide.classList.contains('open')&&!maintenanceSide.contains(event.target)&&!maintenanceSideToggle.contains(event.target))maintenanceCloseSidebar();
+        },{passive:true});
+        /* لوحة المفاتيح على الهاتف: إغلاق النوافذ بزر رجوع Android أو بالنقر على الخلفية */
+        document.querySelectorAll('.modal-overlay').forEach(overlay=>{
+          overlay.addEventListener('click',event=>{if(event.target===overlay)overlay.classList.remove('show');});
+        });
+        /* إدخال ثنائي الأعمدة ثابت على الشاشات الصغيرة والكبيرة مع ترك النصوص الطويلة بعرض كامل */
+        document.querySelectorAll('#recordForm .form-group').forEach(group=>{
+          if(group.querySelector('textarea'))group.classList.add('maintenance-full');
+        });
+
         applyTheme(); renderFilters(); initSpecial(); if(CFG.mode!=='unsupported'&&CFG.mode!=='backup'&&CFG.mode!=='ai')reloadData(); else renderCards();
     })();
     </script>
