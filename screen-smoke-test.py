@@ -72,6 +72,8 @@ for name, required in CASES.items():
             ('chooseExportFolder' in html and 'onExportFolderResult' in html, 'CSV export uses Android SAF callback rather than browser download'),
             ('printCurrentPageWithTitle' in html, 'native print/PDF title contract'),
             ('businessDayDate()' in html, 'overdue calculation uses business-day helper'),
+            (html.count("invoke('getMaintenanceRequestContext'") == 1, 'authenticated session context is fetched exactly once per form'),
+            ('renderMaintenanceReport' in html and "type==='asset'" in html and 'إجمالي تكلفة الصيانة' in html, 'asset report groups repeated failures and cost report aggregates actual costs'),
             (not any(x in html for x in ('Math.random(', 'Mock Data', 'Fake Data')), 'no mock maintenance records'),
         ]
     if name == 'users.html':
