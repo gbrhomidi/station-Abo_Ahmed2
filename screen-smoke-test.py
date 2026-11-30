@@ -28,7 +28,7 @@ CASES = {
     'bank-reconciliation.html': ['runFinancialIntegrityAudit', 'bank_account_reconciliation', 'expected_balance_from_ledger'],
     'reports-reconciliation.html': ['runHistoricalFinancialReconciliation', 'runFinancialIntegrityAudit'],
     'cash-deposits.html': ['getCashDepositRecords', 'saveCashDepositRecord', 'تنبيه محاسبي'],
-    'maintenance-requests.html': ['saveMaintenanceRequestRecord', 'getMaintenanceRequestRecords', 'configureMaintenanceRequestForm'],
+    'maintenance-requests.html': ['saveMaintenanceRequestRecord', 'getMaintenanceRequestRecords', 'configureMaintenanceRequestForm', 'getMaintenanceRequestContext', 'openMaintenancePhotoPicker', 'maintenance_before', 'maintenance_after', 'getFixedAssetRecords', 'getEmployeeRecords', 'generateMaintenanceRequestReport', 'chooseExportFolder', 'printMaintenanceReport'],
     'maintenance-schedule.html': ['saveMaintenanceScheduleRecord', 'getMaintenanceScheduleRecords', 'configureMaintenanceScheduleForm'],
     'tanks.html': ['getTankRecords', 'saveTankRecord', 'updateTankRecord', 'operational:Tank', 'populateFormSelects'],
     'pumps.html': ['getPumpRecords', 'savePumpRecord', 'updatePumpRecord', 'refreshDynamicSelects'],
@@ -60,6 +60,20 @@ for name, required in CASES.items():
         (not re.search(r'!party\s*&&\s*party\.', html), 'null-safe party access'),
         (len(parser.ids) == len(set(parser.ids)), 'unique DOM ids'),
     ] + [(token in html, token) for token in required]
+    if name == 'maintenance-requests.html':
+        checks += [
+            ('window.onStationFileSelected' in html and 'maintenancePhotoState' in html, 'native photo picker callback persists selected references'),
+            ('length>=4' in html and 'الحد الأقصى 4 صور لكل مرحلة' in html, 'four-photo limit enforced independently for before/after'),
+            ('getStationFilePreviewDataUrl' in html, 'persisted content URI previews restored through native bridge'),
+            ('getMaintenanceRequestContext' in html and 'station_id' in html and 'user_name' in html, 'station and reporter sourced from authenticated session'),
+            ('getFixedAssetRecords' in html and 'getEmployeeRecords' in html and 'data-reference-key' in html, 'asset, assignee and approver references bound to SQLite records'),
+            ('from_date:from,to_date:to' in html and 'generateMaintenanceRequestReport' in html, 'date-bounded operational report generated through SQLite'),
+            ('maintenanceReportType' in html and 'costs' in html and 'overdue' in html and 'asset' in html, 'advanced maintenance report categories present'),
+            ('chooseExportFolder' in html and 'onExportFolderResult' in html, 'CSV export uses Android SAF callback rather than browser download'),
+            ('printCurrentPageWithTitle' in html, 'native print/PDF title contract'),
+            ('businessDayDate()' in html, 'overdue calculation uses business-day helper'),
+            (not any(x in html for x in ('Math.random(', 'Mock Data', 'Fake Data')), 'no mock maintenance records'),
+        ]
     if name == 'users.html':
         checks += [
             ('<input id="roleId" type="hidden"' in html, 'hidden role field'),
