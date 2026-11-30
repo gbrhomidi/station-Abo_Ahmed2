@@ -22758,9 +22758,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     ) {
         if (screenKey != "maintenance_requests") return
         when (params.optString("priority", "").trim().lowercase(Locale.US)) {
-            "urgent", "__urgent__" -> where += "LOWER(priority) IN ('high', 'critical', 'عالية', 'حرجة')"
+            "urgent", "__urgent__" -> where += "TRIM(LOWER(COALESCE(priority, ''))) IN ('high', 'critical', 'عالية', 'حرجة')"
             "" -> Unit
-            else -> { where += "LOWER(priority) = ?"; args += params.optString("priority").trim().lowercase(Locale.US) }
+            else -> {
+                where += "TRIM(LOWER(COALESCE(priority, ''))) = ?"
+                args += params.optString("priority").trim().lowercase(Locale.US)
+            }
         }
         val scheduledBefore = params.optString("scheduled_before", "").trim()
         if (scheduledBefore.isNotBlank()) {

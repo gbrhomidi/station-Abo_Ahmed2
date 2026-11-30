@@ -126,7 +126,8 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
             assertEquals(expected, report.optInt("total_count"))
             assertEquals(expected, report.getJSONArray("rows").length())
         }
-        assertFilter(JSONObject().put("priority", "urgent"), 2)
+        // Urgent includes both high and critical priorities: rows 1, 2 and 4.
+        assertFilter(JSONObject().put("priority", "urgent"), 3)
         assertFilter(JSONObject().put("scheduled_before", "2026-11-30"), 1)
         assertFilter(JSONObject().put("assigned_to", 0), 1)
         assertFilter(JSONObject().put("approved_by", 0), 2)
