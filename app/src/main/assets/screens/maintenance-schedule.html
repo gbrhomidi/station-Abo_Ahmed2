@@ -1386,6 +1386,7 @@
         function dueDateOf(row){return field(row,['next_due_date','due_date','scheduled_date','next_maintenance_date','planned_date']);}
         function isCompleted(row){return /complete|done|closed|مكتمل|منجز|تمت/.test(statusOf(row));}
         function isInactive(row){const s=statusOf(row);return /inactive|disabled|cancel|غير نشط|ملغي/.test(s)||s==='0'||s==='false';}
+        function isActive(row){const s=statusOf(row);return !isInactive(row)&&!isCompleted(row)&&(!s||/active|open|pending|نشط|مفتوح|قيد/.test(s)||s==='1'||s==='true');}
         function isOverdue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<today();}
         function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d===today();}
         function renderFilters(){
@@ -1401,7 +1402,7 @@
             state.filtered=state.rows.filter(row=>{
                 if(q&&!normalized(JSON.stringify(row||{})).includes(q))return false;
                 const s=statusOf(row);
-                if(state.filter==='active')return !isInactive(row)&&!isCompleted(row)&&(!s||/active|open|pending|نشط|مفتوح|قيد/.test(s)||s==='1'||s==='true');
+                if(state.filter==='active')return isActive(row);
                 if(state.filter==='inactive')return isInactive(row);
                 if(state.filter==='due')return isDue(row);
                 if(state.filter==='overdue')return isOverdue(row);
@@ -1412,7 +1413,7 @@
         }
         function renderStats() {
             const rows=state.filtered; $('statCount').textContent=rows.length.toLocaleString('ar'); $('itemCount').textContent=rows.length.toLocaleString('ar');
-            const active=rows.filter(row=>['active','open','pending','completed','مفتوحة','نشط','قيد التنفيذ'].includes(String(field(row,['status','state','is_active'])))).length;
+            const active=rows.filter(isActive).length;
             $('statActive').textContent=active.toLocaleString('ar');
             let total=0; (CFG.valueFields||[]).forEach(k=>total += rows.reduce((sum,row)=>sum+numeric(row&&row[k]),0)); $('statTotal').textContent=total?total.toLocaleString('ar',{maximumFractionDigits:2}):'—';
             $('statUpdated').textContent=state.loadedAt?state.loadedAt.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}):'—';
@@ -1447,7 +1448,7 @@
         function renderTree(box){
             box.classList.add('tree-view');box.classList.remove('table-view');const groups=new Map();
             state.filtered.forEach((row,index)=>{const group=String(field(row,['asset_type','frequency_type','status'])||'غير مصنف');if(!groups.has(group))groups.set(group,[]);groups.get(group).push({row,index});});
-            box.innerHTML=[...groups.entries()].map(([group,items])=>`<section class="schedule-tree-group"><button class="schedule-tree-heading" type="button" aria-expanded="true"><i class="fas fa-folder-open"></i>${esc(group)}<span>${items.length.toLocaleString('ar')}</span></button><div class="schedule-tree-items">${items.map(({row,index})=>`<article class="schedule-tree-item"><strong>${esc(titleOf(row))}</strong><small>${esc(subtitleOf(row)||dueDateOf(row)||'—')}</small><button class="btn" type="button" data-view="${esc(idOf(row)||index)}">عرض</button></article>`).join('')}</div></section>`).join('');
+            box.innerHTML=[...groups.entries()].map(([group,items])=>`<section class="schedule-tree-group"><button class="schedule-tree-heading" type="button" aria-expanded="true"><i class="fas fa-folder-open"></i>${esc(group)}<span>${items.length.toLocaleString('ar')}</span></button><div class="schedule-tree-items">${items.map(({row,index})=>`<article class="schedule-tree-item"><strong>${esc(titleOf(row))}</strong><small>${esc(subtitleOf(row)||dueDateOf(row)||'—')}</small><div class="action-row"><button class="btn" type="button" data-view="${esc(idOf(row)||index)}">عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${esc(idOf(row)||index)}">تعديل</button>`:'' }${CFG.resolveMethod?`<button class="btn" type="button" data-resolve="${esc(idOf(row)||index)}">اعتماد/حل</button>`:'' }${CFG.deleteMethod?`<button class="btn danger" type="button" data-delete="${esc(idOf(row)||index)}">حذف</button>`:'' }</div></article>`).join('')}</div></section>`).join('');
             box.querySelectorAll('.schedule-tree-heading').forEach(btn=>btn.addEventListener('click',()=>{const items=btn.nextElementSibling,expanded=btn.getAttribute('aria-expanded')==='true';btn.setAttribute('aria-expanded',String(!expanded));items.hidden=expanded;btn.querySelector('i').className=expanded?'fas fa-folder':'fas fa-folder-open';}));
             bindRecordActions(box);
         }
@@ -1476,7 +1477,7 @@
         function exportData(){
             const rows=state.filtered;if(!rows.length){toast('لا توجد بيانات حقيقية لتصديرها',true);return;}
             const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
-            const csv='\\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/\"/g,'\"\"')))].map(row=>row.map(v=>`\"${v}\"`).join(',')).join('\\n');
+            const csv='\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/"/g,'""')))].map(row=>row.map(v=>'"'+v+'"').join(',')).join('\n');
             const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
             if(window.StationExportRuntime&&typeof window.StationExportRuntime.openPreparedExport==='function'){
                 window.StationExportRuntime.openPreparedExport({blob,filename:'maintenance-schedule.csv',mime:'text/csv;charset=utf-8',formats:['csv','xlsx','pdf','json']});
