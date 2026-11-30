@@ -1407,7 +1407,18 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
 @media(max-width:380px){.top-bar{padding:11px}.form-grid{gap:8px}.form-label{font-size:.78rem}.form-input{font-size:.84rem;padding:9px 7px}.bottom-nav .nav-item{padding:4px 2px;font-size:.58rem}}
 @media print{.top-bar,.sidebar-toggle,.sidebar,.bottom-nav,.maintenance-toolbar,.filter-chips,.action-row,.modal-footer{display:none!important}.data-card{break-inside:avoid}}
 </style>
-</head>
+<style id="maintenance-cashboxes-parity">
+.sidebar-toggle{background:var(--sage-700,#3D5A4C)!important;color:#fff!important;width:32px!important;height:40px!important;border:0!important;border-radius:var(--radius-small,10px) 0 0 var(--radius-small,10px)!important;box-shadow:-4px 0 14px rgba(74,106,87,.25)!important}.sidebar-toggle:active{transform:translateY(-50%) scale(.94)!important}.sidebar-toggle.hidden{opacity:0!important;pointer-events:none!important;transform:translateY(-50%) translateX(20px)!important}[data-theme="dark"] .sidebar-toggle{background:var(--bronze-600,#A67C45)!important;color:var(--ivory-50,#FDFCF8)!important}
+.sidebar{position:fixed!important;top:50%!important;right:-140px!important;transform:translateY(-50%)!important;width:118px!important;max-height:82vh!important;overflow-y:auto!important;background:var(--bg-secondary,var(--surface-elevated))!important;z-index:999!important;transition:all .4s cubic-bezier(.34,1.2,.64,1)!important;padding:10px 8px!important;border-radius:var(--radius-card,16px) 0 0 var(--radius-card,16px)!important;box-shadow:-12px 0 40px rgba(58,54,46,.12)!important;border:1px solid var(--border-strong,var(--border-color))!important;border-right:none!important;opacity:0}.sidebar.open{right:0!important;opacity:1!important}.sidebar-content{display:flex!important;flex-direction:column!important;gap:6px!important}
+.sidebar-btn{position:relative!important;background:var(--bg-card,var(--surface-elevated))!important;border:1px solid var(--border-color)!important;padding:10px 5px!important;border-radius:var(--radius-small,10px)!important;color:var(--charcoal-700,var(--text-color))!important;font-weight:700!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:56px!important;text-align:center!important;font-size:.72rem!important;font-family:inherit!important;touch-action:manipulation}.sidebar-btn:active{transform:scale(.96)!important}.sidebar-btn:hover{background:var(--sage-50,var(--primary-dim))!important;border-color:var(--sage-400,var(--primary-color))!important;color:var(--sage-800,var(--primary-color))!important;transform:translateX(-2px)!important}.sidebar-btn i{font-size:1.15rem!important;color:var(--sage-700,var(--primary-color))!important}[data-theme="dark"] .sidebar-btn i{color:var(--bronze-400,var(--accent-color))!important}.sidebar-btn span{font-size:.68rem!important;margin-top:1px!important;font-weight:800!important;line-height:1.35}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(38,36,31,.3);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:998;opacity:0;pointer-events:none;transition:opacity .3s}.sidebar-overlay.show{opacity:1;pointer-events:auto}
+.stats-grid{gap:12px!important;padding:18px 16px 6px!important}.stats-grid .stat-card{position:relative!important;padding:18px 14px!important;background:var(--bg-card,var(--surface-elevated))!important;border:1px solid var(--border-strong,var(--border-color))!important;border-radius:var(--radius-card,16px)!important;box-shadow:var(--shadow-sm,0 2px 8px rgba(0,0,0,.08))!important;transition:var(--transition,all .25s ease)!important;text-align:center!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;cursor:pointer!important;overflow:hidden}.stats-grid .stat-card:before{content:'';position:absolute;inset:5px;border:1px dashed var(--sage-300,var(--border-color));border-radius:calc(var(--radius-card,16px) - 5px);opacity:.55;pointer-events:none}.stats-grid .stat-card:hover{transform:translateY(-2px)!important;box-shadow:var(--shadow-md,0 5px 16px rgba(0,0,0,.12))!important;border-color:var(--sage-400,var(--primary-color))!important}.stats-grid .stat-icon{width:36px!important;height:36px!important;border-radius:var(--radius-tiny,8px)!important;font-size:.95rem!important;margin-bottom:9px!important;position:relative;z-index:1}.stats-grid .stat-value{font-size:1.4rem!important;font-weight:800!important;line-height:1.15!important;margin:2px 0 4px!important;position:relative;z-index:1}.stats-grid .stat-label{font-size:.78rem!important;font-weight:700!important;text-align:center!important;position:relative;z-index:1}
+.filter-chip{font-size:.84rem!important;font-weight:800!important}.bottom-nav .nav-item{font-size:.76rem!important;font-weight:800!important}.bottom-nav .nav-item span{font-weight:800!important;line-height:1.3}
+.maintenance-section-title{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;flex-wrap:nowrap!important;margin-bottom:12px!important}.maintenance-section-title h3{font-size:1rem!important;font-weight:800!important;white-space:nowrap!important;flex:0 1 auto}.maintenance-section-tools{display:flex;align-items:center;gap:7px;min-width:0}.maintenance-view-toggle{flex-shrink:0}.maintenance-view-toggle button{padding:6px 9px!important;font-size:.78rem!important;font-weight:800!important;gap:4px!important}
+@media(max-width:380px){.maintenance-section-title{gap:4px!important}.maintenance-section-title h3{font-size:.86rem!important}.maintenance-view-toggle{gap:1px!important;padding:2px!important}.maintenance-view-toggle button{padding:5px 6px!important;font-size:.68rem!important}.maintenance-view-toggle button i{font-size:.7rem}.maintenance-section-tools{gap:4px}.maintenance-section-title .count-badge{display:none}}
+@media(min-width:381px) and (max-width:560px){.maintenance-section-title h3{font-size:.92rem!important}.maintenance-view-toggle button{padding:6px 7px!important;font-size:.72rem!important}}
+@media(min-width:768px){.stats-grid{grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+</style></head>
 <body>
     <div class="offline-banner" id="offlineBanner"><i class="fas fa-triangle-exclamation"></i> Android Bridge غير متاح؛ لن تُحفظ أو تُعرض بيانات تجارية بديلة</div>
     <div class="loading-indicator" id="loadingIndicator"><div class="spinner"></div></div>
@@ -1421,7 +1432,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
             </div>
         </div>
         <div class="search-wrap"><i class="fas fa-search"></i><input class="search-input" id="searchInput" type="search" placeholder="ابحث في طلبات الصيانة..." autocomplete="off"></div>
-        <div class="maintenance-toolbar"><div class="maintenance-views" role="group" aria-label="طريقة عرض الطلبات"><button type="button" data-view-mode="cards" class="active">بطاقات</button><button type="button" data-view-mode="table">جدول</button><button type="button" data-view-mode="tree">شجرة</button></div><button type="button" class="btn" onclick="openForm()"><i class="fas fa-plus"></i> طلب صيانة جديد</button></div>
+        
         <div class="filter-chips" id="filterChips" aria-label="الفلاتر"></div>
     </header>
     <main class="page-container">
@@ -1432,20 +1443,23 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
             <article class="stat-card"><div class="stat-icon orange"><i class="fas fa-calculator"></i></div><div class="stat-value" id="statTotal">—</div><div class="stat-label">المجموع الرقمي المتاح</div></article>
             <article class="stat-card"><div class="stat-icon purple"><i class="fas fa-clock"></i></div><div class="stat-value" id="statUpdated">—</div><div class="stat-label">آخر تحديث</div></article>
         </section>
-        <section class="data-panel">
-            <div class="section-title"><h3><i class="fas fa-tools"></i> طلبات الصيانة</h3><span class="count-badge" id="itemCount">0</span></div>
+        <section class="data-panel" id="maintenanceDataPanel" data-view="cards">
+            <div class="section-title maintenance-section-title"><h3><i class="fas fa-tools"></i> سجل الصيانة</h3><div class="maintenance-section-tools"><div class="view-toggle maintenance-view-toggle" id="maintenanceViewToggle" role="group" aria-label="طريقة عرض طلبات الصيانة"><button type="button" data-view-mode="cards" class="active" title="عرض بطاقات"><i class="fas fa-th-large"></i><span>بطاقات</span></button><button type="button" data-view-mode="table" title="عرض جدول"><i class="fas fa-table"></i><span>جدول</span></button><button type="button" data-view-mode="tree" title="عرض شجرة"><i class="fas fa-sitemap"></i><span>شجرة</span></button></div><span class="count-badge" id="itemCount">0</span></div></div>
             <div class="cards-container" id="cardsContainer"></div>
         </section>
     </main>
     <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة"><i class="fas fa-bars"></i></button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <aside class="sidebar" id="sidebar"><div class="sidebar-content">
-        <button type="button" class="sidebar-btn" onclick="reloadData()"><i class="fas fa-sync-alt"></i><span>تحديث</span></button>
-        <button type="button" class="sidebar-btn" onclick="openReport()"><i class="fas fa-file-alt"></i><span>تقارير</span></button>
+        <button type="button" class="sidebar-btn" data-action="refresh" onclick="reloadData()"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+        <button type="button" class="sidebar-btn" data-action="add" onclick="openForm()"><i class="fas fa-plus-circle"></i><span>طلب صيانة جديد</span></button>
+        <button type="button" class="sidebar-btn" data-action="report" onclick="openReport()"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
         <button type="button" class="sidebar-btn" onclick="exportData()"><i class="fas fa-file-export"></i><span>تصدير</span></button>
         <button type="button" class="sidebar-btn" onclick="window.print()"><i class="fas fa-print"></i><span>طباعة</span></button>
         <button type="button" class="sidebar-btn" onclick="goHome()"><i class="fas fa-home"></i><span>رجوع</span></button>
     </div></aside>
     <nav class="bottom-nav" id="bottomNav" aria-label="التقارير والعمليات"></nav>
+    <div class="modal-overlay" id="maintenanceStatModal" onclick="closeModal(event,'maintenanceStatModal')"><div class="modal" onclick="event.stopPropagation()"><div class="modal-header"><h3 class="modal-title" id="maintenanceStatTitle"><i class="fas fa-chart-pie"></i> ملخص الصيانة</h3><button type="button" class="modal-close" onclick="closeModal(null,'maintenanceStatModal')"><i class="fas fa-times"></i></button></div><div class="modal-body" id="maintenanceStatBody"></div></div></div>
     <div class="modal-overlay" id="formModal" onclick="closeModal(event,'formModal')"><div class="modal" onclick="event.stopPropagation()">
         <div class="modal-header"><h3 class="modal-title" id="formTitle">إضافة سجل</h3><button type="button" class="modal-close" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i></button></div>
         <div class="modal-body"><form id="recordForm" class="form-grid"></form></div>
@@ -1741,33 +1755,43 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
           const q=String($('searchInput').value||'').trim().toLocaleLowerCase('ar');
           state.filtered=state.rows.filter(row=>{
             const hay=Object.entries(row||{}).map(([k,v])=>String(v??'')).join(' ').toLocaleLowerCase('ar');
-            return maintenanceMatchesFilter(row,state.filter||'all')&&(!q||hay.includes(q));
+            const statusOk=maintenanceMatchesFilter(row,state.filter||'all');
+            const extraOk=state.filter==='unassigned'?(!row.assigned_to||Number(row.assigned_to)===0):state.filter==='approval'?(!row.approved_by||Number(row.approved_by)===0):state.filter==='scheduled'?!!row.scheduled_date:true;
+            return statusOk&&extraOk&&(!q||hay.includes(q));
           });
           renderCards();
         };
+        async function queryMaintenanceTab(key){
+          if(!bridge||typeof bridge.getMaintenanceRequestRecords!=='function'){toast('قراءة طلبات الصيانة من SQLite غير متاحة',true);return;}
+          const seq=++maintenanceViewState.requestSeq,query={limit:500,offset:0,search:String($('searchInput').value||'').trim(),include_archived:false};
+          if(['open','in_progress','resolved','closed'].includes(key))query.status=key;
+          if(key==='urgent')query.priority='high';if(key==='overdue')query.scheduled_before=businessDayDate();
+          if(key==='unassigned')query.assigned_to=0;if(key==='approval')query.approved_by=0;if(key==='scheduled')query.scheduled_only=true;
+          setLoading(true);try{const result=await invoke('getMaintenanceRequestRecords',[JSON.stringify(query)]);if(seq!==maintenanceViewState.requestSeq)return;state.rows=rowsFrom(result);state.loadedAt=new Date();$('offlineBanner').classList.remove('show');applyFilter();}
+          catch(error){if(seq===maintenanceViewState.requestSeq){toast(error.message||'فشل الاستعلام عن طلبات الصيانة',true);$('offlineBanner').classList.add('show');}}
+          finally{if(seq===maintenanceViewState.requestSeq)setLoading(false);}
+        }
         renderFilters=function(){
           $('filterChips').innerHTML=maintenanceTopFilters.map(([key,label],i)=>'<button type="button" class="filter-chip '+(i===0?'active':'')+'" data-maint-filter="'+key+'">'+label+'</button>').join('');
-          $('filterChips').querySelectorAll('[data-maint-filter]').forEach(button=>button.addEventListener('click',()=>{
-            state.filter=button.dataset.maintFilter;
-            $('filterChips').querySelectorAll('.filter-chip').forEach(item=>item.classList.toggle('active',item===button));
-            applyFilter();
-          }));
+          $('filterChips').querySelectorAll('[data-maint-filter]').forEach(button=>button.addEventListener('click',()=>{state.filter=button.dataset.maintFilter;$('filterChips').querySelectorAll('.filter-chip').forEach(item=>item.classList.toggle('active',item===button));queryMaintenanceTab(state.filter);}));
           $('bottomNav').innerHTML=maintenanceBottomReports.map(([key,label,icon])=>'<button type="button" class="nav-item" data-maint-report="'+key+'"><i class="fas '+icon+'"></i><span>'+label+'</span></button>').join('');
-          $('bottomNav').querySelectorAll('[data-maint-report]').forEach(button=>button.addEventListener('click',()=>{
-            const key=button.dataset.maintReport;
-            openReport();
-            const typeMap={scheduled:'all',unassigned:'all',costs:'costs',approval:'all',assets:'asset'};
-            $('maintenanceReportType').value=typeMap[key]||'all';
-            const titleMap={scheduled:'تقرير جدول مواعيد الصيانة',unassigned:'تقرير الطلبات غير المسندة',costs:'تقرير تحليل تكاليف الصيانة',approval:'تقرير الطلبات بانتظار الاعتماد',assets:'تقرير الأصول الأكثر أعطالاً'};
-            $('maintenanceReportName').value=titleMap[key]||'تقرير طلبات الصيانة';
-            generateReport().then(()=>{
-              if(key==='unassigned')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!r.assigned_to);
-              if(key==='approval')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!r.approved_by);
-              if(key==='scheduled')maintenanceViewState.reportRows=maintenanceViewState.reportRows.filter(r=>!!r.scheduled_date);
-              $('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);
-            });
-          }));
+          $('bottomNav').querySelectorAll('[data-maint-report]').forEach(button=>button.addEventListener('click',()=>openMaintenanceBottomReport(button.dataset.maintReport)));
+          document.querySelectorAll('[data-view-mode]').forEach(button=>button.addEventListener('click',()=>{maintenanceViewState.mode=button.dataset.viewMode;document.querySelectorAll('[data-view-mode]').forEach(item=>item.classList.toggle('active',item===button));$('maintenanceDataPanel').dataset.view=maintenanceViewState.mode;renderCards();}));
         };
+        function renderMaintenanceStatModal(key){
+          const rows=maintenanceRowsForView(),money=r=>Number(r.total_cost)||((Number(r.labor_cost)||0)+(Number(r.parts_cost)||0));
+          const configs={count:{title:'طلبات الصيانة المعروضة',icon:'fa-list-ol',value:rows.length,items:rows},active:{title:'الطلبات النشطة والمعالجة',icon:'fa-gears',value:rows.filter(r=>!['closed','resolved'].includes(maintenanceNormalizeStatus(r.status))).length,items:rows.filter(r=>!['closed','resolved'].includes(maintenanceNormalizeStatus(r.status)))},total:{title:'تكاليف الصيانة',icon:'fa-coins',value:rows.reduce((s,r)=>s+money(r),0).toLocaleString('ar',{maximumFractionDigits:2}),items:rows.filter(r=>money(r)>0)},updated:{title:'آخر تحديث لبيانات الصيانة',icon:'fa-clock',value:state.loadedAt?state.loadedAt.toLocaleString('ar'):'لم يتم التحديث بعد',items:rows}};
+          const c=configs[key]||configs.count;$('maintenanceStatTitle').innerHTML='<i class="fas '+c.icon+'"></i> '+c.title;
+          $('maintenanceStatBody').innerHTML='<div class="report-summary"><div class="report-summary-card"><div class="label">'+esc(c.title)+'</div><div class="value">'+esc(c.value)+'</div></div></div><div class="data-fields">'+(c.items.length?c.items.slice(0,100).map(r=>'<div class="data-field"><span>'+esc(r.request_code||r.title||'طلب صيانة')+'</span><strong>'+esc(maintenanceStatusLabel(r.status))+' · '+esc(r.scheduled_date||'بلا موعد')+' · '+money(r).toLocaleString('ar',{maximumFractionDigits:2})+'</strong></div>').join(''):'<div class="empty-state">لا توجد سجلات مرتبطة بهذا المؤشر.</div>')+'</div>';
+          openModal(null,'maintenanceStatModal');
+        }
+        $('statsGrid').querySelectorAll('.stat-card').forEach((card,index)=>card.addEventListener('click',()=>renderMaintenanceStatModal(['count','active','total','updated'][index])));
+        async function openMaintenanceBottomReport(key){
+          const map={scheduled:{type:'all',title:'جدول مواعيد الصيانة'},unassigned:{type:'all',title:'طلبات الصيانة غير المسندة'},costs:{type:'costs',title:'تحليل تكاليف الصيانة'},approval:{type:'all',title:'طلبات الصيانة بانتظار الاعتماد'},assets:{type:'asset',title:'الأصول الأكثر أعطالاً'}},cfg=map[key]||map.scheduled;
+          openReport();$('maintenanceReportType').value=cfg.type;$('maintenanceReportName').value=cfg.title;$('reportResults').innerHTML='<div class="empty-state">جارٍ الاستعلام عن البيانات الفعلية من SQLite...</div>';
+          try{await generateReport();let rows=maintenanceViewState.reportRows.slice();if(key==='scheduled')rows=rows.filter(r=>!!r.scheduled_date);else if(key==='unassigned')rows=rows.filter(r=>!r.assigned_to||Number(r.assigned_to)===0);else if(key==='approval')rows=rows.filter(r=>!r.approved_by||Number(r.approved_by)===0);maintenanceViewState.reportRows=rows;$('reportResults').innerHTML=renderMaintenanceReport(rows,cfg.type);if(!rows.length)toast('لا توجد سجلات مطابقة لهذا التقرير');}
+          catch(e){toast(e.message||'تعذر تحميل التقرير',true);}
+        }
         /* جلب البحث من SQLite فعلياً، مع منع الاستجابات القديمة من استبدال النتائج الأحدث */
         reloadData=async function(){
           if(!bridge||typeof bridge.getMaintenanceRequestRecords!=='function'){
@@ -1778,7 +1802,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
           const seq=++maintenanceViewState.requestSeq;
           setLoading(true);
           try{
-            const query={limit:500,offset:0,search:String($('searchInput').value||'').trim(),include_archived:false};
+            const query={limit:500,offset:0,search:String($('searchInput').value||'').trim(),include_archived:false};if(['open','in_progress','resolved','closed'].includes(state.filter))query.status=state.filter;if(state.filter==='urgent')query.priority='high';if(state.filter==='overdue')query.scheduled_before=businessDayDate();if(state.filter==='unassigned')query.assigned_to=0;if(state.filter==='approval')query.approved_by=0;if(state.filter==='scheduled')query.scheduled_only=true;
             const result=await invoke('getMaintenanceRequestRecords',[JSON.stringify(query)]);
             if(seq!==maintenanceViewState.requestSeq)return;
             state.rows=rowsFrom(result);
@@ -1795,7 +1819,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         };
         /* معالجة استجابة النقر على القائمة في اللمس وإغلاقها بعد أي إجراء أو نقرة خارجها */
         const maintenanceSide=$('sidebar'),maintenanceSideToggle=$('sidebarToggle');
-        function maintenanceCloseSidebar(){maintenanceSide.classList.remove('open');maintenanceSideToggle.classList.remove('hidden');}
+        const maintenanceSideOverlay=$('sidebarOverlay');function maintenanceCloseSidebar(){maintenanceSide.classList.remove('open');maintenanceSideToggle.classList.remove('hidden');maintenanceSideOverlay?.classList.remove('show');}maintenanceSideToggle.addEventListener('click',()=>{const opening=!maintenanceSide.classList.contains('open');maintenanceSide.classList.toggle('open',opening);maintenanceSideToggle.classList.toggle('hidden',opening);maintenanceSideOverlay?.classList.toggle('show',opening);});maintenanceSideOverlay?.addEventListener('click',maintenanceCloseSidebar);document.addEventListener('keydown',event=>{if(event.key==='Escape')maintenanceCloseSidebar();});
         /* يعتمد فتح القائمة على مستمعها الأصلي الوحيد؛ هذا الجزء يعالج الإغلاق خارجها فقط. */
         maintenanceSide.querySelectorAll('button').forEach(button=>button.addEventListener('click',maintenanceCloseSidebar));
         document.addEventListener('pointerdown',event=>{

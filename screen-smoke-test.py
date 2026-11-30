@@ -74,6 +74,14 @@ for name, required in CASES.items():
             ('businessDayDate()' in html, 'overdue calculation uses business-day helper'),
             (html.count("invoke('getMaintenanceRequestContext'") == 1, 'authenticated session context is fetched exactly once per form'),
             ('renderMaintenanceReport' in html and "type==='asset'" in html and 'إجمالي تكلفة الصيانة' in html, 'asset report groups repeated failures and cost report aggregates actual costs'),
+            ('queryMaintenanceTab' in html and "invoke('getMaintenanceRequestRecords',[JSON.stringify(query)])" in html and 'query.status=state.filter' in html, 'top maintenance tabs execute fresh SQLite list queries with filter predicates'),
+            ('openMaintenanceBottomReport' in html and "invoke('generateMaintenanceRequestReport'" in html and 'maintenanceReportType' in html, 'bottom navigation opens the advanced report modal and queries SQLite'),
+            ('maintenanceStatModal' in html and 'renderMaintenanceStatModal' in html and "openModal(null,'maintenanceStatModal')" in html, 'maintenance KPI cards open data-linked detail modal'),
+            ('maintenance-section-title' in html and 'سجل الصيانة' in html and 'maintenanceViewToggle' in html and 'data-view-mode="tree"' in html, 'record header and three view controls share a responsive row'),
+            ('data-action="add"' in html and html.index('data-action="refresh"') < html.index('data-action="add"'), 'new request is directly below sidebar refresh'),
+            ('maintenance-cashboxes-parity' in html and '.sidebar-btn' in html and '.stats-grid .stat-card' in html, 'sidebar and KPI visual system follows cashboxes'),
+            ('sidebarOverlay' in html and 'maintenanceCloseSidebar' in html, 'sidebar overlay and dismissal are wired'),
+            ('.bottom-nav .nav-item{font-size:.76rem!important;font-weight:800!important}' in html and '.filter-chip{font-size:.84rem!important;font-weight:800!important}' in html, 'top and bottom tab typography is enlarged and bold'),
             (not any(x in html for x in ('Math.random(', 'Mock Data', 'Fake Data')), 'no mock maintenance records'),
         ]
     if name == 'users.html':
