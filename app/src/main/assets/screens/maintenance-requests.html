@@ -1527,7 +1527,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         function openDetails(id) { const row=findRow(id); if(!row)return; $('detailsBody').innerHTML=`<div class="detail-grid">${Object.entries(row).map(([k,v])=>`<div class="detail-item"><span>${esc(k)}</span><strong>${esc(typeof v==='object'?JSON.stringify(v):v)}</strong></div>`).join('')}</div><details style="margin-top:14px"><summary>JSON الخام</summary><pre class="raw-json">${esc(JSON.stringify(row,null,2))}</pre></details>`; openModal(null,'detailsModal'); }
         function inputHtml(def,row) { const value=row&&row[def.key]!==undefined?row[def.key]:''; const req=def.required?'required':''; const placeholder=def.placeholder?`placeholder="${esc(def.placeholder)}"`:''; if(def.type==='textarea')return `<div class="form-group full"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><textarea class="form-input" data-key="${esc(def.key)}" rows="3" ${req} ${placeholder}>${esc(value)}</textarea></div>`; if(def.type==='select')return `<div class="form-group"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><select class="form-input" data-key="${esc(def.key)}" ${req}><option value="">اختر...</option><option value="active">نشط</option><option value="inactive">غير نشط</option><option value="open">مفتوح</option><option value="pending">معلق</option><option value="cash">نقدي</option><option value="credit">آجل</option><option value="morning">صباحية</option><option value="evening">مسائية</option><option value="night">ليلية</option><option value="in">إيراد</option><option value="out">مصروف</option><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option><option value="completed">مكتمل</option></select></div>`; return `<div class="form-group ${def.type==='datetime-local'?'full':''}"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><input class="form-input" data-key="${esc(def.key)}" type="${esc(def.type)}" value="${esc(value)}" ${req} ${placeholder}></div>`; }
         function openForm(row=null) { if(!CFG.createMethod && !CFG.updateMethod){toast('لا توجد عملية كتابة مدعومة لهذه الشاشة في العقد الحالي',true);return;} state.editing=row; $('formTitle').textContent=row?'تعديل السجل':'إضافة سجل جديد'; $('recordForm').innerHTML=(CFG.fields||[]).map(def=>inputHtml(def,row)).join(''); if(row) (CFG.fields||[]).forEach(def=>{const el=document.querySelector(`[data-key="${CSS.escape(def.key)}"]`); if(el&&def.type==='select')el.value=row[def.key]??'';}); $('formModal').classList.add('show'); }
-        function collectForm() { const payload={}; document.querySelectorAll('#recordForm [data-key]').forEach(el=>{ let value=el.value; const type=el.type; if(type==='number') value=value===''?0:Number(value); payload[el.dataset.key]=value; }); if(CFG.module==='vehicles' && CFG.title==='إدارة السائقين') payload.party_type='driver'; return payload; }
+        function collectForm() { const payload={}; document.querySelectorAll('#recordForm [data-key]').forEach(el=>{ let value=el.value; const type=el.type; if(type==='number') value=value===''?0:Number(value); payload[el.dataset.key]=value; }); document.querySelectorAll('#recordForm [data-reference-key]').forEach(el=>payload[el.dataset.referenceKey]=Number(el.value||0)); if(CFG.module==='vehicles' && CFG.title==='إدارة السائقين') payload.party_type='driver'; return payload; }
         function configureMaintenanceRequestForm(row) {
             const labels={request_code:'رمز طلب الصيانة',asset_type:'نوع الأصل',asset_id:'الأصل',request_type:'نوع الطلب',priority:'الأولوية',title:'عنوان الطلب',description:'الوصف',description_ar:'الوصف بالعربية',symptoms:'الأعراض',error_codes:'رموز الخطأ',reported_by:'المبلّغ',reported_at:'تاريخ البلاغ',assigned_to:'المكلّف',assigned_at:'تاريخ التكليف',scheduled_date:'تاريخ الجدولة',scheduled_time:'وقت الجدولة',estimated_duration:'المدة المقدرة',started_at:'بدأت في',completed_at:'اكتملت في',actual_duration:'المدة الفعلية',resolution:'المعالجة',resolution_ar:'المعالجة بالعربية',parts_used:'القطع المستخدمة',labor_cost:'تكلفة العمالة',parts_cost:'تكلفة القطع',total_cost:'إجمالي التكلفة',status:'الحالة',approved_by:'اعتمد بواسطة',approved_at:'تاريخ الاعتماد',before_photos:'صور ما قبل الصيانة',after_photos:'صور ما بعد الصيانة',station_id:'المحطة',remarks:'ملاحظات'};
             document.querySelectorAll('#recordForm [data-key]').forEach(el=>{const label=labels[el.dataset.key];const node=el.closest('.form-group')?.querySelector('.form-label');if(label&&node)node.textContent=label+(el.required?' *':'');});
@@ -1536,6 +1536,17 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
             choose('asset_type',[['tank','خزان'],['pump','مضخة'],['nozzle','فوهة'],['generator','مولد'],['building','مبنى'],['other','أصل آخر']],'other');
             choose('priority',[['low','منخفضة'],['medium','متوسطة'],['high','عالية'],['critical','حرجة']],'medium');
             choose('status',[['open','مفتوح'],['in_progress','قيد التنفيذ'],['resolved','تمت المعالجة'],['closed','مغلق']],'open');
+            ['before_photos','after_photos'].forEach(key=>{
+              const input=document.querySelector('#recordForm [data-key="'+key+'"]');if(!input)return;
+              input.readOnly=true;input.placeholder='اختر حتى 4 صور من الهاتف';
+              const wrap=document.createElement('div');wrap.className='maintenance-photo-control';
+              const button=document.createElement('button');button.type='button';button.className='btn';button.textContent=key==='before_photos'?'إضافة صور قبل الصيانة':'إضافة صور بعد الصيانة';
+              button.addEventListener('click',()=>openMaintenancePhotoPicker(key));
+              const preview=document.createElement('div');preview.className='maintenance-photo-preview';preview.dataset.photoPreview=key;
+              input.parentElement.append(button,preview);renderMaintenancePhotoPreview(key,row&&row[key]);
+            });
+            ['description','resolution'].forEach(key=>{const el=document.querySelector('#recordForm [data-key="'+key+'"]');if(el){el.addEventListener('input',()=>{const ar=document.querySelector('#recordForm [data-key="'+key+'_ar"]');if(ar&&!ar.value.trim())ar.value=el.value;});}});
+            loadMaintenanceReferenceData(row).catch(e=>toast('تعذر تحميل القوائم المرجعية: '+e.message,true));
         }
         const maintenanceRequestOpenForm=openForm; openForm=function(row=null){maintenanceRequestOpenForm(row);configureMaintenanceRequestForm(row);};
         const maintenanceRequestCollectForm=collectForm; collectForm=function(){const payload=maintenanceRequestCollectForm();if(!state.editing)delete payload.request_code;payload.priority=['low','medium','high','critical'].includes(payload.priority)?payload.priority:'medium';payload.status=['open','in_progress','resolved','closed'].includes(payload.status)?payload.status:'open';return payload;};
@@ -1630,7 +1641,7 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         }
         const originalCollectMaintenance=collectForm;
         collectForm=function(){const p=originalCollectMaintenance();if(p.description!==undefined)p.description_ar=p.description;if(p.resolution!==undefined)p.resolution_ar=p.resolution;delete p.station_id;p.asset_id=Number(p.asset_id)||0;p.total_cost=(Number(p.labor_cost)||0)+(Number(p.parts_cost)||0);return p;};
-        generateReport=async function(){setLoading(true);try{const type=$('maintenanceReportType').value,from=$('reportFrom').value,to=$('reportTo').value;if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');const payload={from_date:from,to_date:to,search:String($('searchInput').value||''),status:['open','in_progress','resolved','closed'].includes(type)?type:'',report_type:type,limit:2000,include_archived:false};const result=await invoke('generateMaintenanceRequestReport',[JSON.stringify(payload)]);let reportRows=rowsFrom(result);const todayKey=new Date().toISOString().slice(0,10);if(type==='costs')reportRows=reportRows.filter(r=>(Number(r.labor_cost)||0)+(Number(r.parts_cost)||0)+(Number(r.total_cost)||0)>0);else if(type==='overdue')reportRows=reportRows.filter(r=>{const due=String(r.scheduled_date||'').slice(0,10);return due&&due<todayKey&&!['resolved','closed'].includes(maintenanceNormalizeStatus(r.status));});maintenanceViewState.reportRows=reportRows;$('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);toast('اكتمل استعلام التقرير من SQLite');}catch(e){toast(e.message||'فشل توليد التقرير',true);}finally{setLoading(false);}};
+        generateReport=async function(){setLoading(true);try{const type=$('maintenanceReportType').value,from=$('reportFrom').value,to=$('reportTo').value;if(from&&to&&from>to)throw new Error('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');const payload={from_date:from,to_date:to,search:String($('searchInput').value||''),status:['open','in_progress','resolved','closed'].includes(type)?type:'',report_type:type,limit:2000,include_archived:false};const result=await invoke('generateMaintenanceRequestReport',[JSON.stringify(payload)]);let reportRows=rowsFrom(result);const todayKey=businessDayDate();if(type==='costs')reportRows=reportRows.filter(r=>(Number(r.labor_cost)||0)+(Number(r.parts_cost)||0)+(Number(r.total_cost)||0)>0);else if(type==='overdue')reportRows=reportRows.filter(r=>maintenanceIsOverdue(r));else if(type==='asset')reportRows=reportRows.filter(r=>!!r.asset_id);maintenanceViewState.reportRows=reportRows;$('reportResults').innerHTML=renderReport(maintenanceViewState.reportRows);toast('اكتمل استعلام التقرير من SQLite');}catch(e){toast(e.message||'فشل توليد التقرير',true);}finally{setLoading(false);}};
         exportData=function(){const rows=maintenanceViewState.reportRows.length?maintenanceViewState.reportRows:maintenanceRowsForView();if(!rows.length){toast('لا توجد بيانات لتصديرها',true);return;}const keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))];const csv='\ufeff'+[keys,...rows.map(r=>keys.map(k=>String(r[k]??'').replace(/"/g,'""')))].map(line=>line.map(v=>'"'+v+'"').join(',')).join('\r\n');const name=(String($('maintenanceReportName')?.value||'تقرير طلبات الصيانة').trim()||'تقرير طلبات الصيانة').replace(/[\\/:*?"<>|]/g,'_').slice(0,90)+'.csv';if(!bridge||typeof bridge.chooseExportFolder!=='function'){toast('منتقي حفظ Android غير متاح في الجسر الحالي',true);return;}const encoded=btoa(unescape(encodeURIComponent(csv)));window.onExportFolderResult=function(raw){const result=typeof raw==='string'?JSON.parse(raw):raw;if(result&&result.success)toast('تم حفظ '+(result.file_name||name)+' في المجلد المحدد');else if(!result?.cancelled)toast(result?.error||'فشل حفظ التقرير',true);};try{const started=parse(bridge.chooseExportFolder(name,'text/csv',encoded));if(started.status!=='picker_opened')toast('لم يفتح منتقي الحفظ',true);}catch(e){toast(e.message||'تعذر فتح منتقي الحفظ',true);}};
         function printMaintenanceReport() {const title=String($('maintenanceReportName')?.value||'تقرير طلبات الصيانة').trim()||'تقرير طلبات الصيانة';if(!bridge||typeof bridge.printCurrentPageWithTitle!=='function'){toast('خدمة الطباعة الأصلية غير متاحة',true);return;}try{parse(bridge.printCurrentPageWithTitle(title));}catch(e){toast(e.message||'تعذر فتح معاينة الطباعة',true);}};
         // إظهار بيانات التقرير في نافذة التفاصيل، مع بقاء البيانات التشغيلية في SQLite.
@@ -1642,6 +1653,67 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         // زر الحفظ مرتبط بمسار saveForm الفعلي؛ لا نضيف معالجاً فارغاً.
         
 
+        .maintenance-photo-control{display:flex;flex-direction:column;gap:8px;width:100%}
+        .maintenance-photo-preview{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+        .maintenance-photo-preview figure{margin:0;position:relative;min-width:0}
+        .maintenance-photo-preview img{width:100%;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--border-color)}
+        .maintenance-photo-preview button{width:100%;font-size:11px;padding:4px}
+        .maintenance-reference-loading{opacity:.65}
+        #recordForm .maintenance-full{grid-column:1/-1}
+        const maintenancePhotoState={before_photos:[],after_photos:[]};
+        function maintenanceUnwrap(value){const v=dataOf(value);return v&&typeof v==='object'&&Array.isArray(v.rows)?v.rows:Array.isArray(v)?v:v&&Array.isArray(v.data)?v.data:[];}
+        function maintenanceLabel(row){return String(row.asset_name||row.name||row.employee_name||row.full_name||row.display_name||row.asset_code||row.code||row.username||row.title||row.id||'').trim();}
+        async function loadMaintenanceReferenceData(row){
+          if(!bridge)return;
+          const tasks=[
+            ['getFixedAssetRecords',{limit:500,include_archived:false},'assets'],
+            ['getEmployeeRecords',{limit:500,include_archived:false},'employees']
+          ];
+          const values=await Promise.all(tasks.map(async([method,args,key])=>{
+            if(typeof bridge[method]!=='function')return [key,[]];
+            try{return [key,maintenanceUnwrap(await invoke(method,[JSON.stringify(args)]))];}catch(_){return [key,[]];}
+          }));
+          const refs=Object.fromEntries(values);
+          const asset=document.querySelector('#recordForm [data-key="asset_id"]');
+          if(asset&&refs.assets.length){
+            const current=String((row&&row.asset_id)||asset.value||'');
+            const options=refs.assets.map(r=>[String(r.id??r.asset_id??''),maintenanceLabel(r)]).filter(x=>x[0]&&x[1]);
+            if(options.length){asset.type='hidden';const select=document.createElement('select');select.className=asset.className;select.dataset.referenceKey='asset_id';select.required=asset.required;select.innerHTML='<option value="">اختر الأصل...</option>'+options.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');select.value=current;asset.parentElement.appendChild(select);asset.remove();select.addEventListener('change',()=>{const type=refs.assets.find(x=>String(x.id??x.asset_id)===select.value);const assetType=document.querySelector('#recordForm [data-key="asset_type"]');if(type&&assetType){const t=String(type.asset_type||type.category||'').toLowerCase();if(['tank','pump','generator','building'].includes(t))assetType.value=t;}});}
+          }
+          const employeeOptions=refs.employees.map(r=>[String(r.id??r.employee_id??''),maintenanceLabel(r)]).filter(x=>x[0]&&x[1]);
+          ['assigned_to','approved_by'].forEach(key=>{const input=document.querySelector('#recordForm [data-key="'+key+'"]');if(!input||!employeeOptions.length)return;const select=document.createElement('select');select.className=input.className;select.dataset.key=key;select.innerHTML='<option value="">'+(key==='assigned_to'?'اختر الفني/المكلّف':'اختر المعتمد')+'</option>'+employeeOptions.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');select.value=String((row&&row[key])??'');input.replaceWith(select);});
+          if(typeof bridge.getMaintenanceRequestContext==='function'){
+            const context=maintenanceUnwrap(await invoke('getMaintenanceRequestContext',[]))[0]||dataOf(await invoke('getMaintenanceRequestContext',[]))||{};
+            const station=document.querySelector('#recordForm [data-key="station_id"]');
+            const reporter=document.querySelector('#recordForm [data-key="reported_by"]');
+            if(station&&context.station_id){station.value=context.station_id;station.readOnly=true;}
+            if(reporter&&context.user_name){reporter.value=context.user_name;reporter.readOnly=true;}
+          }
+        }
+        function maintenancePhotoList(value){if(Array.isArray(value))return value;try{const parsed=JSON.parse(String(value||'[]'));return Array.isArray(parsed)?parsed:[];}catch(_){return String(value||'').split('|').filter(Boolean).map(uri=>({uri,name:uri.split('/').pop()}));}}
+        function renderMaintenancePhotoPreview(key,value){
+          const items=maintenancePhotoList(value);maintenancePhotoState[key]=items.slice(0,4);
+          const box=document.querySelector('[data-photo-preview="'+key+'"]');if(!box)return;
+          box.innerHTML=items.slice(0,4).map((item,index)=>'<figure><img alt="'+esc(item.name||'صورة الصيانة')+'" src="'+esc(item.dataUrl||'')+'" data-photo-index="'+index+'"><button type="button" class="btn danger" data-remove-photo="'+index+'">حذف</button></figure>').join('');
+          box.querySelectorAll('[data-remove-photo]').forEach(btn=>btn.addEventListener('click',()=>{maintenancePhotoState[key].splice(Number(btn.dataset.removePhoto),1);syncMaintenancePhotoField(key);renderMaintenancePhotoPreview(key,maintenancePhotoState[key]);}));
+          items.forEach(async(item,index)=>{if(item.dataUrl||!item.uri||!bridge||typeof bridge.getStationFilePreviewDataUrl!=='function')return;try{const result=dataOf(await invoke('getStationFilePreviewDataUrl',[item.uri]));const url=result.dataUrl||result;if(typeof url==='string'&&url.startsWith('data:')){item.dataUrl=url;const img=box.querySelector('[data-photo-index="'+index+'"]');if(img)img.src=url;}}catch(_){}});
+        }
+        function syncMaintenancePhotoField(key){const input=document.querySelector('#recordForm [data-key="'+key+'"]');if(input)input.value=JSON.stringify(maintenancePhotoState[key].map(({uri,name,mime})=>({uri,name,mime})));}
+        function openMaintenancePhotoPicker(key){
+          if(!['before_photos','after_photos'].includes(key))return;
+          if(maintenancePhotoState[key].length>=4){toast('الحد الأقصى 4 صور لكل مرحلة',true);return;}
+          const kind=key==='before_photos'?'maintenance_before':'maintenance_after';
+          if(!bridge||typeof bridge.openStationFilePicker!=='function'){toast('منتقي الصور الأصلي غير متاح',true);return;}
+          try{const result=parse(bridge.openStationFilePicker(kind));if(!result.success)toast(result.error||'تعذر فتح منتقي الصور',true);}catch(e){toast(e.message||'تعذر فتح منتقي الصور',true);}
+        }
+        window.onStationFileSelected=function(kind,uri,name,mime,dataUrl){
+          const key=kind==='maintenance_before'?'before_photos':kind==='maintenance_after'?'after_photos':null;if(!key)return;
+          if(maintenancePhotoState[key].length>=4){toast('تم بلوغ الحد الأقصى للصور',true);return;}
+          maintenancePhotoState[key].push({uri:String(uri||''),name:String(name||'صورة'),mime:String(mime||'image/*'),dataUrl:String(dataUrl||'')});
+          syncMaintenancePhotoField(key);renderMaintenancePhotoPreview(key,maintenancePhotoState[key]);toast('تم إرفاق الصورة وحفظ مرجعها مع الطلب');
+        };
+        window.onStationFileSelectionError=function(message){toast(message||'تعذر قراءة الصورة',true);};
+        window.onStationFileSelectionCancelled=function(){};
         /* إصلاح مرشحات طلبات الصيانة وربط التقارير الجانبية دون تغيير عقود SQLite */
         const maintenanceTopFilters=[
           ['all','الكل'],['open','مفتوحة'],['in_progress','قيد التنفيذ'],
