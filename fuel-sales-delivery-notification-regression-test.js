@@ -52,9 +52,10 @@ check((deliveries.match(/feeMode === 'driver'/g) || []).length >= 2 &&
     'معاينة SMS داخل الواجهة يجب أن تطابق شرط الرسوم والصياغة الفعلية');
 
 check(/schemaKey = "\$\{db\.path\}:\$\{db\.version\}"/.test(deliveryAccounting) &&
-      deliveryAccounting.includes('if (schemaKey in ensuredSchemaVersions) return'),
+      deliveryAccounting.includes('if (schemaKey in ensuredSchemaVersions) {') && deliveryAccounting.includes('migrateLegacyDeliveryContext(db)'),
     'تهيئة مخطط رسوم التوصيل يجب ألا تتكرر لكل عملية بيع ضمن قاعدة البيانات نفسها');
-check(/schemaKey = "\$\{database\.path\}:\$\{database\.version\}"/.test(pumpSmsRepository) &&
+check(pumpSmsRepository.includes('private val initializedSchemas =') &&
+      pumpSmsRepository.includes('if (initializedSchemas[database] != true)') &&
       pumpSmsRepository.includes('ensureSchemaTables(database)'),
     'تهيئة مخطط قراءة المضخات يجب ألا تكرر ALTER/UPDATE لكل عملية بيع');
 check(mainActivity.includes('queueCreditSaleSms(db, saleId, stationScopeId, currentUserId)'),

@@ -27,10 +27,11 @@ requires('🏠');
 // The customer record tabs must use in-page forms; browser prompt/confirm/alert breaks Android WebView UX.
 ['customerSubRecordModal', 'customerConfirmModal', 'customerMessageModal', 'customerSavedViewModal', 'openCustomerSubRecord', 'saveCustomerSubRecord', 'confirmCustomerAction', 'openCustomerMessageModal'].forEach(requires);
 ['prompt(', 'confirm(', 'alert('].forEach(excludes);
-requires("openCustomerSubRecord('contact')");
-requires("openCustomerSubRecord('address')");
-requires("openCustomerSubRecord('contact', contact)");
-requires("openCustomerSubRecord('address', addr)");
+requires('function openCustomerSubRecord(kind, record = null)');
+requires("if (kind === 'contact')");
+requires("} else {\n                openSubModal('addresses');");
+requires('function editAddressFromModal(id)');
+requires('function saveCustomerSubRecord(event)');
 requires("apiCall(action, payload)");
 requires("case 'update_customer': return bridge.updateParty(Number(p.party_id || p.id), JSON.stringify(p));");
 requires("case 'update_contact': return bridge.updatePartyContact(JSON.stringify(p));");

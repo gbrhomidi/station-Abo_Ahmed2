@@ -43,7 +43,9 @@ assert('Binds total_products', html.includes('stats.total_products'));
 // 4. Check Bridge Call and response contract
 assert('Calls getDashboardStats', html.includes('getDashboardStats'));
 assert('Uses handleAndroidResult wrapper', html.includes('handleAndroidResult'));
-assert('MainActivity returns dashboard data through DatabaseHelper', mainActivity.includes('db.getDashboardStats(stationId, params)'));
+assert('MainActivity returns dashboard data through DatabaseHelper',
+    mainActivity.includes('fun getDashboardStats(jsonData: String = "{}")') &&
+    mainActivity.includes('db.getDashboardStatsForDate(stationId, params, businessDate)'));
 assert('MainActivity wraps dashboard response under data', mainActivity.includes('dataResponse(stats)'));
 assert('Dashboard helper has no stationId=1 fallback', !databaseHelper.includes('fun getDashboardStats(stationId: Int = 1'));
 assert('Dashboard bridge requires current station scope', mainActivity.includes('requireCurrentStationId(db, getActivity()?.currentUserId ?: 0L)'));

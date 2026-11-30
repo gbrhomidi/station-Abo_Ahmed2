@@ -61,7 +61,7 @@ expect(schedule.includes("['daily','weekly','monthly','yearly','meter_based'].in
 expect(schedule.includes('delete payload.schedule_code'), 'رمز الجدولة لا يزال يرسل من إدخال المستخدم عند الإنشاء');
 expect(schedule.includes('"updateAction":null'), 'جدولة الصيانة ما زالت تستخدم مسار تحديث حالة غير متوافق مع عقد التعديل');
 expect(schedule.includes("document.querySelector('#formModal.show .modal')"), 'إشعارات الحفظ لا تنتقل إلى مودال الجدولة النشط');
-expect(databaseHelper.includes('SELECT id, ${spec.columns.joinToString(", ")} FROM ${spec.table}$whereSql'), 'القائمة العامة لا تعيد المفتاح الأساسي id إلى WebView');
+expect(databaseHelper.includes('val selectedColumns =') && databaseHelper.includes('SELECT id, ${selectedColumns.joinToString(", ")} FROM ${operationalFromClause(screenKey, params, spec.table)}'), 'القائمة العامة لا تعيد المفتاح الأساسي id إلى WebView');
 expect(databaseHelper.includes('listOf("calculated_by", "approved_by", "paid_by", "created_by", "updated_by", "deleted_by")'), 'DatabaseHelper لا ينظف المفاتيح الأجنبية الاختيارية للرواتب');
 const schemaVersion = Number((databaseHelper.match(/const val VERSION = (\d+)/) || [])[1]);
 expect(schemaVersion >= 30, 'إصدار SQLite يجب أن يبقى V30 أو أحدث بعد ترحيل مراجع المنتجات');
@@ -74,11 +74,11 @@ expect(databaseHelper.includes('"maintenance_schedule" -> OperationalTableSpec('
 const maintenanceForms = ['maintenance-requests.html', 'maintenance-schedule.html', 'maintenance-log.html'];
 for (const name of maintenanceForms) {
     const source = load(name);
-    const configuredLabels = [...source.matchAll(/"label"\s*:\s*"([^"]+)"/g)].map(match => match[1]);
-    expect(configuredLabels.length > 0, \`حقول \${name} لا تحتوي تسميات قابلة للتحقق\`);
-    expect(configuredLabels.every(label => !/[A-Za-z]{2,}/.test(label)), \`توجد تسمية حقل غير عربية في \${name}\`);
-    expect(source.includes('.stats-grid .stat-card, .stat-card { text-align: center; }'), \`محتوى البطاقات الإحصائية غير محاذى للوسط في \${name}\`);
-    expect(source.includes('.stat-card .stat-value, .stat-card .stat-label { text-align: center; }'), \`قيم/عناوين البطاقات الإحصائية غير محاذاة للوسط في \${name}\`);
+    const configuredLabels = [...source.matchAll(/["']?label["']?\s*:\s*["']([^"']+)["']/g)].map(match => match[1]);
+    expect(configuredLabels.length > 0, `حقول ${name} لا تحتوي تسميات قابلة للتحقق`);
+    expect(configuredLabels.every(label => !/[A-Za-z]{2,}/.test(label)), `توجد تسمية حقل غير عربية في ${name}`);
+    expect(source.includes('.stats-grid .stat-card, .stat-card { text-align: center; }'), `محتوى البطاقات الإحصائية غير محاذى للوسط في ${name}`);
+    expect(source.includes('.stat-card .stat-value, .stat-card .stat-label { text-align: center; }'), `قيم/عناوين البطاقات الإحصائية غير محاذاة للوسط في ${name}`);
 }
 const expenseLabels = [...load('expenses.html').matchAll(/"label"\s*:\s*"([^"]+)"/g)].map(match => match[1]);
 expect(expenseLabels.every(label => !/[A-Za-z]{2,}/.test(label)), 'توجد تسمية حقل غير عربية في نموذج المصروفات');
