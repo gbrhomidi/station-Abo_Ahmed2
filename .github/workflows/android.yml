@@ -323,6 +323,7 @@ jobs:
           node ./customer-debt-centralization-regression-test.js
           node ./stage4-debt-unification-regression-test.js
           node ./dashboard-reminder-throttle-test.js
+          node ./operational-constrained-forms-regression-test.js
 
       # Keep the activity bridge contract regression executable in CI.
       # Its PASS line is required evidence that this specific contract was tested.
