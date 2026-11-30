@@ -1387,7 +1387,7 @@
         function isCompleted(row){return /complete|done|closed|مكتمل|منجز|تمت/.test(statusOf(row));}
         function isInactive(row){const s=statusOf(row);return /inactive|disabled|cancel|غير نشط|ملغي/.test(s)||s==='0'||s==='false';}
         function isOverdue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<today();}
-        function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<=today();}
+        function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d===today();}
         function renderFilters(){
             const filters=[['all','الكل'],['active','نشطة'],['inactive','غير نشطة'],['due','مستحقة'],['overdue','متأخرة'],['completed','مكتملة']];
             $('filterChips').innerHTML=filters.map(([key,label])=>`<button type="button" class="filter-chip ${key===state.filter?'active':''}" data-filter="${key}">${label}</button>`).join('');
@@ -1435,11 +1435,13 @@
         function bindRecordActions(box){
             box.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>openDetails(b.dataset.view)));
             box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openForm(findRow(b.dataset.edit))));
+            box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteRow(findRow(b.dataset.delete))));
+            box.querySelectorAll('[data-resolve]').forEach(b=>b.addEventListener('click',()=>resolveRow(findRow(b.dataset.resolve))));
         }
         function renderTable(box){
             box.classList.add('table-view');box.classList.remove('tree-view');
             const keys=[...new Set(state.filtered.flatMap(row=>Object.keys(row||{})))].slice(0,8);
-            box.innerHTML=`<div class="schedule-table-wrap"><table class="schedule-table"><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}<th>الإجراءات</th></tr></thead><tbody>${state.filtered.map((row,index)=>{const id=esc(idOf(row)||index);return `<tr>${keys.map(k=>`<td>${esc(typeof row[k]==='object'?JSON.stringify(row[k]):row[k])}</td>`).join('')}<td><button class="btn" type="button" data-view="${id}">عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${id}">تعديل</button>`:''}</td></tr>`;}).join('')}</tbody></table></div>`;
+            box.innerHTML=`<div class="schedule-table-wrap"><table class="schedule-table"><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}<th>الإجراءات</th></tr></thead><tbody>${state.filtered.map((row,index)=>{const id=esc(idOf(row)||index);return `<tr>${keys.map(k=>`<td>${esc(typeof row[k]==='object'?JSON.stringify(row[k]):row[k])}</td>`).join('')}<td><button class="btn" type="button" data-view="${id}">عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${id}">تعديل</button>`:'' }${CFG.resolveMethod?`<button class="btn" type="button" data-resolve="${id}">اعتماد/حل</button>`:'' }${CFG.deleteMethod?`<button class="btn danger" type="button" data-delete="${id}">حذف</button>`:'' }</td></tr>`;}).join('')}</tbody></table></div>`;
             bindRecordActions(box);
         }
         function renderTree(box){
@@ -1474,9 +1476,13 @@
         function exportData(){
             const rows=state.filtered;if(!rows.length){toast('لا توجد بيانات حقيقية لتصديرها',true);return;}
             const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
-            const csv='\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/"/g,'""')))].map(row=>row.map(v=>`"${v}"`).join(',')).join('\n');
-            const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-            a.href=url;a.download='maintenance-schedule.csv';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+            const csv='\\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/\"/g,'\"\"')))].map(row=>row.map(v=>`\"${v}\"`).join(',')).join('\\n');
+            const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+            if(window.StationExportRuntime&&typeof window.StationExportRuntime.openPreparedExport==='function'){
+                window.StationExportRuntime.openPreparedExport({blob,filename:'maintenance-schedule.csv',mime:'text/csv;charset=utf-8',formats:['csv','xlsx','pdf','json']});
+                return;
+            }
+            toast('أداة التصدير الموحدة غير متاحة؛ لم يتم تنزيل الملف تلقائياً.',true);
         }
         async function askAI() { if(CFG.aiMethod!=='sendToAI'){toast('المساعد غير متاح لهذا المسار',true);return;} const prompt=($('aiPrompt').value||'').trim(); if(!prompt){toast('اكتب السؤال أولاً',true);return;} if(!bridge||typeof bridge.sendToAI!=='function'){toast('عقد المساعد غير متاح في Android Bridge',true);return;} $('aiOutput').textContent='جاري انتظار رد Android...'; window.onAIResponse=(payload)=>{ const result=typeof payload==='string'?JSON.parse(payload):payload; if(result&&result.success){ $('aiOutput').textContent=result.response||'عاد الرد دون نص'; toast('وصل رد المساعد فعلياً'); } else { $('aiOutput').textContent=result&&result.error||'فشل رد المساعد'; toast($('aiOutput').textContent,true); } setLoading(false); }; setLoading(true); try { const started=parse(bridge.sendToAI(prompt)); if(started.status!=='processing') window.onAIResponse(started); } catch(e) { setLoading(false); $('aiOutput').textContent=e.message; toast(e.message,true); } }
         function goHome() { window.location.href='../main.html'; }
