@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 78
+        const val VERSION = 79
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -323,6 +323,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             DebtDueDateRepository.ensureSchema(db)
             CustomerReceivablesRepository.ensureSchema(db)
             SmsOutboxSchema.ensureSchema(db)
+            ensureMaintenanceRequestQueryIndexes(db)
             db.setTransactionSuccessful()
             Log.d(TAG, "Database V$VERSION created successfully")
         } finally {
@@ -398,6 +399,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     74 -> { /* V74 -> V75: additive wet/dry stock movement audit infrastructure. */ }
                     76 -> { /* V76 -> V77: legacy SMS message columns are repaired below. */ }
                     77 -> { /* V77 -> V78: persist cognitive plan state for the message-list query. */ }
+                    78 -> ensureMaintenanceRequestQueryIndexes(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -434,6 +436,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             // Apply the idempotent SMS attempt schema for every upgraded database,
             // including installations previously opened at V57 before the Stage 6 schema repair completed.
             SmsOutboxSchema.ensureSchema(db)
+            ensureMaintenanceRequestQueryIndexes(db)
             ensureAuditLogsAppendOnly(db)
             db.setTransactionSuccessful()
         } finally {
@@ -22750,6 +22753,23 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
+    /**
+     * Indexes used by station-scoped maintenance list and report queries.
+     * The normalized priority expression intentionally matches the WHERE
+     * predicate so legacy whitespace/case drift remains queryable in SQLite.
+     */
+    private fun ensureMaintenanceRequestQueryIndexes(db: SQLiteDatabase) {
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_id ON maintenance_requests(station_id, is_deleted, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_priority_id ON maintenance_requests(station_id, is_deleted, TRIM(LOWER(COALESCE(priority, ''))), id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_status_id ON maintenance_requests(station_id, is_deleted, status, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_scheduled_id ON maintenance_requests(station_id, is_deleted, scheduled_date, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_assigned_id ON maintenance_requests(station_id, is_deleted, assigned_to, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_approved_id ON maintenance_requests(station_id, is_deleted, approved_by, id DESC)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_mr_active_station_costs_id ON maintenance_requests(station_id, is_deleted, total_cost, labor_cost, parts_cost, id DESC)")
+        db.execSQL("ANALYZE maintenance_requests")
+        db.rawQuery("PRAGMA optimize", null).use { }
+    }
+
     private fun appendMaintenanceRequestFilters(
         screenKey: String,
         params: JSONObject,
@@ -22768,7 +22788,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         val scheduledBefore = params.optString("scheduled_before", "").trim()
         if (scheduledBefore.isNotBlank()) {
             require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(scheduledBefore)) { "تاريخ حد المواعيد غير صالح" }
-            where += "date(scheduled_date) < date(?) AND LOWER(COALESCE(status, '')) NOT IN ('resolved', 'completed', 'closed', 'cancelled', 'canceled')"
+            where += "scheduled_date < ? AND TRIM(LOWER(COALESCE(status, ''))) NOT IN ('resolved', 'completed', 'closed', 'cancelled', 'canceled')"
             args += scheduledBefore
         }
         if (params.has("assigned_to")) {
@@ -22781,8 +22801,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             if (approverId > 0L) { where += "CAST(approved_by AS INTEGER) = ?"; args += approverId.toString() }
             else where += "(approved_by IS NULL OR TRIM(CAST(approved_by AS TEXT)) = '' OR CAST(approved_by AS INTEGER) = 0)"
         }
-        if (params.optBoolean("scheduled_only", false)) where += "NULLIF(TRIM(COALESCE(scheduled_date, '')), '') IS NOT NULL"
+        if (params.optBoolean("scheduled_only", false)) where += "scheduled_date IS NOT NULL AND TRIM(scheduled_date) <> ''"
         if (params.optBoolean("has_costs", false)) where += "(COALESCE(total_cost, 0) > 0 OR COALESCE(labor_cost, 0) > 0 OR COALESCE(parts_cost, 0) > 0)"
+    }
+
+    private fun operationalFromClause(screenKey: String, params: JSONObject, table: String): String {
+        if (screenKey != "maintenance_requests" || params.optInt("station_id", 0) <= 0) return table
+        val index = when {
+            params.optString("priority", "").trim().isNotEmpty() -> "idx_mr_active_station_priority_id"
+            params.optString("scheduled_before", "").trim().isNotEmpty() || params.optBoolean("scheduled_only", false) -> "idx_mr_active_station_scheduled_id"
+            params.has("assigned_to") -> "idx_mr_active_station_assigned_id"
+            params.has("approved_by") -> "idx_mr_active_station_approved_id"
+            params.optBoolean("has_costs", false) -> "idx_mr_active_station_costs_id"
+            else -> "idx_mr_active_station_id"
+        }
+        return "$table INDEXED BY $index"
     }
 
     fun getOperationalRows(screenKey: String, params: JSONObject = JSONObject()): JSONArray {
@@ -22915,15 +22948,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val requestedLimit = params.optInt("limit", 200)
             val limit = if (requestedLimit > 0) requestedLimit.coerceIn(1, 5000) else 0
             val offset = params.optInt("offset", 0).coerceAtLeast(0)
-            val whereSql = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
             val pageArgs = args.toMutableList()
             val allowedSortColumns = setOf("id", "created_at", "sale_code", "invoice_number", "net_amount", "quantity", "reading_date", "status", "vehicle_code", "plate_number", "driver_code", "full_name", "trip_date", "expense_date", "amount", "location_time", "distance_km", "current_odometer", "vehicle_id", "driver_id", "fuel_code", "fuel_name", "default_sale_price", "list_code", "list_name", "valid_from", "valid_to", "product_id", "old_price", "new_price", "change_date", "tank_code", "tank_name", "capacity_liters", "minimum_level", "maximum_level", "current_quantity", "pump_code", "pump_number", "meter_current", "nozzle_id", "refill_code", "delivered_quantity", "arrival_date", "fuel_type_id", "tank_id", "test_date", "refill_id", "result", "density", "calibration_code", "entity_type", "entity_id", "calibration_date", "next_calibration_date")
             val requestedSort = params.optString("sort_by", "id").trim()
             val sortColumn = if (requestedSort in allowedSortColumns && spec.columns.contains(requestedSort) || requestedSort == "id") requestedSort else "id"
             val sortDirection = if (params.optString("sort_dir", "desc").equals("asc", ignoreCase = true)) "ASC" else "DESC"
+            val afterId = params.optLong("after_id", 0L)
+            if (afterId > 0L && sortColumn == "id") {
+                where += if (sortDirection == "ASC") "id > ?" else "id < ?"
+                args += afterId.toString()
+                pageArgs.add(afterId.toString())
+            }
+            val whereSql = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
             val orderBy = if (sortColumn == "id") "id $sortDirection" else "$sortColumn $sortDirection, id DESC"
             val selectedColumns = if (screenKey in setOf("warehouses", "stock_alerts")) (spec.columns + "created_at").distinct() else spec.columns
-            val sql = "SELECT id, ${selectedColumns.joinToString(", ")} FROM ${spec.table}$whereSql ORDER BY $orderBy"
+            val sql = "SELECT id, ${selectedColumns.joinToString(", ")} FROM ${operationalFromClause(screenKey, params, spec.table)}$whereSql ORDER BY $orderBy"
             val boundedSql = if (limit > 0) sql + " LIMIT ? OFFSET ?" else sql
             if (limit > 0) { pageArgs.add(limit.toString()); pageArgs.add(offset.toString()) }
             db.rawQuery(boundedSql, pageArgs.toTypedArray()).use { cursor -> cursorToJsonArray(cursor) }
@@ -23057,7 +23096,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             if (from.isNotBlank()) { where += "date($dateColumn) >= date(?)"; args += from }
             if (to.isNotBlank()) { where += "date($dateColumn) <= date(?)"; args += to }
             val whereSql = if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")
-            readableDatabase.rawQuery("SELECT COUNT(*) FROM ${spec.table}$whereSql", args.toTypedArray()).use { cursor ->
+            val countSql = "SELECT COUNT(*) FROM ${spec.table}$whereSql"
+            val indexedCountSql = countSql.replace(
+                "FROM ${spec.table}",
+                "FROM ${operationalFromClause(screenKey, params, spec.table)}"
+            )
+            readableDatabase.rawQuery(indexedCountSql, args.toTypedArray()).use { cursor ->
                 if (cursor.moveToFirst()) cursor.getInt(0) else 0
             }
         } finally { dbLock.unlock() }

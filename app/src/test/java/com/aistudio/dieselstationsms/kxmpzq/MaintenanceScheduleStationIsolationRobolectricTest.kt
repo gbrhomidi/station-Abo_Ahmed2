@@ -133,7 +133,42 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
         assertFilter(JSONObject().put("approved_by", 0), 2)
         assertFilter(JSONObject().put("scheduled_only", true), 3)
         assertFilter(JSONObject().put("has_costs", true), 2)
+
+        val priorityPlan = explainPlan(
+            db,
+            "SELECT id FROM maintenance_requests INDEXED BY idx_mr_active_station_priority_id WHERE station_id = ? AND is_deleted = 0 " +
+                "AND TRIM(LOWER(COALESCE(priority, ''))) IN ('high', 'critical') ORDER BY id DESC",
+            stationId
+        )
+        assertTrue("priority filter must use its station-scoped expression index: $priorityPlan", priorityPlan.contains("idx_mr_active_station_priority_id"))
+        val schedulePlan = explainPlan(
+            db,
+            "SELECT id FROM maintenance_requests INDEXED BY idx_mr_active_station_scheduled_id WHERE station_id = ? AND is_deleted = 0 " +
+                "AND scheduled_date < ? ORDER BY id DESC",
+            stationId, "2026-11-30"
+        )
+        assertTrue("scheduled filter must use its station-scoped index: $schedulePlan", schedulePlan.contains("idx_mr_active_station_scheduled_id"))
+
+        val firstPage = helper.getOperationalRows(
+            "maintenance_requests",
+            JSONObject().put("station_id", stationId).put("limit", 2).put("sort_by", "id").put("sort_dir", "desc")
+        )
+        assertEquals(2, firstPage.length())
+        val afterId = firstPage.getJSONObject(1).getLong("id")
+        val nextPage = helper.getOperationalRows(
+            "maintenance_requests",
+            JSONObject().put("station_id", stationId).put("limit", 2).put("after_id", afterId).put("sort_by", "id").put("sort_dir", "desc")
+        )
+        assertTrue("keyset page must continue strictly before the cursor", nextPage.length() > 0)
+        assertTrue(nextPage.getJSONObject(0).getLong("id") < afterId)
     }
+
+    private fun explainPlan(db: android.database.sqlite.SQLiteDatabase, sql: String, vararg args: Any): String =
+        db.rawQuery("EXPLAIN QUERY PLAN $sql", args.map { it.toString() }.toTypedArray()).use { cursor ->
+            buildString {
+                while (cursor.moveToNext()) append(cursor.getString(cursor.columnCount - 1)).append(" | ")
+            }
+        }
 
     private fun schedulePayload(name: String, stationId: Int): JSONObject = JSONObject()
         .put("schedule_name", name)
