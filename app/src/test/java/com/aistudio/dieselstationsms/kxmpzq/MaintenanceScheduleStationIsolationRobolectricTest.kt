@@ -99,6 +99,34 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
         assertTrue(helper.writableDatabase.rawQuery("PRAGMA foreign_key_check", null).use { cursor -> !cursor.moveToFirst() })
     }
 
+    @Test
+    fun `maintenance request filters are applied by SQLite to rows and report counts`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
+            check(cursor.moveToFirst()) { "لا يوجد دور افتراضي للاختبار" }
+            cursor.getLong(0)
+        }
+        insertStation(db, 51, "TEST-MREQ-FILTER", "محطة اختبار فلاتر الصيانة")
+        val userId = insertUser(db, "maintenance-filter-user", roleId, 51)
+        insertMaintenanceRequest(db, "MRQ-FILTER-1", "high", "open", userId, null, null, "2026-11-20", 100.0, 51)
+        insertMaintenanceRequest(db, "MRQ-FILTER-2", "critical", "in_progress", userId, userId, null, "2026-12-05", 0.0, 51)
+        insertMaintenanceRequest(db, "MRQ-FILTER-3", "medium", "completed", userId, userId, userId, "2026-11-10", 50.0, 51)
+        insertMaintenanceRequest(db, "MRQ-FILTER-4", "high", "open", userId, userId, userId, null, 0.0, 51)
+        fun assertFilter(filter: JSONObject, expected: Int) {
+            val query = JSONObject(filter.toString()).put("station_id", 51).put("limit", 100)
+            assertEquals(expected, helper.getOperationalRows("maintenance_requests", JSONObject(query.toString())).length())
+            val report = helper.getOperationalReport("maintenance_requests", JSONObject(query.toString()))
+            assertEquals(expected, report.optInt("total_count"))
+            assertEquals(expected, report.getJSONArray("rows").length())
+        }
+        assertFilter(JSONObject().put("priority", "urgent"), 2)
+        assertFilter(JSONObject().put("scheduled_before", "2026-11-30"), 1)
+        assertFilter(JSONObject().put("assigned_to", 0), 1)
+        assertFilter(JSONObject().put("approved_by", 0), 2)
+        assertFilter(JSONObject().put("scheduled_only", true), 3)
+        assertFilter(JSONObject().put("has_costs", true), 2)
+    }
+
     private fun schedulePayload(name: String, stationId: Int): JSONObject = JSONObject()
         .put("schedule_name", name)
         .put("asset_type", "pump")
@@ -115,6 +143,23 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
             put("role_id", roleId)
             put("station_id", stationId)
         })
+
+    private fun insertMaintenanceRequest(
+        db: android.database.sqlite.SQLiteDatabase, code: String, priority: String, status: String,
+        reporterId: Long, assignedId: Long?, approvedId: Long?, scheduledDate: String?,
+        laborCost: Double, stationId: Int
+    ) {
+        db.insertOrThrow("maintenance_requests", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("request_code", code); put("asset_type", "pump")
+            put("asset_id", 1); put("request_type", "inspection"); put("priority", priority)
+            put("title", code); put("description", "سجل اختبار"); put("reported_by", reporterId)
+            if (assignedId == null) putNull("assigned_to") else put("assigned_to", assignedId)
+            if (approvedId == null) putNull("approved_by") else put("approved_by", approvedId)
+            if (scheduledDate == null) putNull("scheduled_date") else put("scheduled_date", scheduledDate)
+            put("labor_cost", laborCost); put("parts_cost", 0.0); put("total_cost", laborCost)
+            put("status", status); put("station_id", stationId); put("is_deleted", 0)
+        })
+    }
 
     private fun insertStation(db: android.database.sqlite.SQLiteDatabase, id: Int, code: String, name: String) {
         db.insertOrThrow("stations", null, ContentValues().apply {

@@ -22750,6 +22750,38 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
+    private fun appendMaintenanceRequestFilters(
+        screenKey: String,
+        params: JSONObject,
+        where: MutableList<String>,
+        args: MutableList<String>
+    ) {
+        if (screenKey != "maintenance_requests") return
+        when (params.optString("priority", "").trim().lowercase(Locale.US)) {
+            "urgent", "__urgent__" -> where += "LOWER(priority) IN ('high', 'critical', 'عالية', 'حرجة')"
+            "" -> Unit
+            else -> { where += "LOWER(priority) = ?"; args += params.optString("priority").trim().lowercase(Locale.US) }
+        }
+        val scheduledBefore = params.optString("scheduled_before", "").trim()
+        if (scheduledBefore.isNotBlank()) {
+            require(Regex("\\d{4}-\\d{2}-\\d{2}").matches(scheduledBefore)) { "تاريخ حد المواعيد غير صالح" }
+            where += "date(scheduled_date) < date(?) AND LOWER(COALESCE(status, '')) NOT IN ('resolved', 'completed', 'closed', 'cancelled', 'canceled')"
+            args += scheduledBefore
+        }
+        if (params.has("assigned_to")) {
+            val assignedId = params.optLong("assigned_to", 0L)
+            if (assignedId > 0L) { where += "CAST(assigned_to AS INTEGER) = ?"; args += assignedId.toString() }
+            else where += "(assigned_to IS NULL OR TRIM(CAST(assigned_to AS TEXT)) = '' OR CAST(assigned_to AS INTEGER) = 0)"
+        }
+        if (params.has("approved_by")) {
+            val approverId = params.optLong("approved_by", 0L)
+            if (approverId > 0L) { where += "CAST(approved_by AS INTEGER) = ?"; args += approverId.toString() }
+            else where += "(approved_by IS NULL OR TRIM(CAST(approved_by AS TEXT)) = '' OR CAST(approved_by AS INTEGER) = 0)"
+        }
+        if (params.optBoolean("scheduled_only", false)) where += "NULLIF(TRIM(COALESCE(scheduled_date, '')), '') IS NOT NULL"
+        if (params.optBoolean("has_costs", false)) where += "(COALESCE(total_cost, 0) > 0 OR COALESCE(labor_cost, 0) > 0 OR COALESCE(parts_cost, 0) > 0)"
+    }
+
     fun getOperationalRows(screenKey: String, params: JSONObject = JSONObject()): JSONArray {
         val spec = operationalSpec(screenKey) ?: error("مسار الشاشة غير مسجل: $screenKey")
         dbLock.lock()
@@ -22801,7 +22833,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     where += "(" + spec.searchColumns.joinToString(" OR ") { "$it LIKE ?" } + ")"
                     repeat(spec.searchColumns.size) { args += "%$search%" }
                 }
-                if (screenKey == "sales_transactions") {
+                appendMaintenanceRequestFilters(screenKey, params, where, args)
+            if (screenKey == "sales_transactions") {
                     where += "(EXISTS (SELECT 1 FROM products p WHERE p.id = sales_transactions.product_id AND (p.product_name LIKE ? OR p.product_name_ar LIKE ? OR p.product_code LIKE ?)) OR EXISTS (SELECT 1 FROM parties party WHERE party.id = sales_transactions.customer_party_id AND (party.legal_name LIKE ? OR party.commercial_name LIKE ? OR party.commercial_name_ar LIKE ?)))"
                     repeat(6) { args += "%$search%" }
                 }
@@ -22944,7 +22977,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     where += "(" + spec.searchColumns.joinToString(" OR ") { "$it LIKE ?" } + ")"
                     repeat(spec.searchColumns.size) { args += "%$search%" }
                 }
-                if (screenKey == "sales_transactions") {
+                appendMaintenanceRequestFilters(screenKey, params, where, args)
+            if (screenKey == "sales_transactions") {
                     where += "(EXISTS (SELECT 1 FROM products p WHERE p.id = sales_transactions.product_id AND (p.product_name LIKE ? OR p.product_name_ar LIKE ? OR p.product_code LIKE ?)) OR EXISTS (SELECT 1 FROM parties party WHERE party.id = sales_transactions.customer_party_id AND (party.legal_name LIKE ? OR party.commercial_name LIKE ? OR party.commercial_name_ar LIKE ?)))"
                     repeat(6) { args += "%$search%" }
                 }
