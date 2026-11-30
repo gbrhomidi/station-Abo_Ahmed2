@@ -965,6 +965,14 @@
             color: #1A1305;
         }
 
+        .nav-child.current-screen {
+            background: linear-gradient(135deg, var(--gold), var(--gold2));
+            color: #1A1305;
+            border-right-color: var(--gold2);
+            box-shadow: 0 4px 12px rgba(212, 168, 106, .3);
+            font-weight: 800;
+        }
+
         .nav-child .child-icon {
             font-size: 12px;
             width: 20px;
@@ -3107,6 +3115,50 @@
             }));
         }
 
+        function collapseSidebarGroups(except) {
+            document.querySelectorAll('#sidebarNav .nav-item-parent').forEach(parent => {
+                if (parent === except) return;
+                const children = parent.querySelector('.nav-children');
+                const arrow = parent.querySelector('.nav-arrow');
+                if (children) children.classList.remove('open');
+                if (arrow) arrow.classList.remove('open');
+            });
+        }
+
+        function normalizeMenuRoute(route) {
+            if (!route) return '';
+            const value = String(route).split(/[?#]/)[0].replace(/^\/+/, '');
+            return value.startsWith('screens/') ? value : 'screens/' + value;
+        }
+
+        function restoreHomeReturnSelection() {
+            let target = null;
+            try {
+                const raw = localStorage.getItem(window.__stationHomeReturnKey || 'station-home-return-target');
+                const parsed = raw ? JSON.parse(raw) : null;
+                if (parsed && parsed.path && Date.now() - Number(parsed.timestamp || 0) < 30 * 60 * 1000) {
+                    target = normalizeMenuRoute(parsed.path);
+                }
+            } catch (_) {}
+            if (!target) return;
+            let selected = null;
+            document.querySelectorAll('#sidebarNav .nav-child').forEach(button => {
+                const label = button.querySelector('span:nth-child(2)');
+                const route = label && subPageRouteMap[label.textContent.trim()];
+                const match = normalizeMenuRoute(route) === target;
+                button.classList.toggle('current-screen', match);
+                if (match) selected = button;
+            });
+            if (selected) {
+                const parent = selected.closest('.nav-item-parent');
+                collapseSidebarGroups(parent);
+                const children = parent && parent.querySelector('.nav-children');
+                const arrow = parent && parent.querySelector('.nav-arrow');
+                if (children) children.classList.add('open');
+                if (arrow) arrow.classList.add('open');
+            }
+        }
+
         // ================================================================
         // المفضلة والمستخدمة مؤخراً
         // ================================================================
@@ -3202,6 +3254,8 @@
                         const childContainer = this.parentElement.querySelector('.nav-children');
                         const arrow = this.querySelector('.nav-arrow');
                         if (childContainer) {
+                            const opening = !childContainer.classList.contains('open');
+                            if (opening) collapseSidebarGroups(this.parentElement);
                             childContainer.classList.toggle('open');
                             if (arrow) arrow.classList.toggle('open');
                         }
@@ -3258,6 +3312,7 @@
             }
 
             syncElasticSvgWidth();
+            restoreHomeReturnSelection();
         }
 
         function createNavItem(item, isFav) {
@@ -3284,6 +3339,8 @@
                         const childContainer = parent.querySelector('.nav-children');
                         const arrow = this.querySelector('.nav-arrow');
                         if (childContainer) {
+                            const opening = !childContainer.classList.contains('open');
+                            if (opening) collapseSidebarGroups(parent);
                             childContainer.classList.toggle('open');
                             if (arrow) arrow.classList.toggle('open');
                         }
@@ -3338,6 +3395,7 @@
             const sideTab = document.getElementById('sideTab');
             if (isSidebarAnimating || sidebar.classList.contains('open')) return;
 
+            hideAllBubbles();
             syncElasticSvgWidth();
             sidebar.classList.add('open');
             if (overlay) overlay.classList.add('active');
@@ -4234,20 +4292,23 @@
         }
 
         function addNotificationToQueue(notification) {
-            if (!notification || !notificationsEnabled || activeBubbles.has(notification.type)) return;
+            const sidebar = document.getElementById('sidebar');
+            if (!notification || !notificationsEnabled || (sidebar && sidebar.classList.contains('open')) || activeBubbles.has(notification.type)) return;
             if (notificationQueue.some(item => item.type === notification.type)) return;
             notificationQueue.push(notification);
         }
 
         function processNotificationQueue() {
-            if (!notificationsEnabled || isProcessingQueue || notificationQueue.length === 0) return;
+            const sidebar = document.getElementById('sidebar');
+            if (!notificationsEnabled || (sidebar && sidebar.classList.contains('open')) || isProcessingQueue || notificationQueue.length === 0) return;
             isProcessingQueue = true;
             createNotificationBubble(notificationQueue.shift());
             setTimeout(() => { isProcessingQueue = false; processNotificationQueue(); }, 1500);
         }
 
         function createNotificationBubble(notification) {
-            if (!notification || activeBubbles.has(notification.type)) return;
+            const sidebar = document.getElementById('sidebar');
+            if (!notification || (sidebar && sidebar.classList.contains('open')) || activeBubbles.has(notification.type)) return;
             const container = document.getElementById('bubbleContainer') || createBubbleContainer();
             const bubble = document.createElement('div');
             const bubbleColors = { low_stock:'#FF4757', due_invoices:'#3D8BC4', overdue_invoices:'#B91C1C', low_tank_occupancy:'#F59E0B', damaged_products:'#EA5808', returned_products:'#6F42C1', expiry_soon:'#F59E0B', pending_tasks:'#14B8A6' };
@@ -4358,7 +4419,8 @@
             notificationsEnabled = false;
             if (notificationsReenableTimer !== null) clearTimeout(notificationsReenableTimer);
             notificationsReenableTimer = setTimeout(() => {
-                notificationsEnabled = true;
+                const sidebar = document.getElementById('sidebar');
+                notificationsEnabled = !sidebar || !sidebar.classList.contains('open');
                 notificationsReenableTimer = null;
             }, REENABLE_DELAY);
         }
