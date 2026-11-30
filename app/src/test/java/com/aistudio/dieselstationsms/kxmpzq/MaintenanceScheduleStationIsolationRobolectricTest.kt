@@ -106,14 +106,21 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
             check(cursor.moveToFirst()) { "لا يوجد دور افتراضي للاختبار" }
             cursor.getLong(0)
         }
-        insertStation(db, 51, "TEST-MREQ-FILTER", "محطة اختبار فلاتر الصيانة")
-        val userId = insertUser(db, "maintenance-filter-user", roleId, 51)
-        insertMaintenanceRequest(db, "MRQ-FILTER-1", "high", "open", userId, null, null, "2026-11-20", 100.0, 51)
-        insertMaintenanceRequest(db, "MRQ-FILTER-2", "critical", "in_progress", userId, userId, null, "2026-12-05", 0.0, 51)
-        insertMaintenanceRequest(db, "MRQ-FILTER-3", "medium", "completed", userId, userId, userId, "2026-11-10", 50.0, 51)
-        insertMaintenanceRequest(db, "MRQ-FILTER-4", "high", "open", userId, userId, userId, null, 0.0, 51)
+        // Use an isolated station ID derived from the live fixture database. Fixed IDs
+        // can collide with seeded/legacy station records and make the SQL filter counts
+        // nondeterministic even when the production predicates are correct.
+        val stationId = db.rawQuery("SELECT COALESCE(MAX(id), 0) + 1000 FROM stations", null).use { cursor ->
+            check(cursor.moveToFirst()) { "تعذر تحديد معرف محطة اختبار معزول" }
+            cursor.getInt(0)
+        }
+        insertStation(db, stationId, "TEST-MREQ-FILTER-$stationId", "محطة اختبار فلاتر الصيانة")
+        val userId = insertUser(db, "maintenance-filter-user-$stationId", roleId, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-1-$stationId", "high", "open", userId, null, null, "2026-11-20", 100.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-2-$stationId", "critical", "in_progress", userId, userId, null, "2026-12-05", 0.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-3-$stationId", "medium", "completed", userId, userId, userId, "2026-11-10", 50.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-4-$stationId", "high", "open", userId, userId, userId, null, 0.0, stationId)
         fun assertFilter(filter: JSONObject, expected: Int) {
-            val query = JSONObject(filter.toString()).put("station_id", 51).put("limit", 100)
+            val query = JSONObject(filter.toString()).put("station_id", stationId).put("limit", 100)
             assertEquals(expected, helper.getOperationalRows("maintenance_requests", JSONObject(query.toString())).length())
             val report = helper.getOperationalReport("maintenance_requests", JSONObject(query.toString()))
             assertEquals(expected, report.optInt("total_count"))
