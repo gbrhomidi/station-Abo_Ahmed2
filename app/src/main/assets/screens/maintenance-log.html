@@ -1811,7 +1811,7 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
      body=grouped.size?'<div class="report-summary">'+[...grouped.entries()].map(([k,n])=>'<div class="report-summary-card"><div class="label">طلب الصيانة</div><div class="value">'+esc(k)+'</div><div class="label">عدد الأحداث: '+n+'</div></div>').join('')+'</div>':'<div class="empty-state">لا توجد طلبات صيانة مرتبطة بالسجلات المعروضة.</div>';
    }else{
      if(stat==='total') selected=rows.filter(r=>r.old_value!==null&&r.old_value!==undefined||r.new_value!==null&&r.new_value!==undefined);
-     if(stat==='updated') selected.sort((a,b)=>String(b.performed_at||b.created_at||'').localeCompare(String(a.performed_at||a.created_at||''))).splice(20);
+     if(stat==='updated') selected=selected.sort((a,b)=>String(b.performed_at||b.created_at||'').localeCompare(String(a.performed_at||a.created_at||''))).slice(0,20);
      body=selected.length?'<div class="report-results"><table><thead><tr><th>رقم السجل</th><th>طلب الصيانة</th><th>نوع الحدث</th><th>القيمة السابقة</th><th>القيمة الجديدة</th><th>المنفذ</th><th>التاريخ</th></tr></thead><tbody>'+selected.slice(0,200).map(r=>'<tr><td>'+esc(idOf(r))+'</td><td>'+esc(requestId(r)||'—')+'</td><td>'+esc(r.event_type||'—')+'</td><td>'+esc(r.old_value??'—')+'</td><td>'+esc(r.new_value??'—')+'</td><td>'+esc(r.performed_by||'—')+'</td><td>'+esc(r.performed_at||r.created_at||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty-state">لا توجد سجلات مطابقة لهذه الإحصائية.</div>';
    }
    $('detailsBody').innerHTML=body;
