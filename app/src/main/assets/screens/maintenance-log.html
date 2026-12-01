@@ -1856,9 +1856,11 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    if(f.key==='performed_by'&&!row)v=userName(state.currentUser);
    if(f.key==='performed_at'&&!row){const d=new Date();v=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
    if(f.key==='maintenance_request_id'){
+     const hasCurrent=!!v&&state.requestRows.some(r=>String(requestRowId(r))===String(v));
      const opts=state.requestRows.map(r=>{const id=requestRowId(r);return '<option value="'+esc(id)+'" '+(String(v)===String(id)?'selected':'')+'>'+esc(displayRequest(r))+'</option>';}).join('');
+     const fallback= v&&!hasCurrent ? '<option value="'+esc(v)+'" selected>الطلب المرتبط حالياً #'+esc(v)+' (خارج أول 500 طلب)</option>' : '';
      const emptyLabel=state.requestLoadError?'تعذر تحميل الطلبات — أعد المحاولة':'لا توجد طلبات صيانة مسجلة';
-     return '<div class="form-group"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><select class="form-input" data-key="'+f.key+'" '+(f.required?'required':'')+'><option value="">'+(state.requestRows.length?'اختر طلب الصيانة':emptyLabel)+'</option>'+opts+'</select>'+(state.requestLoadError?'<small class="form-hint">تعذر الاتصال بقائمة طلبات الصيانة. أغلق النافذة وأعد فتحها بعد التحقق من اتصال التطبيق.</small>':'')+'</div>';
+     return '<div class="form-group"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><select class="form-input" data-key="'+f.key+'" '+(f.required?'required':'')+'><option value="">'+(state.requestRows.length?'اختر طلب الصيانة':emptyLabel)+'</option>'+opts+fallback+'</select>'+(state.requestLoadError?'<small class="form-hint">تعذر الاتصال بقائمة طلبات الصيانة. أغلق النافذة وأعد فتحها بعد التحقق من اتصال التطبيق.</small>':'')+'</div>';
    }
    const full=f.full?' full':'';
    if(f.type==='textarea')return '<div class="form-group'+full+'"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><textarea class="form-input" rows="3" data-key="'+f.key+'" '+(f.required?'required':'')+'>'+esc(v)+'</textarea></div>';

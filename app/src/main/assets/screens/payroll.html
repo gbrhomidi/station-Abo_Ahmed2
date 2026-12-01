@@ -1514,7 +1514,7 @@
                     );
 
                     return deleted !== 1 &&
-                        ['active', 'on_leave', 'نشط'].includes(status);
+                        ['active', 'نشط'].includes(status);
                 });
 
                 const totals = {
@@ -1541,10 +1541,9 @@
 
                     const totalSalary = numberValue(employee.total_salary);
 
-                    const net =
-                        totalSalary > 0
-                            ? totalSalary - deductions
-                            : basic + allowances - deductions;
+                    // Match DatabaseHelper.createPayroll(): the persisted snapshot
+                    // uses basic salary + allowances - deductions, not a mutable total_salary.
+                    const net = basic + allowances - deductions;
 
                     totals.basic += basic;
                     totals.allowances += allowances;
@@ -1742,6 +1741,23 @@
 
                 const payload = collectForm();
 
+                if (state.editing) {
+                    // Header totals and period must remain identical to the immutable
+                    // payroll_items snapshot used by accounting accrual.
+                    const snapshotKeys = [
+                        'payroll_year', 'payroll_month', 'period_start', 'period_end',
+                        'total_employees', 'total_basic_salary', 'total_allowances',
+                        'total_deductions', 'total_net_salary'
+                    ];
+                    const changedSnapshot = snapshotKeys.some(key =>
+                        String(payload[key] ?? '') !== String(state.editing[key] ?? '')
+                    );
+                    if (changedSnapshot) {
+                        toast('لا يمكن تغيير الفترة أو إجماليات مسيرة محسوبة؛ أنشئ مسيرة جديدة لضمان تطابق البنود المحفوظة مع القيد المالي', true);
+                        return;
+                    }
+                }
+
                 if (!payload.period_start || !payload.period_end) {
                     toast('يجب تحديد بداية ونهاية فترة الرواتب', true);
                     return;
@@ -1765,8 +1781,12 @@
                             [Number(id), JSON.stringify(payload)]
                         );
                     } else {
+                        // Create payroll through the native transactional calculator.
+                        // This writes payroll_items snapshots in the same transaction as
+                        // the payroll header; generic CRUD only saves the header and makes
+                        // later accrual impossible.
                         result = await invoke(
-                            'savePayrollRecord',
+                            'createPayroll',
                             [JSON.stringify(payload)]
                         );
                     }

@@ -1650,10 +1650,13 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
               return {kind:'assets',rows};
             })().catch(error=>({kind:'assets',error})));
           }
-          if(employeeSelect&&bridge&&typeof bridge.getEmployees==='function')jobs.push(invoke('getEmployees',[]).then(v=>({kind:'employees',rows:rowsFrom(v)})).catch(e=>({kind:'employees',error:e})));
+          if(employeeSelect&&bridge&&typeof bridge.getUsers==='function')jobs.push(invoke('getUsers',[]).then(v=>({kind:'users',rows:rowsFrom(v)})).catch(e=>({kind:'users',error:e})));
           if(bridge&&typeof bridge.getMaintenanceRequestContext==='function')jobs.push(invoke('getMaintenanceRequestContext',[]).then(value=>({kind:'context',value})).catch(error=>({kind:'context',error})));
           else jobs.push(Promise.resolve({kind:'context',error:new Error('عقد سياق المستخدم والمحطة غير متاح في Android Bridge')}));
           const results=await Promise.all(jobs);
+          const contextResult=results.find(result=>result.kind==='context'&&!result.error);
+          const contextPayload=contextResult?dataOf(contextResult.value):{};
+          const maintenanceContext=Array.isArray(contextPayload)?(contextPayload[0]||{}):(contextPayload&&typeof contextPayload==='object'?contextPayload:{});
           results.forEach(result=>{
             if(result.error){toast(result.error.message||'تعذر تحميل القوائم المرجعية',true);if(result.kind==='assets'&&assetSelect)assetSelect.innerHTML='<option value="">تعذر تحميل الأصول</option>';return;}
             if(result.kind==='context'){
@@ -1662,7 +1665,9 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
               const station=document.querySelector('#recordForm [data-key="station_id"]');
               const reporter=document.querySelector('#recordForm [data-key="reported_by"]');
               if(station&&context.station_id)station.value=String(context.station_id);
-              if(reporter&&context.user_name&&!row)reporter.value=String(context.user_name);
+              // reported_by is a user foreign key, not a display name.
+              if(reporter&&!row&&context.user_id)reporter.value=String(context.user_id);
+              if(reporter)reporter.readOnly=true;
             }
             if(result.kind==='assets'&&assetSelect){
               const options=result.rows.map(a=>({id:a.id??a.asset_id??a.fixed_asset_id,label:a.asset_name??a.name??a.asset_code??a.title??('أصل '+(a.id??a.asset_id??''))})).filter(x=>x.id!==undefined&&x.id!==null&&String(x.id)!=='');
@@ -1671,9 +1676,15 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
               if(currentAsset)assetSelect.value=currentAsset;
               if(!assetSelect.value&&options.length===1)assetSelect.value=String(options[0].id);
             }
-            if(result.kind==='employees'&&employeeSelect){
-              const options=result.rows.map(e=>({id:e.id??e.employee_id??e.user_id,label:e.employee_name??e.name??e.full_name??e.username??('موظف '+(e.id??''))})).filter(x=>x.id!==undefined&&x.id!==null);
-              employeeSelect.innerHTML='<option value="">اختر الموظف المسؤول</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+            if(result.kind==='users'&&employeeSelect){
+              const stationId=Number(maintenanceContext.station_id||0);
+              const options=result.rows
+                .filter(u=>String(u.status||'active').toLowerCase()==='active'&&Number(u.is_deleted||0)===0)
+                .filter(u=>!stationId||Number(u.station_id||0)===stationId)
+                .map(u=>({id:u.id,label:u.full_name_ar??u.full_name??u.display_name??u.username??('مستخدم '+u.id)}))
+                .filter(x=>x.id!==undefined&&x.id!==null&&String(x.id)!=='');
+              employeeSelect.innerHTML='<option value="">اختر المستخدم المسؤول</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+              if(currentEmployee&&!options.some(x=>String(x.id)===currentEmployee))employeeSelect.insertAdjacentHTML('beforeend','<option value="'+esc(currentEmployee)+'">المستخدم المسند إليه حالياً #'+esc(currentEmployee)+'</option>');
               if(currentEmployee)employeeSelect.value=currentEmployee;
             }
           });
