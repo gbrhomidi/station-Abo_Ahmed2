@@ -3439,6 +3439,11 @@
             sidebar.classList.remove('open');
             if (overlay) overlay.classList.remove('active');
             if (sideTab) sideTab.classList.remove('hidden');
+            if (notificationsReenableTimer !== null) {
+                clearTimeout(notificationsReenableTimer);
+                notificationsReenableTimer = null;
+            }
+            notificationsEnabled = true;
 
             animateElasticPath(currentLeadX, SIDEBAR_CLOSED, 620);
         }

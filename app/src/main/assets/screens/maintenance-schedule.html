@@ -1069,34 +1069,34 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     }
     function nextDueDate(row) {
         const freq = String(row.frequency_type || '').toLowerCase();
+        const interval = Math.max(1, Number(row.frequency_value) || 1);
         const now = new Date();
+        const dateOnly = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
         try {
             if (freq === 'daily') {
-                const d = new Date(now); d.setDate(d.getDate() + 1);
-                return d.toISOString().slice(0, 10);
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + interval);
+                return dateOnly(d);
             }
             if (freq === 'weekly') {
                 const dow = String(row.day_of_week || '').toLowerCase();
                 const map = { saturday: 6, sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
-                const d = new Date(now);
-                if (map[dow] !== undefined) {
-                    let diff = map[dow] - d.getDay();
-                    if (diff <= 0) diff += 7;
-                    d.setDate(d.getDate() + diff);
-                } else {
-                    d.setDate(d.getDate() + 7);
-                }
-                return d.toISOString().slice(0, 10);
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                let diff = map[dow] !== undefined ? (map[dow] - d.getDay() + 7) % 7 : 7;
+                if (diff === 0) diff = 7;
+                d.setDate(d.getDate() + diff + (interval - 1) * 7);
+                return dateOnly(d);
             }
             if (freq === 'monthly') {
-                const dom = Number(row.day_of_month) || 1;
-                const d = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(dom, 28));
-                return d.toISOString().slice(0, 10);
+                const targetMonth = now.getMonth() + interval;
+                const first = new Date(now.getFullYear(), targetMonth, 1);
+                const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+                return dateOnly(new Date(first.getFullYear(), first.getMonth(), Math.min(Number(row.day_of_month) || 1, lastDay)));
             }
             if (freq === 'yearly') {
-                const m = Number(row.month) || (now.getMonth() + 1);
-                const d = new Date(now.getFullYear() + 1, m - 1, 1);
-                return d.toISOString().slice(0, 10);
+                const targetYear = now.getFullYear() + interval;
+                const month = Math.min(12, Math.max(1, Number(row.month) || (now.getMonth() + 1)));
+                const lastDay = new Date(targetYear, month, 0).getDate();
+                return dateOnly(new Date(targetYear, month - 1, Math.min(Number(row.day_of_month) || 1, lastDay)));
             }
         } catch (_) { return null; }
         return null;

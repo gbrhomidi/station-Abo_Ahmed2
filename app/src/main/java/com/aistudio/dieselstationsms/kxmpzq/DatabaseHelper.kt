@@ -16593,7 +16593,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     require(c.moveToFirst()) { "مسيرة الرواتب غير موجودة ضمن المحطة" }
                     code=c.getString(0).orEmpty(); periodEnd=c.getString(1).orEmpty(); status=c.getString(2).orEmpty(); linkedId=c.getLong(3)
                 }
-                val existing=db.rawQuery("SELECT id FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=? AND is_deleted=0",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c -> if(c.moveToFirst()) c.getLong(0) else 0L }
+                val existing=db.rawQuery("SELECT id FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=? AND status='posted' AND is_deleted=0",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c -> if(c.moveToFirst()) c.getLong(0) else 0L }
                 if(existing>0) {
                     require(linkedId==0L || linkedId==existing) { "رابط القيد لا يطابق القيد المرحل" }
                     db.execSQL("UPDATE payroll SET journal_entry_id=?,status='approved',approved_by=COALESCE(approved_by,?),approved_at=COALESCE(approved_at,?),updated_at=? WHERE id=? AND station_id=?",arrayOf(existing,actorId,getCurrentDateTime(),getCurrentDateTime(),payrollId,stationScopeId))
@@ -16604,7 +16604,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 val sums=mutableMapOf<String,Double>()
                 fun sum(key:String,value:Double) { val v=financialMoney(value); require(v>=0) { "مكون راتب سالب غير صالح" }; sums[key]=financialMoney((sums[key]?:0.0)+v) }
                 var itemCount=0
-                db.rawQuery("""SELECT pi.basic_salary,pi.housing_allowance,pi.transport_allowance,pi.food_allowance,pi.overtime_pay,pi.bonus,pi.other_earnings,pi.total_earnings,pi.absence_deduction,pi.late_deduction,pi.insurance,pi.tax,pi.loan_deduction,pi.other_deductions,pi.total_deductions,pi.net_salary FROM payroll_items pi JOIN employees e ON e.id=pi.employee_id WHERE pi.payroll_id=? AND e.station_id=? AND e.is_deleted=0 ORDER BY pi.id""",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
+                db.rawQuery("""SELECT pi.basic_salary,pi.housing_allowance,pi.transport_allowance,pi.food_allowance,pi.overtime_pay,pi.bonus,pi.other_earnings,pi.total_earnings,pi.absence_deduction,pi.late_deduction,pi.insurance,pi.tax,pi.loan_deduction,pi.other_deductions,pi.total_deductions,pi.net_salary FROM payroll_items pi JOIN employees e ON e.id=pi.employee_id WHERE pi.payroll_id=? AND e.station_id=? ORDER BY pi.id""",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
                     while(c.moveToNext()) {
                         itemCount++
                         val earningParts=(0..6).map { financialMoney(c.getDouble(it)) }
@@ -16612,7 +16612,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         val totalDeductions=financialMoney(c.getDouble(14)); val net=financialMoney(c.getDouble(15))
                         require(earningParts.sumOf{it}.let(::financialMoney)==earnings) { "تفاصيل الأرباح لا تطابق إجمالي الموظف" }
                         require(deductions.sumOf{it}.let(::financialMoney)==totalDeductions && financialMoney(earnings-totalDeductions)==net) { "تفاصيل الخصومات أو صافي الموظف غير متوازنة" }
-                        sum("salary",earningParts[0]+earningParts[4]); sum("allowance",earningParts[1]+earningParts[2]+earningParts[3]); sum("bonus",earningParts[5]+earningParts[6])
+                        sum("salary",earningParts[0]+earningParts[4]); sum("allowance",earningParts[1]+earningParts[2]+earningParts[3]+earningParts[6]); sum("bonus",earningParts[5])
                         sum("wage_reduction",deductions[0]+deductions[1]); sum("withholding",deductions[2]+deductions[3]+deductions[5]); sum("loan",deductions[4]); sum("net",net)
                     }
                 }
@@ -16708,13 +16708,14 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 ).use { require(it.moveToFirst()) { "الموظف غير نشط أو خارج نطاق المحطة" } }
                 if (reference.isNotEmpty()) {
                     val existing = db.rawQuery(
-                        "SELECT id,amount,type FROM employee_payments WHERE station_id=? AND employee_id=? AND reference=? AND is_deleted=0 LIMIT 1",
+                        "SELECT id,amount,type,status FROM employee_payments WHERE station_id=? AND employee_id=? AND reference=? AND is_deleted=0 LIMIT 1",
                         arrayOf(stationScopeId.toString(), employeeId.toString(), reference)
-                    ).use { c -> if (!c.moveToFirst()) null else Triple(c.getLong(0), c.getDouble(1), c.getString(2)) }
+                    ).use { c -> if (!c.moveToFirst()) null else listOf(c.getLong(0), c.getDouble(1), c.getString(2), c.getString(3)) }
                     if (existing != null) {
-                        require(financialMoney(existing.second) == amount && existing.third == type) { "رقم المرجع مستخدم مسبقاً لدفعة مختلفة" }
+                        require(financialMoney(existing[1] as Double) == amount && existing[2] == type) { "رقم المرجع مستخدم مسبقاً لدفعة مختلفة" }
+                        require(existing[3] == status) { "رقم المرجع مرتبط بدفعة بحالة مختلفة؛ لا تعتبر محاولة الترحيل مكتملة" }
                         db.setTransactionSuccessful()
-                        return existing.first
+                        return existing[0] as Long
                     }
                 }
                 var payrollItemId = 0L
@@ -16743,7 +16744,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     if (bankId > 0L) put("bank_account_id", bankId)
                     put("status", status); put("reference", reference); put("notes", data.optString("notes", ""))
                     put("period_from", data.optString("period_from", "")); put("period_to", data.optString("period_to", ""))
-                    put("operator", actorId.toString()); put("date", data.optString("date").trim().ifBlank { getCurrentDate() })
+                    put("operator", data.optString("operator", actorId.toString()).trim().ifBlank { actorId.toString() }); put("date", data.optString("date").trim().ifBlank { getCurrentDate() })
                     put("created_at", getCurrentDateTime()); put("updated_at", getCurrentDateTime()); put("created_by", actorId); put("is_deleted", 0)
                 })
                 if (status == "completed") {

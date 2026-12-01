@@ -1632,7 +1632,7 @@
                 const total = filtered.length;
                 const paid = filtered.filter(r => ['paid', 'completed'].includes((r.status || '').toLowerCase())).length;
                 const pending = filtered.filter(r => (r.status || '').toLowerCase() === 'pending').length;
-                const rejected = filtered.filter(r => ['rejected', 'reversed'].includes((r.status || '').toLowerCase())).length;
+                const rejected = filtered.filter(r => (r.status || '').toLowerCase() === 'rejected').length;
                 const totalAmount = filtered.reduce((sum, r) => sum + (parseFloat(r.amount) || 0), 0);
                 const salaryTotal = filtered.filter(r => r.payment_type === 'salary').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);
                 const advanceTotal = filtered.filter(r => r.payment_type === 'advance').reduce((s, r) => s + (parseFloat(r.amount) || 0), 0);

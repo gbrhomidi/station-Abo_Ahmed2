@@ -2213,7 +2213,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
                     // fallback: استخدم البيانات المحملة مع الفلترة محلياً
                     result = { data: filterReportLocally(params) };
                 }
-                state.reportRows = rowsFrom(result);
+                state.reportRows = filterReportRows(rowsFrom(result), params);
                 const container = $('reportResults');
                 if (container) container.innerHTML = renderReport(state.reportRows, params.kind);
                 toast(`تم توليد التقرير (${fmtInt(state.reportRows.length)} سجل)`);
@@ -2224,10 +2224,11 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             }
         }
 
-        function filterReportLocally(params) {
+        function filterReportRows(sourceRows, params) {
             const from = params.from_date || '0000-00-00';
             const to = params.to_date || '9999-99-99';
-            return state.rows.filter(row => {
+            const search = String(params.search || '').trim().toLowerCase();
+            return (Array.isArray(sourceRows) ? sourceRows : []).filter(row => {
                 const pd = String(row.purchase_date || '');
                 if (pd && (pd < from || pd > to)) return false;
                 if (params.asset_type && String(row.asset_type || '') !== params.asset_type) return false;
@@ -2236,8 +2237,13 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
                 const cur = numeric(row.current_value);
                 if (params.min_value !== '' && cur < Number(params.min_value)) return false;
                 if (params.max_value !== '' && cur > Number(params.max_value)) return false;
+                if (search && !JSON.stringify(row || {}).toLowerCase().includes(search)) return false;
                 return true;
             });
+        }
+
+        function filterReportLocally(params) {
+            return filterReportRows(state.rows, params);
         }
 
         function renderReport(rows, kind) {
