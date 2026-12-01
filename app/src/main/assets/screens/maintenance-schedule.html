@@ -749,7 +749,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         "title": "جدولة الصيانة",
         "icon": "fa-calendar-alt",
         "module": "assets",
-        "listMethod": "getMaintenanceScheduleRecords",
+        "listMethod":"getMaintenanceScheduleRecords",
         "listArgs": ["{}"],
         "fields": [
             {"label": "كود الجدولة", "key": "schedule_code", "type": "text", "required": true, "placeholder": ""},
@@ -772,7 +772,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         "deleteMethod": "deleteMaintenanceScheduleRecord",
         "updateAction":null,
         "mode": "list",
-        "reportKind": "operational:MaintenanceSchedule",
+        "reportKind":"operational:MaintenanceSchedule",
         "operationKey": "maintenance_schedule"
     };
 
@@ -1886,8 +1886,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     /* ═══════════════════════════════════════════════════════════
        Expose to window
        ═══════════════════════════════════════════════════════════ */
-    Object.assign(window, {
-        goHome, openReport, generateReport, exportData: openExportSheet,
+    Object.assign(window, {goHome, openReport, generateReport, exportData: openExportSheet,
         openForm, saveForm, reloadData, openModal, closeModal,
         openExportSheet, closeExportSheet, executeExport,
         openPrintPreview, closePrintPreview, printPDF,
