@@ -7,7 +7,9 @@
 
     var EXIT_MS = 180;
     var HOME_RETURN_KEY = 'station-home-return-target';
-    var OFFLINE_TEXT = /لا\s*يوجد\s*اتصال|offline|android\s*bridge|connection\s*lost/i;
+    // Only explicitly identified informational connectivity banners are suppressed.
+    // Never infer an offline notice from arbitrary page text or generic alert/toast roles.
+    var OFFLINE_NOTICE_SELECTOR = '.offline-banner, #offlineBanner, [data-offline-notice]';
     var navigating = false;
     var styleId = 'station-navigation-runtime-style';
 
@@ -67,45 +69,56 @@
     }
 
     function hideOfflineNotice(node) {
-        if (!node || node.nodeType !== 1) return;
-        var id = String(node.id || '').toLowerCase();
-        var classes = String(node.className || '').toLowerCase();
-        var text = String(node.textContent || '');
-        if (/offline|connection-bar/.test(classes) ||
-            /offline|offlinebanner|connectionbar/.test(id) || OFFLINE_TEXT.test(text)) {
-            node.classList.remove('show', 'visible', 'active');
-            node.setAttribute('hidden', 'hidden');
-            node.style.setProperty('display', 'none', 'important');
-            if (node.parentNode && /toast|alert|notice|banner|connection/.test(classes + ' ' + id)) {
-                node.remove();
-            }
-        }
+        if (!node || node.nodeType !== 1 || typeof node.matches !== 'function') return;
+        if (!node.matches(OFFLINE_NOTICE_SELECTOR)) return;
+
+        node.classList.remove('show', 'visible', 'active');
+        node.setAttribute('hidden', 'hidden');
+        node.setAttribute('aria-hidden', 'true');
+        node.style.setProperty('display', 'none', 'important');
+        node.style.setProperty('visibility', 'hidden', 'important');
+        node.style.setProperty('pointer-events', 'none', 'important');
     }
 
     function suppressOfflineNotices() {
-        var style = document.createElement('style');
-        style.id = 'station-offline-notice-suppression';
-        style.textContent = [
-            '.offline-banner, .offline, .connection-bar, #offlineBanner, [data-offline-notice] {',
-            '  display: none !important; visibility: hidden !important; opacity: 0 !important;',
-            '  pointer-events: none !important;',
-            '}'
-        ].join('\n');
-        (document.head || document.documentElement).appendChild(style);
+        var styleId = 'station-offline-notice-suppression';
+        if (!document.getElementById(styleId)) {
+            var style = document.createElement('style');
+            style.id = styleId;
+            style.textContent = [
+                OFFLINE_NOTICE_SELECTOR + ' {',
+                '  display: none !important; visibility: hidden !important; opacity: 0 !important;',
+                '  pointer-events: none !important;',
+                '}'
+            ].join('\n');
+            (document.head || document.documentElement).appendChild(style);
+        }
+
+        // Inspect only explicitly marked notice elements and their descendants.
+        // In particular, never inspect documentElement/body textContent.
         var scan = function (root) {
             if (!root || root.nodeType !== 1) return;
             hideOfflineNotice(root);
-            if (root.querySelectorAll) root.querySelectorAll('.offline-banner, .offline, .connection-bar, #offlineBanner, [data-offline-notice], [role="alert"], .toast').forEach(hideOfflineNotice);
+            if (root.querySelectorAll) {
+                root.querySelectorAll(OFFLINE_NOTICE_SELECTOR).forEach(hideOfflineNotice);
+            }
         };
+
         scan(document.documentElement);
         new MutationObserver(function (records) {
             records.forEach(function (record) {
                 record.addedNodes.forEach(scan);
-                if (record.target && record.target.nodeType === 1) hideOfflineNotice(record.target);
+                if (record.type === 'attributes' && record.target && record.target.nodeType === 1) {
+                    hideOfflineNotice(record.target);
+                }
             });
-        }).observe(document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: ['class', 'style', 'hidden'] });
+        }).observe(document.documentElement, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['class', 'id', 'data-offline-notice']
+        });
     }
-
     function isHomeControl(element) {
         if (!element || !element.getAttribute) return false;
 

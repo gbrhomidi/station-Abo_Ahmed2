@@ -388,6 +388,9 @@ jobs:
       - name: Install root JavaScript regression dependencies
         run: npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Run navigation and offline-banner DOM regression
+        run: node ./navigation-offline-regression-test.js
+
       - name: Verify fleet, vehicle expenses and delivery-trip integration
         run: |
           set -e
