@@ -66,7 +66,7 @@ for name, required in CASES.items():
             ('length>=4' in html and 'الحد الأقصى 4 صور لكل مرحلة' in html, 'four-photo limit enforced independently for before/after'),
             ('getStationFilePreviewDataUrl' in html, 'persisted content URI previews restored through native bridge'),
             ('getMaintenanceRequestContext' in html and 'station_id' in html and 'user_name' in html, 'station and reporter sourced from authenticated session'),
-            ('getFixedAssetRecords' in html and 'getEmployeeRecords' in html and 'data-reference-key' in html, 'asset, assignee and approver references bound to SQLite records'),
+            ('getFixedAssetRecords' in html and 'getEmployees' in html and 'data-reference-key' in html, 'asset, assignee and approver references bound to SQLite records'),
             ("invoke('getFixedAssetRecords',[JSON.stringify({limit:200,offset:0,search:'',include_archived:false})])" in html, 'asset dropdown uses the fixed-assets screen page contract'),
             ('loadMaintenanceReferences(row);' in html and 'loadMaintenanceReferenceData' not in html and 'getAssets' not in html, 'one non-racing native asset lookup populates the request form'),
             ('from_date:from,to_date:to' in html and 'generateMaintenanceRequestReport' in html, 'date-bounded operational report generated through SQLite'),
