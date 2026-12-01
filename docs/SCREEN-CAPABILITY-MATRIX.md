@@ -24,10 +24,6 @@
 | `screens/ai-assistant.html` | KPI/Stats | YES | PARTIAL (Mock) | DB | Required | GAP |
 | `screens/ai-assistant.html` | Export/Print | OPTIONAL | NO | DB | Required | GAP |
 | `screens/ai-assistant.html` | Audit Trail | YES | NO | DB | Required | GAP |
-| `screens/assets-v12.html` | Search | YES | NO | DB | Required | GAP |
-| `screens/assets-v12.html` | KPI/Stats | YES | PARTIAL (Mock) | DB | Required | GAP |
-| `screens/assets-v12.html` | Export/Print | OPTIONAL | NO | DB | Required | GAP |
-| `screens/assets-v12.html` | Audit Trail | YES | NO | DB | Required | GAP |
 | `screens/attendance.html` | Search | YES | YES | DB | Existing | REAL |
 | `screens/attendance.html` | KPI/Stats | YES | PARTIAL (Mock) | DB | Required | GAP |
 | `screens/attendance.html` | Export/Print | OPTIONAL | NO | DB | Required | GAP |

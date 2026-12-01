@@ -58,7 +58,7 @@ inventory.forEach(screen => {
     // Detect Gaps
     screen.gaps = [];
     if (screen.hasMock) screen.gaps.push('Contains Fake/Mock Data (Math.random or setTimeout)');
-    if (screen.bridgeMethods.length === 0 && !['assets-v12.html', 'screens.html'].includes(screen.file)) {
+    if (screen.bridgeMethods.length === 0 && !['screens.html'].includes(screen.file)) {
         screen.gaps.push('No Bridge Methods found (Static Screen)');
     }
     if (screen.kotlinMethods.some(k => k.status === 'Missing')) {

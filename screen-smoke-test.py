@@ -67,6 +67,8 @@ for name, required in CASES.items():
             ('getStationFilePreviewDataUrl' in html, 'persisted content URI previews restored through native bridge'),
             ('getMaintenanceRequestContext' in html and 'station_id' in html and 'user_name' in html, 'station and reporter sourced from authenticated session'),
             ('getFixedAssetRecords' in html and 'getEmployeeRecords' in html and 'data-reference-key' in html, 'asset, assignee and approver references bound to SQLite records'),
+            ("invoke('getFixedAssetRecords',[JSON.stringify({limit:200,offset:0,search:'',include_archived:false})])" in html, 'asset dropdown uses the fixed-assets screen page contract'),
+            ('loadMaintenanceReferences(row);' in html and 'loadMaintenanceReferenceData' not in html and 'getAssets' not in html, 'one non-racing native asset lookup populates the request form'),
             ('from_date:from,to_date:to' in html and 'generateMaintenanceRequestReport' in html, 'date-bounded operational report generated through SQLite'),
             ('maintenanceReportType' in html and 'costs' in html and 'overdue' in html and 'asset' in html, 'advanced maintenance report categories present'),
             ('chooseExportFolder' in html and 'onExportFolderResult' in html, 'CSV export uses Android SAF callback rather than browser download'),
@@ -161,6 +163,9 @@ for name, required in CASES.items():
         ]
     if name == 'maintenance-schedule.html':
         checks += [
+            ('html.index(\'data-action="refresh"\') < html.index(\'data-action="add"\'), 'add schedule follows refresh in sidebar'),
+            ('{ id: \'add\'' not in html and 'case \'add\': openForm(null); break;' in html, 'add schedule is only exposed from the sidebar'),
+            ('"key": "meter_trigger"' in html and html.index('"key": "meter_trigger"') < html.index('"key": "is_active"'), 'active field follows meter limit in the form definition'),
             ("assetType.innerHTML='<option value=\"tank\">خزان</option><option value=\"pump\">مضخة</option>" in html, 'schedule asset type values include pump and tank'),
             ("if(code){code.required=false;code.readOnly=true;" in html and "if(!state.editing)delete payload.schedule_code;" in html, 'schedule code is generated internally and not required from the user'),
             ("frequency.innerHTML='<option value=\"daily\">يومي</option>" in html, 'schedule frequency values remain constrained to supported values'),
@@ -617,6 +622,34 @@ shift_audit_contracts = [
 for ok, label in shift_audit_contracts:
     print(f'{"PASS" if ok else "FAIL"} shift-audit: {label}')
     if not ok: failed += 1
+
+fixed_assets_source = (ROOT / 'fixed-assets.html').read_text(encoding='utf-8', errors='replace')
+fixed_tools_start = fixed_assets_source.find('const BOTTOM_TOOLS')
+fixed_tools_end = fixed_assets_source.find('/* الحقول المرجعية', fixed_tools_start)
+fixed_tools = fixed_assets_source[fixed_tools_start:fixed_tools_end] if fixed_tools_start >= 0 and fixed_tools_end > fixed_tools_start else ''
+for ok, label in [
+    (fixed_assets_source.index('data-action="refresh"') < fixed_assets_source.index('data-action="add"') and 'case \'add\': openForm(null); break;' in fixed_assets_source, 'fixed-assets add action follows refresh in sidebar'),
+    ('{ id: "add"' not in fixed_tools and '{ id: "tree"' not in fixed_tools, 'fixed-assets add and tree actions are absent from bottom navigation'),
+]:
+    print(f'{"PASS" if ok else "FAIL"} fixed-assets-navigation: {label}')
+    if not ok: failed += 1
+
+maintenance_log_source = (ROOT / 'maintenance-log.html').read_text(encoding='utf-8', errors='replace')
+for ok, label in [
+    ('requestRowId' in maintenance_log_source and 'state.requestRows=rowsOf(v).filter' in maintenance_log_source, 'maintenance log builds linked-request options from SQLite rows'),
+    ('requestLoadError' in maintenance_log_source and 'لا توجد طلبات صيانة مسجلة' in maintenance_log_source, 'maintenance log shows empty/error states instead of a blank selector'),
+]:
+    print(f'{"PASS" if ok else "FAIL"} maintenance-log-reference: {label}')
+    if not ok: failed += 1
+
+deleted_asset_screen = ROOT / 'assets-v12.html'
+main_menu_source = (ROOT.parent / 'main.html').read_text(encoding='utf-8', errors='replace')
+inventory_builder = (PROJECT_ROOT / 'build-module-inventory.js').read_text(encoding='utf-8', errors='replace')
+if deleted_asset_screen.exists() or 'screens/assets-v12.html' in main_menu_source or 'إدارة الأصول V12' in main_menu_source or 'assets-v12.html' in inventory_builder:
+    print('FAIL assets-v12-removal: obsolete screen file or route remains')
+    failed += 1
+else:
+    print('PASS assets-v12-removal: obsolete screen file, menu route and inventory route are absent')
 
 if failed:
     raise SystemExit(f'{failed} screen/security smoke checks failed')

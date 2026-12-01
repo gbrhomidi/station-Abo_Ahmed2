@@ -9,7 +9,6 @@
 | 003 | `screens/accounting-reports.html` | Accounting | `frappe/erpnext` | Standard Grid, Forms, Collapsible Sections, Audit | Direct map to SQLite via Bridge | PENDING ADAPTATION |
 | 004 | `screens/activity-log.html` | Reports & Logs | `metabase/metabase` | Global Date Filters, Export Buttons, Sortable Tables | Bind to specific report queries | PENDING ADAPTATION |
 | 005 | `screens/ai-assistant.html` | AI | `langfuse/langfuse`, `RasaHQ/rasa` | Trace Details, Health Indicators, Circuit Breaker UI | Bind to `sms_ai_runs` | PENDING ADAPTATION |
-| 006 | `screens/assets-v12.html` | General / Core | `frappe/erpnext` | Standard Grid, Forms, Collapsible Sections, Audit | Direct map to SQLite via Bridge | PENDING ADAPTATION |
 | 007 | `screens/attendance.html` | HR | `frappe/erpnext` | Standard Grid, Forms, Collapsible Sections, Audit | Direct map to SQLite via Bridge | PENDING ADAPTATION |
 | 008 | `screens/audit-logs.html` | Reports & Logs | `metabase/metabase` | Global Date Filters, Export Buttons, Sortable Tables | Bind to specific report queries | PENDING ADAPTATION |
 | 009 | `screens/backups.html` | General / Core | `frappe/erpnext` | Standard Grid, Forms, Collapsible Sections, Audit | Direct map to SQLite via Bridge | PENDING ADAPTATION |

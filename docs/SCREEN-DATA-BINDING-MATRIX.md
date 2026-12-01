@@ -26,7 +26,6 @@
 | `screens/ai-assistant.html` | Call `getDatabaseInfo` | `Android.getDatabaseInfo` | MainActivity | `sms_ai_runs` | ⚠️ CONTAINS MOCKS |
 | `screens/ai-assistant.html` | Call `getBackupHistoryRecords` | `Android.getBackupHistoryRecords` | MainActivity | `sms_ai_runs` | ⚠️ CONTAINS MOCKS |
 | `screens/ai-assistant.html` | Call `getAiHealthStatus` | `Android.getAiHealthStatus` | MainActivity | `sms_ai_runs` | ⚠️ CONTAINS MOCKS |
-| `screens/assets-v12.html` | Static UI | None | None | None | ❌ NO PATH |
 | `screens/attendance.html` | Call `getEmployees` | `Android.getEmployees` | MainActivity | `Unknown` | ⚠️ CONTAINS MOCKS |
 | `screens/attendance.html` | Call `getShifts` | `Android.getShifts` | MainActivity | `Unknown` | ⚠️ CONTAINS MOCKS |
 | `screens/attendance.html` | Call `getStations` | `Android.getStations` | MainActivity | `Unknown` | ⚠️ CONTAINS MOCKS |

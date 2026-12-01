@@ -1567,7 +1567,6 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
               const control=document.createElement('div');control.className='maintenance-photo-control';control.append(button,preview);input.parentElement.append(control);renderMaintenancePhotoPreview(key,row&&row[key]);
             });
             ['description','resolution'].forEach(key=>{const el=document.querySelector('#recordForm [data-key="'+key+'"]');if(el){el.addEventListener('input',()=>{const ar=document.querySelector('#recordForm [data-key="'+key+'_ar"]');if(ar&&!ar.value.trim())ar.value=el.value;});}});
-            loadMaintenanceReferenceData(row).catch(e=>toast('تعذر تحميل القوائم المرجعية: '+e.message,true));
         }
         const maintenanceRequestOpenForm=openForm; openForm=function(row=null){maintenancePhotoState.before_photos=[];maintenancePhotoState.after_photos=[];maintenanceRequestOpenForm(row);configureMaintenanceRequestForm(row);};
         const maintenanceRequestCollectForm=collectForm; collectForm=function(){const payload=maintenanceRequestCollectForm();if(!state.editing)delete payload.request_code;payload.priority=['low','medium','high','critical'].includes(payload.priority)?payload.priority:'medium';payload.status=['open','in_progress','resolved','closed'].includes(payload.status)?payload.status:'open';return payload;};
@@ -1642,16 +1641,12 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
           const currentAsset=String(row?.asset_id??assetSelect?.value??'');
           const currentEmployee=String(row?.assigned_to??employeeSelect?.value??'');
           const jobs=[];
-          if(assetSelect&&bridge){
+          if(assetSelect){
             jobs.push((async()=>{
+              if(!bridge)throw new Error('Android Bridge غير متاح لتحميل الأصول');
               let rows=[];let failure=null;
-              if(typeof bridge.getFixedAssetRecords==='function'){
-                try{rows=rowsFrom(await invoke('getFixedAssetRecords',[JSON.stringify({limit:500,offset:0,include_archived:false})]));}catch(error){failure=error;}
-              }
-              if(!rows.length&&typeof bridge.getAssets==='function'){
-                try{rows=rowsFrom(await invoke('getAssets',[]));}catch(error){failure=error;}
-              }
-              if(!rows.length&&failure)throw failure;
+              if(typeof bridge.getFixedAssetRecords!=='function')throw new Error('عقد getFixedAssetRecords غير متاح في Android Bridge');
+              rows=rowsFrom(await invoke('getFixedAssetRecords',[JSON.stringify({limit:200,offset:0,search:'',include_archived:false})]));
               return {kind:'assets',rows};
             })().catch(error=>({kind:'assets',error})));
           }
@@ -1660,8 +1655,8 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
           results.forEach(result=>{
             if(result.error){toast(result.error.message||'تعذر تحميل القوائم المرجعية',true);if(result.kind==='assets'&&assetSelect)assetSelect.innerHTML='<option value="">تعذر تحميل الأصول</option>';return;}
             if(result.kind==='assets'&&assetSelect){
-              const options=result.rows.map(a=>({id:a.id??a.asset_id??a.fixed_asset_id,label:a.asset_name??a.name??a.asset_code??a.title??('أصل '+(a.id??a.asset_id??''))})).filter(x=>x.id!==undefined&&x.id!==null);
-              assetSelect.innerHTML='<option value="">'+(options.length?'اختر الأصل المرتبط':'لا توجد أصول ثابتة مسجلة')+'</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+              const options=result.rows.map(a=>({id:a.id??a.asset_id??a.fixed_asset_id,label:a.asset_name??a.name??a.asset_code??a.title??('أصل '+(a.id??a.asset_id??''))})).filter(x=>x.id!==undefined&&x.id!==null&&String(x.id)!=='');
+              assetSelect.innerHTML='<option value="">'+(options.length?'اختر الأصل المرتبط':'لا توجد أصول ثابتة مسجلة في المحطة الحالية')+'</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
               if(currentAsset&&!options.some(x=>String(x.id)===currentAsset))assetSelect.insertAdjacentHTML('beforeend','<option value="'+esc(currentAsset)+'">الأصل المرتبط حالياً #'+esc(currentAsset)+'</option>');
               if(currentAsset)assetSelect.value=currentAsset;
               if(!assetSelect.value&&options.length===1)assetSelect.value=String(options[0].id);
@@ -1689,35 +1684,6 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
         
 
         const maintenancePhotoState={before_photos:[],after_photos:[]};
-        function maintenanceUnwrap(value){const v=dataOf(value);return v&&typeof v==='object'&&Array.isArray(v.rows)?v.rows:Array.isArray(v)?v:v&&Array.isArray(v.data)?v.data:[];}
-        function maintenanceLabel(row){return String(row.asset_name||row.name||row.employee_name||row.full_name||row.display_name||row.asset_code||row.code||row.username||row.title||row.id||'').trim();}
-        async function loadMaintenanceReferenceData(row){
-          if(!bridge)return;
-          const tasks=[
-            ['getFixedAssetRecords',{limit:500,include_archived:false},'assets'],
-            ['getEmployeeRecords',{limit:500,include_archived:false},'employees']
-          ];
-          const values=await Promise.all(tasks.map(async([method,args,key])=>{
-            if(typeof bridge[method]!=='function')return [key,[]];
-            try{return [key,maintenanceUnwrap(await invoke(method,[JSON.stringify(args)]))];}catch(_){return [key,[]];}
-          }));
-          const refs=Object.fromEntries(values);
-          const asset=document.querySelector('#recordForm [data-key="asset_id"]');
-          if(asset&&refs.assets.length){
-            const current=String((row&&row.asset_id)||asset.value||'');
-            const options=refs.assets.map(r=>[String(r.id??r.asset_id??''),maintenanceLabel(r)]).filter(x=>x[0]&&x[1]);
-            if(options.length){asset.type='hidden';const select=document.createElement('select');select.className=asset.className;select.dataset.referenceKey='asset_id';select.required=asset.required;select.innerHTML='<option value="">اختر الأصل...</option>'+options.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');select.value=current;asset.parentElement.appendChild(select);asset.remove();select.addEventListener('change',()=>{const type=refs.assets.find(x=>String(x.id??x.asset_id)===select.value);const assetType=document.querySelector('#recordForm [data-key="asset_type"]');if(type&&assetType){const t=String(type.asset_type||type.category||'').toLowerCase();if(['tank','pump','generator','building'].includes(t))assetType.value=t;}});}
-          }
-          const employeeOptions=refs.employees.map(r=>[String(r.id??r.employee_id??''),maintenanceLabel(r)]).filter(x=>x[0]&&x[1]);
-          ['assigned_to','approved_by'].forEach(key=>{const input=document.querySelector('#recordForm [data-key="'+key+'"]');if(!input||!employeeOptions.length)return;const select=document.createElement('select');select.className=input.className;select.dataset.key=key;select.innerHTML='<option value="">'+(key==='assigned_to'?'اختر الفني/المكلّف':'اختر المعتمد')+'</option>'+employeeOptions.map(([v,l])=>'<option value="'+esc(v)+'">'+esc(l)+'</option>').join('');select.value=String((row&&row[key])??'');input.replaceWith(select);});
-          if(typeof bridge.getMaintenanceRequestContext==='function'){
-            const contextResult=await invoke('getMaintenanceRequestContext',[]);const contextPayload=dataOf(contextResult);const context=Array.isArray(contextPayload)?(contextPayload[0]||{}):(contextPayload&&typeof contextPayload==='object'?contextPayload:{});
-            const station=document.querySelector('#recordForm [data-key="station_id"]');
-            const reporter=document.querySelector('#recordForm [data-key="reported_by"]');
-            if(station&&context.station_id){station.value=context.station_id;station.readOnly=true;}
-            if(reporter&&context.user_name){reporter.value=context.user_name;reporter.readOnly=true;}
-          }
-        }
         function maintenancePhotoList(value){if(Array.isArray(value))return value;try{const parsed=JSON.parse(String(value||'[]'));return Array.isArray(parsed)?parsed:[];}catch(_){return String(value||'').split('|').filter(Boolean).map(uri=>({uri,name:uri.split('/').pop()}));}}
         function renderMaintenancePhotoPreview(key,value){
           const items=maintenancePhotoList(value);maintenancePhotoState[key]=items.slice(0,4);

@@ -1586,8 +1586,6 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
 
         function handleTool(tool) {
             switch (tool) {
-                case 'add': openForm(null); break;
-                case 'tree': setViewMode('tree'); toast('تم تفعيل عرض الشجرة'); break;
                 case 'depreciation': openReport('depreciation'); break;
                 case 'inventory': openReport('detailed'); break;
                 case 'maintenance': openMaintenanceHistory(); break;
