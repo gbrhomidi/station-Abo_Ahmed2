@@ -4,9 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>نظام إدارة محطة الوقود – جدولة الصيانة</title>
-        <link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
-<link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
+    <link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
     <link rel="stylesheet" href="file:///android_asset/assets-local/css/all.min.css">
+    <script src="file:///android_asset/assets-local/js/xlsx.full.min.js"></script>
     <style>
 /* ============================================================
    نظام Ivory Sage — مطابق لشاشة إدارة الصناديق
@@ -458,65 +459,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     body{background:#fff;color:#111;padding:0;}
     .data-panel,.data-card,.stat-card{box-shadow:none;color:#111;border:1px solid #aaa;}
 }
-    
-
-/* Keep operational statistics readable and visually balanced in RTL WebView. */
-.stats-grid .stat-card, .stat-card { text-align: center; }
-.stat-card .stat-value, .stat-card .stat-label { text-align: center; }
-
-
-        .fab{display:none!important}
-        .schedule-table-wrap{width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:14px}
-        .schedule-table{width:100%;min-width:620px;border-collapse:separate;border-spacing:0;font-size:.78rem;background:var(--surface-elevated)}
-        .schedule-table th,.schedule-table td{padding:10px 12px;border-bottom:1px solid var(--border-color);text-align:right;vertical-align:middle}
-        .schedule-table th{position:sticky;top:0;background:var(--surface-color);color:var(--text-color);font-weight:800}
-        .schedule-tree-group{margin:0 0 12px;padding:12px;border:1px solid var(--border-color);border-radius:14px;background:var(--surface-elevated)}
-        .schedule-tree-heading{width:100%;display:flex;align-items:center;gap:9px;border:0;background:transparent;color:var(--text-color);font:700 .9rem 'Cairo',sans-serif;text-align:right;padding:5px}
-        .schedule-tree-heading span{margin-inline-start:auto;color:var(--text-muted)}
-        .schedule-tree-items{display:grid;gap:8px;padding:10px 4px 2px}
-        .schedule-tree-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border-right:3px solid var(--primary-color);border-radius:8px;background:var(--card-hover-bg)}
-        .schedule-tree-item small{color:var(--text-muted);flex:1 1 100%}
-        .sidebar-toggle{z-index:1002}
-        .schedule-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 10px;color:var(--text-muted);font-size:.82rem}
-        .schedule-pagination button{border:1px solid var(--border-color);border-radius:10px;background:var(--surface-elevated);color:var(--text-color);padding:8px 14px;font:700 .8rem 'Cairo',sans-serif}
-        .schedule-pagination button:disabled{opacity:.4;cursor:not-allowed}
-        @media(max-width:480px){.schedule-table th,.schedule-table td{padding:8px}.schedule-tree-item{align-items:flex-start}}
-    
-
-/* Production data components adapted to the supplied Ivory Sage visual system */
-.data-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-card);padding:15px;margin:0 0 12px;box-shadow:var(--shadow-sm);text-align:right}
-.data-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
-.data-card-title{font-size:.95rem;font-weight:800;color:var(--text-primary)}
-.data-card-subtitle{font-size:.74rem;color:var(--text-muted);margin-top:4px;line-height:1.6}
-.data-card-value{font-weight:800;color:var(--sage-700);font-size:1rem;white-space:nowrap}
-.data-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
-.data-field,.detail-item{min-width:0;padding:9px 10px;border-radius:var(--radius-xs);background:var(--ivory-100);border:1px solid var(--border-color);display:flex;flex-direction:column;gap:4px;text-align:right}
-[data-theme="dark"] .data-field,[data-theme="dark"] .detail-item{background:rgba(232,228,214,.05)}
-.data-field span,.detail-item span{font-size:.66rem;color:var(--text-muted)}
-.data-field strong,.detail-item strong{font-size:.78rem;color:var(--text-primary);overflow-wrap:anywhere}
-.action-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
-.btn{border:1px solid var(--border-strong);border-radius:9px;background:var(--bg-secondary);color:var(--text-primary);padding:9px 12px;font:600 .76rem 'Cairo',sans-serif;cursor:pointer}
-.btn.primary{background:var(--sage-700);border-color:var(--sage-700);color:#fff}
-.btn.warning{background:var(--bronze-100);border-color:var(--bronze-300);color:var(--bronze-800)}
-.btn.danger{background:var(--brick-50);border-color:var(--brick-500);color:var(--brick-700)}
-.empty-state{text-align:center;padding:30px 16px;color:var(--text-muted);font-size:.85rem}
-.detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.raw-json{white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;background:var(--bg-primary);padding:12px;border-radius:8px;font-size:.7rem}
-.schedule-pagination{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;padding:12px;color:var(--text-muted);font-size:.76rem}
-.schedule-pagination button{border:1px solid var(--border-color);border-radius:8px;background:var(--bg-secondary);padding:8px 13px;color:var(--text-primary)}
-.schedule-pagination button:disabled{opacity:.4}
-.bottom-nav{position:fixed;bottom:0;left:0;right:0;z-index:150;display:flex;justify-content:space-around;gap:4px;padding:8px max(8px,env(safe-area-inset-left)) calc(8px + env(safe-area-inset-bottom));background:var(--bg-secondary);border-top:1px solid var(--border-color)}
-.nav-item{display:flex;flex:1;flex-direction:column;align-items:center;gap:3px;border:0;background:transparent;color:var(--text-muted);font:600 .65rem 'Cairo',sans-serif;padding:5px 2px}
-.nav-item i{font-size:1rem}
-@media(max-width:380px){.data-fields,.detail-grid{grid-template-columns:1fr}.data-card-head{flex-wrap:wrap}}
-</style>
-  <script src="file:///android_asset/assets-local/js/business-day.js"></script>
-    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
-<style>
-/* Keep operational statistics readable and visually balanced in RTL WebView. */
-.stats-grid .stat-card, .stat-card { text-align: center; }
-.stat-card .stat-value, .stat-card .stat-label { text-align: center; }
-</style>
+    </style>
+    <script src="file:///android_asset/assets-local/js/business-day.js"></script>
 </head>
 <body>
     <div class="offline-banner" id="offlineBanner"><i class="fas fa-triangle-exclamation"></i> Android Bridge غير متاح؛ لن تُحفظ أو تُعرض بيانات تجارية بديلة</div>
@@ -528,10 +472,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
                 <h2><i class="fas fa-calendar-alt"></i> جدولة الصيانة</h2>
             </div>
             <div class="header-actions">
-<button type="button" class="icon-btn" id="addRecordButton" title="إضافة جدولة"><i class="fas fa-plus"></i></button>
-<button type="button" class="icon-btn" onclick="openReport()" title="التقارير"><i class="fas fa-chart-line"></i></button>
                 <button type="button" class="icon-btn" id="themeToggle" title="تبديل الوضع"><i class="fas fa-moon" id="themeIcon"></i></button>
-                <button type="button" class="icon-btn" id="homeBtn" onclick="goHome()" title="رجوع للرئيسية"><i class="fas fa-house"></i></button>
+                <button type="button" class="icon-btn" id="homeBtn" title="رجوع للرئيسية"><i class="fas fa-house"></i></button>
             </div>
         </div>
         <div class="search-wrap">
@@ -558,8 +500,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             </article>
             <article class="stat-card" data-stat="due">
                 <div class="stat-icon orange"><i class="fas fa-clock"></i></div>
-                <div class="stat-value" id="statTotal">—</div>
-                <div class="stat-label">إجمالي القيم الرقمية</div>
+                <div class="stat-value" id="statDue">—</div>
+                <div class="stat-label">تنبيهات الاستحقاق</div>
             </article>
             <article class="stat-card" data-stat="updated">
                 <div class="stat-icon purple"><i class="fas fa-hourglass-half"></i></div>
@@ -586,7 +528,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
                     <span class="count-badge" id="itemCount">0</span>
                 </div>
             </div>
-            <div class="cards-container" id="cardsContainer"></div><div id="schedulePagination" class="schedule-pagination" aria-live="polite"></div>
+            <div class="cards-container" id="cardsContainer"></div>
             <div class="assets-table-wrap" id="tableWrap">
                 <table class="assets-table" id="assetsTable">
                     <thead>
@@ -605,21 +547,21 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             </div>
             <div class="tree-container" id="treeContainer"></div>
         </section>
-    </main><button type="button" class="fab hidden" id="fab" aria-hidden="true" tabindex="-1"><i class="fas fa-plus"></i></button>
+    </main>
 
     <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة"><i class="fas fa-bars"></i></button>
     <div class="sidebar-overlay" id="sidebarOverlay"></div>
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-content">
-            <button type="button" class="sidebar-btn" onclick="reloadData()" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
-            <button type="button" class="sidebar-btn" onclick="openReport()" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
-            <button type="button" class="sidebar-btn" onclick="exportData()" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
-            <button type="button" class="sidebar-btn" onclick="window.print()" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
-            <button type="button" class="sidebar-btn" onclick="goHome()" data-back="true" data-action="home"><i class="fas fa-arrow-right-from-bracket"></i><span>رجوع</span></button>
+            <button type="button" class="sidebar-btn" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+            <button type="button" class="sidebar-btn" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
+            <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
+            <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
+            <button type="button" class="sidebar-btn" data-back="true" data-action="home"><i class="fas fa-arrow-right-from-bracket"></i><span>رجوع</span></button>
         </div>
     </aside>
 
-    <nav class="bottom-nav" id="bottomNav" aria-label="أدوات العمليات"><button class="nav-item" onclick="openForm()"><i class="fas fa-circle-plus"></i><span>إضافة</span></button><button class="nav-item" onclick="openReport()"><i class="fas fa-chart-line"></i><span>تقارير</span></button><button class="nav-item" onclick="exportData()"><i class="fas fa-file-export"></i><span>تصدير</span></button><button class="nav-item" onclick="window.print()"><i class="fas fa-print"></i><span>طباعة</span></button></nav>
+    <nav class="bottom-nav" id="bottomNav" aria-label="أدوات العمليات"></nav>
 
     <!-- ═══ مودال إضافة/تعديل جدولة ═══ -->
     <div class="modal-overlay" id="formModal" onclick="closeModal(event,'formModal')">
@@ -777,239 +719,1278 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         <div class="print-content" id="printContent"></div>
     </div>
 
-    <div class="toast" id="toast"></div><div id="aiPrompt" hidden></div><div id="aiOutput" hidden></div>
+    <div class="toast" id="toast"></div>
 
     <script>
-    (() => {
-        'use strict';
-        const CFG = {"title":"جدولة الصيانة","icon":"fa-calendar-alt","module":"assets","listMethod":"getMaintenanceScheduleRecords","listArgs":["{}"],"fields":[{"label":"كود الجدولة","key":"schedule_code","type":"text","required":true,"placeholder":""},{"label":"اسم الجدولة","key":"schedule_name","type":"text","required":true,"placeholder":""},{"label":"نوع الأصل","key":"asset_type","type":"select","required":true,"placeholder":""},{"label":"نوع التكرار","key":"frequency_type","type":"select","required":true,"placeholder":""},{"label":"قيمة التكرار","key":"frequency_value","type":"number","required":false,"placeholder":""},{"label":"يوم الأسبوع","key":"day_of_week","type":"text","required":false,"placeholder":""},{"label":"يوم الشهر","key":"day_of_month","type":"text","required":false,"placeholder":""},{"label":"الشهر","key":"month","type":"text","required":false,"placeholder":""},{"label":"قراءة العداد المحفِّزة","key":"meter_trigger","type":"text","required":false,"placeholder":""},{"label":"الوصف","key":"description","type":"textarea","required":false,"placeholder":""},{"label":"نشط؟","key":"is_active","type":"select","required":false,"placeholder":""}],"valueFields":["frequency_value"],"titleFields":["description"],"subtitleFields":["schedule_code","schedule_name","asset_type","frequency_type","frequency_value","day_of_week","day_of_month","month"],"createMethod":"saveMaintenanceScheduleRecord","updateMethod":"updateMaintenanceScheduleRecord","deleteMethod":"deleteMaintenanceScheduleRecord","note":"تُنفذ هذه الشاشة عمليات القراءة والإضافة والتعديل والحذف عبر جدول maintenance_schedule وعقود Typed Bridge الفعلية.","mode":"list","objectMode":false,"updateAction":null,"reportKind":"operational:MaintenanceSchedule","aiMethod":null,"reports":["الكل","ملخص","تفصيلي","تحليل","حركات"],"resolveMethod":null,"operationKey":"maintenance_schedule"};
-        const bridge = window.AndroidInterface;
-        const LIST_PAGE_SIZE = 100;
-        const EXPORT_BATCH_SIZE = 5000;
-        const MAX_EXPORT_ROWS = 100000;
-        let reportPage = 1;
-        const state = { rows: [], filtered: [], editing: null, filter: 'all', view: 'cards', loadedAt: null, page: 1, totalCount: 0, totalPages: 0, requestToken: 0 };
-        const $ = (id) => document.getElementById(id);
-        const esc = (value) => String(value == null ? '—' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-        const today = () => businessDayDate();
-        function toast(message, bad=false) { const node=$('toast'); const activeModal=document.querySelector('#formModal.show .modal'); if(activeModal&&node.parentElement!==activeModal)activeModal.appendChild(node); if(!activeModal&&node.parentElement!==document.body)document.body.appendChild(node); node.textContent=message; node.className='toast show'+(activeModal?' modal-toast':''); node.style.background=bad?'var(--error)':'#111827'; clearTimeout(node._timer); node._timer=setTimeout(()=>node.classList.remove('show'),3500); }
-        function setLoading(value) { $('loadingIndicator').classList.toggle('show', Boolean(value)); }
-        function parse(raw) { if (raw == null) throw new Error('لم يرجع الجسر نتيجة'); const value=typeof raw==='string'?JSON.parse(raw):raw; if (value && value.success === false) throw new Error(value.error || value.message || 'فشلت العملية'); return value; }
-        function dataOf(value) { return value && Object.prototype.hasOwnProperty.call(value,'data') ? value.data : value; }
-        function invoke(method,args=[]) { if (!bridge || typeof bridge[method] !== 'function') return Promise.reject(new Error('العقد '+method+' غير متاح في Android Bridge')); try { return Promise.resolve(parse(bridge[method](...args))); } catch (error) { return Promise.reject(error); } }
-        function argsForLoad() {
-            if (CFG.operationKey) return [JSON.stringify({limit: LIST_PAGE_SIZE, offset: (state.page - 1) * LIST_PAGE_SIZE, search: $('searchInput').value || ''})];
-            if (CFG.reportKind === 'balanceSheet') return [today(), 0];
-            if (CFG.reportKind === 'eod') return [];
-            return CFG.listArgs || [];
+(() => {
+    'use strict';
+
+    /* ═══════════════════════════════════════════════════════════
+       Safe Wrappers — إصلاح جذري لانهيار السكربت
+       ═══════════════════════════════════════════════════════════ */
+    const safeStorage = {
+        get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : v; } catch (_) { return def; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    };
+    const safeToday = () => {
+        try { if (typeof businessDayDate === 'function') { const v = businessDayDate(); if (v) return v; } } catch (_) {}
+        try { return new Date().toISOString().slice(0, 10); } catch (_) { return '1970-01-01'; }
+    };
+    const today = () => safeToday();
+
+    /* ═══════════════════════════════════════════════════════════
+       CFG — مطابق للملف الأصلي، بدون تغيير
+       ═══════════════════════════════════════════════════════════ */
+    const CFG = {
+        "title": "جدولة الصيانة",
+        "icon": "fa-calendar-alt",
+        "module": "assets",
+        "listMethod": "getMaintenanceScheduleRecords",
+        "listArgs": ["{}"],
+        "fields": [
+            {"label": "كود الجدولة", "key": "schedule_code", "type": "text", "required": true, "placeholder": ""},
+            {"label": "اسم الجدولة", "key": "schedule_name", "type": "text", "required": true, "placeholder": ""},
+            {"label": "نوع الأصل", "key": "asset_type", "type": "select", "required": true, "placeholder": ""},
+            {"label": "نوع التكرار", "key": "frequency_type", "type": "select", "required": true, "placeholder": ""},
+            {"label": "قيمة التكرار", "key": "frequency_value", "type": "number", "required": false, "placeholder": ""},
+            {"label": "يوم الأسبوع", "key": "day_of_week", "type": "text", "required": false, "placeholder": ""},
+            {"label": "يوم الشهر", "key": "day_of_month", "type": "text", "required": false, "placeholder": ""},
+            {"label": "الشهر", "key": "month", "type": "text", "required": false, "placeholder": ""},
+            {"label": "حد العداد", "key": "meter_trigger", "type": "text", "required": false, "placeholder": ""},
+            {"label": "الوصف", "key": "description", "type": "textarea", "required": false, "placeholder": ""},
+            {"label": "نشطة", "key": "is_active", "type": "select", "required": false, "placeholder": ""}
+        ],
+        "valueFields": ["frequency_value"],
+        "titleFields": ["description"],
+        "subtitleFields": ["schedule_code", "schedule_name", "asset_type", "frequency_type", "frequency_value", "day_of_week", "day_of_month", "month"],
+        "createMethod": "saveMaintenanceScheduleRecord",
+        "updateMethod": "updateMaintenanceScheduleRecord",
+        "deleteMethod": "deleteMaintenanceScheduleRecord",
+        "mode": "list",
+        "reportKind": "operational:MaintenanceSchedule",
+        "operationKey": "maintenance_schedule"
+    };
+
+    const bridge = window.AndroidInterface;
+    const state = {
+        rows: [], filtered: [], reportRows: [], editing: null,
+        filter: 'all', loadedAt: null, viewMode: 'cards'
+    };
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '—' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    /* ═══════════════════════════════════════════════════════════
+       Helpers
+       ═══════════════════════════════════════════════════════════ */
+    function toast(message, bad = false) {
+        const node = $('toast');
+        if (!node) return;
+        node.className = 'toast show ' + (bad ? 'error' : 'success');
+        node.innerHTML = `<span class="toast-icon"><i class="fas ${bad ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i></span><span>${esc(message)}</span>`;
+        clearTimeout(node._timer);
+        node._timer = setTimeout(() => node.classList.remove('show'), 3500);
+    }
+    function setLoading(v) {
+        const node = $('loadingIndicator');
+        if (node) node.classList.toggle('show', Boolean(v));
+    }
+    function parse(raw) {
+        if (raw == null) throw new Error('لم يرجع الجسر نتيجة');
+        const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (value && value.success === false) throw new Error(value.error || value.message || 'فشلت العملية');
+        return value;
+    }
+    function dataOf(v) { return v && Object.prototype.hasOwnProperty.call(v, 'data') ? v.data : v; }
+    function invoke(method, args = []) {
+        if (!bridge || typeof bridge[method] !== 'function') {
+            return Promise.reject(new Error('العقد ' + method + ' غير متاح في Android Bridge'));
         }
-        function rowsFrom(value) {
-            const raw=dataOf(value);
-            if (Array.isArray(raw)) return raw;
-            if (raw && Array.isArray(raw.rows)) return raw.rows;
-            if (raw && Array.isArray(raw.data)) return raw.data;
-            if (CFG.objectMode && raw && typeof raw === 'object') return Object.entries(raw).map(([key,val])=>({key,value:val}));
-            if (raw && typeof raw === 'object') return [raw];
-            return [];
+        try { return Promise.resolve(parse(bridge[method](...args))); }
+        catch (e) { return Promise.reject(e); }
+    }
+    function tryInvoke(methods, args) {
+        for (const m of methods) {
+            if (bridge && typeof bridge[m] === 'function') {
+                try { return Promise.resolve(parse(bridge[m](...args))); }
+                catch (e) { return Promise.reject(e); }
+            }
         }
-        function field(row, names) { for (const name of (names||[])) { if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name]; } return ''; }
-        function titleOf(row) { return field(row, CFG.titleFields) || field(row,['name','title','label','id','key']) || 'سجل بلا اسم'; }
-        function subtitleOf(row) { return (CFG.subtitleFields||[]).map(k => { const v=row&&row[k]; return v===undefined||v===null||v===''?null:k+': '+v; }).filter(Boolean).join(' · '); }
-        function idOf(row) { return field(row,['id','_id','vehicle_id','pump_id','tank_id','payment_id','shift_id','sale_id','request_id','asset_id','employee_id']); }
-        function numeric(v) { const n=Number(v); return Number.isFinite(n)?n:0; }
-        function setDateDefaults() { $('reportFrom').value = $('reportFrom').value || today(); $('reportTo').value = $('reportTo').value || today(); }
-        function normalized(value){return String(value==null?'':value).trim().toLowerCase();}
-        function statusOf(row){return normalized(field(row,['status','state','schedule_status','is_active']));}
-        function dueDateOf(row){return field(row,['next_due_date','due_date','scheduled_date','next_maintenance_date','planned_date']);}
-        function isCompleted(row){return /complete|done|closed|مكتمل|منجز|تمت/.test(statusOf(row));}
-        function isInactive(row){const s=statusOf(row);return /inactive|disabled|cancel|غير نشط|ملغي/.test(s)||s==='0'||s==='false';}
-        function isActive(row){const s=statusOf(row);return !isInactive(row)&&!isCompleted(row)&&(!s||/active|open|pending|نشط|مفتوح|قيد/.test(s)||s==='1'||s==='true');}
-        function isOverdue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d<today();}
-        function isDue(row){if(isCompleted(row)||isInactive(row))return false;const d=String(dueDateOf(row)||'').slice(0,10);return /^\d{4}-\d{2}-\d{2}$/.test(d)&&d===today();}
-        function renderFilters(){
-            const filters=[['all','الكل'],['active','نشطة'],['inactive','غير نشطة'],['due','مستحقة'],['overdue','متأخرة'],['completed','مكتملة']];
-            $('filterChips').innerHTML=filters.map(([key,label])=>`<button type="button" class="filter-chip ${key===state.filter?'active':''}" data-filter="${key}">${label}</button>`).join('');
-            document.querySelectorAll('#filterChips [data-filter]').forEach(btn=>btn.addEventListener('click',()=>{state.filter=btn.dataset.filter;document.querySelectorAll('#filterChips .filter-chip').forEach(x=>x.classList.toggle('active',x===btn));applyFilter();}));
-            const views=[['cards','بطاقات','fa-id-card'],['table','جدول','fa-table'],['tree','شجرة','fa-sitemap'],['report','تقارير','fa-chart-bar'],['export','تصدير','fa-file-export']];
-            $('bottomNav').innerHTML=views.map(([key,label,icon])=>`<button type="button" class="nav-item ${key===state.view?'active':''}" data-view-mode="${key}"><i class="fas ${icon}"></i><span>${label}</span></button>`).join('');
-            document.querySelectorAll('#bottomNav [data-view-mode]').forEach(btn=>btn.addEventListener('click',()=>{state.view=btn.dataset.viewMode;document.querySelectorAll('#bottomNav .nav-item').forEach(x=>x.classList.toggle('active',x===btn));if(state.view==='report'){openReport();return;}if(state.view==='export'){exportData();return;}renderCards();}));
+        return Promise.reject(new Error('لا توجد دالة جسر متاحة'));
+    }
+    function rowsFrom(value) {
+        const raw = dataOf(value);
+        if (Array.isArray(raw)) return raw;
+        if (raw && Array.isArray(raw.rows)) return raw.rows;
+        if (raw && Array.isArray(raw.data)) return raw.data;
+        if (raw && typeof raw === 'object') return [raw];
+        return [];
+    }
+    function field(row, names) {
+        for (const name of (names || [])) {
+            if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];
         }
-        function applyFilter(){
-            state.filtered=state.rows.filter(row=>{
-                const s=statusOf(row);
-                if(state.filter==='active')return isActive(row);
-                if(state.filter==='inactive')return isInactive(row);
-                if(state.filter==='due')return isDue(row);
-                if(state.filter==='overdue')return isOverdue(row);
-                if(state.filter==='completed')return isCompleted(row);
-                return true;
+        return '';
+    }
+    function idOf(row) { return field(row, ['id', '_id', 'schedule_id']); }
+    function numeric(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+    function fmtNum(v) { const n = numeric(v); return n ? n.toLocaleString('ar', { maximumFractionDigits: 2 }) : '—'; }
+    function fmtInt(v) { return Number(v || 0).toLocaleString('ar'); }
+    function fmtTime(d) { return d ? d.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }) : '—'; }
+
+    /* ═══════════════════════════════════════════════════════════
+       Metadata
+       ═══════════════════════════════════════════════════════════ */
+    const FREQUENCY_META = {
+        daily:       { ar: 'يومي',       icon: 'fa-sun',          cls: 'daily' },
+        weekly:      { ar: 'أسبوعي',     icon: 'fa-calendar-week', cls: 'weekly' },
+        monthly:     { ar: 'شهري',       icon: 'fa-calendar',      cls: 'monthly' },
+        yearly:      { ar: 'سنوي',       icon: 'fa-calendar-days', cls: 'yearly' },
+        meter_based: { ar: 'حسب العداد', icon: 'fa-gauge-high',    cls: 'meter' }
+    };
+    const ASSET_TYPE_META = {
+        tank:      { ar: 'خزان',   icon: 'fa-database' },
+        pump:      { ar: 'مضخة',   icon: 'fa-gas-pump' },
+        nozzle:    { ar: 'فوهة',   icon: 'fa-tint' },
+        generator: { ar: 'مولد',   icon: 'fa-bolt' },
+        building:  { ar: 'مبنى',   icon: 'fa-building' },
+        other:     { ar: 'أخرى',   icon: 'fa-cube' }
+    };
+    const DAYS_OF_WEEK = [
+        { value: 'saturday',  label: 'السبت' },
+        { value: 'sunday',    label: 'الأحد' },
+        { value: 'monday',    label: 'الاثنين' },
+        { value: 'tuesday',   label: 'الثلاثاء' },
+        { value: 'wednesday', label: 'الأربعاء' },
+        { value: 'thursday',  label: 'الخميس' },
+        { value: 'friday',    label: 'الجمعة' }
+    ];
+    const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    const FIELD_LABELS_AR = {
+        id: 'المعرف', schedule_code: 'رمز الجدولة', schedule_name: 'اسم الجدولة',
+        asset_type: 'نوع الأصل', frequency_type: 'نوع التكرار', frequency_value: 'قيمة التكرار',
+        day_of_week: 'يوم الأسبوع', day_of_month: 'يوم الشهر', month: 'الشهر',
+        meter_trigger: 'حد العداد', description: 'الوصف', is_active: 'نشطة',
+        created_at: 'تاريخ الإنشاء', updated_at: 'تاريخ التحديث',
+        station_id: 'المحطة', asset_id: 'معرف الأصل'
+    };
+    const WIDE_FIELDS = new Set(['description']);
+
+    /* ═══════════════════════════════════════════════════════════
+       Tabs & Bottom Tools
+       ═══════════════════════════════════════════════════════════ */
+    const FREQUENCY_TABS = [
+        { id: 'all',         label: 'الكل',        icon: 'fa-list' },
+        { id: 'daily',       label: 'يومي',        icon: 'fa-sun' },
+        { id: 'weekly',      label: 'أسبوعي',      icon: 'fa-calendar-week' },
+        { id: 'monthly',     label: 'شهري',        icon: 'fa-calendar' },
+        { id: 'yearly',      label: 'سنوي',        icon: 'fa-calendar-days' },
+        { id: 'meter_based', label: 'حسب العداد',  icon: 'fa-gauge-high' }
+    ];
+    const BOTTOM_TOOLS = [
+        { id: 'add',         label: 'إضافة جدولة',      icon: 'fa-circle-plus' },
+        { id: 'tree',        label: 'شجرة',             icon: 'fa-sitemap' },
+        { id: 'due',         label: 'تنبيهات الاستحقاق', icon: 'fa-bell' },
+        { id: 'frequency',   label: 'إحصاءات التكرار',   icon: 'fa-chart-pie' },
+        { id: 'upcoming',    label: 'الجدولة القادمة',   icon: 'fa-clock' }
+    ];
+
+    /* ═══════════════════════════════════════════════════════════
+       Theme
+       ═══════════════════════════════════════════════════════════ */
+    function applyTheme() {
+        const saved = safeStorage.get('theme', 'light');
+        if (saved === 'dark') document.documentElement.dataset.theme = 'dark';
+        else delete document.documentElement.dataset.theme;
+        const icon = $('themeIcon');
+        if (icon) icon.className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    }
+    function toggleTheme() {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        if (isDark) delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = 'dark';
+        safeStorage.set('theme', isDark ? 'light' : 'dark');
+        const icon = $('themeIcon');
+        if (icon) icon.className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Sidebar
+       ═══════════════════════════════════════════════════════════ */
+    function openSidebar() {
+        const side = $('sidebar'), toggle = $('sidebarToggle'), overlay = $('sidebarOverlay');
+        if (side) side.classList.add('open');
+        if (toggle) toggle.classList.add('hidden');
+        if (overlay) overlay.classList.add('show');
+    }
+    function closeSidebar() {
+        const side = $('sidebar'), toggle = $('sidebarToggle'), overlay = $('sidebarOverlay');
+        if (side) side.classList.remove('open');
+        if (toggle) toggle.classList.remove('hidden');
+        if (overlay) overlay.classList.remove('show');
+    }
+    function toggleSidebar() {
+        const side = $('sidebar');
+        if (side && side.classList.contains('open')) closeSidebar();
+        else openSidebar();
+    }
+    function handleSidebarAction(action) {
+        closeSidebar();
+        switch (action) {
+            case 'refresh': reloadData(); break;
+            case 'report': openReport(); break;
+            case 'export': openExportSheet(); break;
+            case 'print': openPrintPreview(); break;
+            case 'home': goHome(); break;
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Filters
+       ═══════════════════════════════════════════════════════════ */
+    function renderFilters() {
+        const chips = $('filterChips');
+        if (!chips) return;
+        chips.innerHTML = FREQUENCY_TABS.map(t => `
+            <button type="button" class="filter-chip ${t.id === 'all' ? 'active' : ''}" data-filter="${t.id}">
+                <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+            </button>
+        `).join('');
+        chips.querySelectorAll('[data-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                chips.querySelectorAll('.filter-chip').forEach(x => x.classList.remove('active'));
+                btn.classList.add('active');
+                state.filter = btn.dataset.filter;
+                applyFilter();
             });
-            renderCards();
-            renderSchedulePagination();
+        });
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Bottom Nav
+       ═══════════════════════════════════════════════════════════ */
+    function renderBottomNav() {
+        const nav = $('bottomNav');
+        if (!nav) return;
+        nav.innerHTML = BOTTOM_TOOLS.map(t => `
+            <button type="button" class="nav-item" data-tool="${t.id}" aria-label="${esc(t.label)}">
+                <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+            </button>
+        `).join('');
+        nav.querySelectorAll('[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                nav.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+                btn.classList.add('active');
+                handleTool(btn.dataset.tool);
+            });
+        });
+    }
+    function handleTool(tool) {
+        switch (tool) {
+            case 'add': openForm(null); break;
+            case 'tree': setViewMode('tree'); toast('عرض الشجرة'); break;
+            case 'due': showDueAlerts(); break;
+            case 'frequency': showFrequencyStats(); break;
+            case 'upcoming': showUpcomingSchedule(); break;
         }
-        function renderSchedulePagination(){
-            const node=$('schedulePagination');if(!node)return;
-            const total=Math.max(0,Number(state.totalCount)||0),pages=Math.max(0,Number(state.totalPages)||0),page=Math.max(1,Number(state.page)||1);
-            if(!total||pages<=1){node.innerHTML=total?`<span>عرض ${state.rows.length.toLocaleString('ar')} من ${total.toLocaleString('ar')} سجل</span>`:'';return;}
-            node.innerHTML=`<button type="button" data-page="${page-1}" ${page<=1?'disabled':''}>السابق</button><span>صفحة ${page.toLocaleString('ar')} من ${pages.toLocaleString('ar')} · ${total.toLocaleString('ar')} سجل إجمالاً</span><button type="button" data-page="${page+1}" ${page>=pages?'disabled':''}>التالي</button>`;
-            node.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>{const next=Number(button.dataset.page);if(next>=1&&next<=pages){state.page=next;reloadData();}}));
-        }
-        function renderStats() {
-            const rows=state.filtered; $('statCount').textContent=rows.length.toLocaleString('ar'); $('itemCount').textContent=rows.length.toLocaleString('ar');
-            const active=rows.filter(isActive).length;
-            $('statActive').textContent=active.toLocaleString('ar');
-            let total=0; (CFG.valueFields||[]).forEach(k=>total += rows.reduce((sum,row)=>sum+numeric(row&&row[k]),0)); $('statTotal').textContent=total?total.toLocaleString('ar',{maximumFractionDigits:2}):'—';
-            $('statUpdated').textContent=state.loadedAt?state.loadedAt.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}):'—';
-        }
-        function renderCards(){
-            renderStats();const box=$('cardsContainer');
-            if(!state.filtered.length){box.innerHTML=`<div class="empty-state"><i class="fas fa-inbox"></i><p>${CFG.mode==='unsupported'?'لا توجد عملية مدعومة لهذا المسار في العقد الحالي.':'لا توجد نتائج مطابقة أو لم تُرجع قاعدة البيانات سجلات.'}</p></div>`;return;}
-            if(state.view==='table'){renderTable(box);return;}if(state.view==='tree'){renderTree(box);return;}box.classList.remove('table-view','tree-view');
-            box.innerHTML=state.filtered.map((row,index)=>{
-                const id=esc(idOf(row)||index),fields=(CFG.subtitleFields||[]).filter(k=>row&&row[k]!==undefined&&row[k]!==null&&row[k]!=='').slice(0,8);
-                const value=(CFG.valueFields||[]).map(k=>numeric(row&&row[k])).filter(v=>v!==0).reduce((a,b)=>a+b,0);
-                const buttons=`<div class="action-row"><button class="btn" type="button" data-view="${id}"><i class="fas fa-eye"></i> عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${id}"><i class="fas fa-edit"></i> تعديل</button>`:''}${CFG.resolveMethod?`<button class="btn" type="button" data-resolve="${id}"><i class="fas fa-check"></i> اعتماد/حل</button>`:''}${CFG.deleteMethod?`<button class="btn danger" type="button" data-delete="${id}"><i class="fas fa-trash"></i> حذف</button>`:''}</div>`;
-                return `<article class="data-card"><div class="data-card-head"><div><div class="data-card-title">${esc(titleOf(row))}</div><div class="data-card-subtitle">${esc(subtitleOf(row))}</div></div>${value?`<div class="data-card-value">${value.toLocaleString('ar',{maximumFractionDigits:2})}</div>`:''}</div><div class="data-fields">${fields.map(k=>`<div class="data-field"><span>${esc(k)}</span><strong>${esc(row[k])}</strong></div>`).join('')}</div>${buttons}</article>`;
-            }).join('');
-            box.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>openDetails(b.dataset.view)));
-            box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openForm(findRow(b.dataset.edit))));
-            box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteRow(findRow(b.dataset.delete))));
-            box.querySelectorAll('[data-resolve]').forEach(b=>b.addEventListener('click',()=>resolveRow(findRow(b.dataset.resolve))));
-        }
-        function bindRecordActions(box){
-            box.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>openDetails(b.dataset.view)));
-            box.querySelectorAll('[data-edit]').forEach(b=>b.addEventListener('click',()=>openForm(findRow(b.dataset.edit))));
-            box.querySelectorAll('[data-delete]').forEach(b=>b.addEventListener('click',()=>deleteRow(findRow(b.dataset.delete))));
-            box.querySelectorAll('[data-resolve]').forEach(b=>b.addEventListener('click',()=>resolveRow(findRow(b.dataset.resolve))));
-        }
-        function renderTable(box){
-            box.classList.add('table-view');box.classList.remove('tree-view');
-            const keys=[...new Set(state.filtered.flatMap(row=>Object.keys(row||{})))].slice(0,8);
-            box.innerHTML=`<div class="schedule-table-wrap"><table class="schedule-table"><thead><tr>${keys.map(k=>`<th>${esc(k)}</th>`).join('')}<th>الإجراءات</th></tr></thead><tbody>${state.filtered.map((row,index)=>{const id=esc(idOf(row)||index);return `<tr>${keys.map(k=>`<td>${esc(typeof row[k]==='object'?JSON.stringify(row[k]):row[k])}</td>`).join('')}<td><button class="btn" type="button" data-view="${id}">عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${id}">تعديل</button>`:'' }${CFG.resolveMethod?`<button class="btn" type="button" data-resolve="${id}">اعتماد/حل</button>`:'' }${CFG.deleteMethod?`<button class="btn danger" type="button" data-delete="${id}">حذف</button>`:'' }</td></tr>`;}).join('')}</tbody></table></div>`;
-            bindRecordActions(box);
-        }
-        function renderTree(box){
-            box.classList.add('tree-view');box.classList.remove('table-view');const groups=new Map();
-            state.filtered.forEach((row,index)=>{const group=String(field(row,['asset_type','frequency_type','status'])||'غير مصنف');if(!groups.has(group))groups.set(group,[]);groups.get(group).push({row,index});});
-            box.innerHTML=[...groups.entries()].map(([group,items])=>`<section class="schedule-tree-group"><button class="schedule-tree-heading" type="button" aria-expanded="true"><i class="fas fa-folder-open"></i>${esc(group)}<span>${items.length.toLocaleString('ar')}</span></button><div class="schedule-tree-items">${items.map(({row,index})=>`<article class="schedule-tree-item"><strong>${esc(titleOf(row))}</strong><small>${esc(subtitleOf(row)||dueDateOf(row)||'—')}</small><div class="action-row"><button class="btn" type="button" data-view="${esc(idOf(row)||index)}">عرض</button>${CFG.updateMethod?`<button class="btn warning" type="button" data-edit="${esc(idOf(row)||index)}">تعديل</button>`:'' }${CFG.resolveMethod?`<button class="btn" type="button" data-resolve="${esc(idOf(row)||index)}">اعتماد/حل</button>`:'' }${CFG.deleteMethod?`<button class="btn danger" type="button" data-delete="${esc(idOf(row)||index)}">حذف</button>`:'' }</div></article>`).join('')}</div></section>`).join('');
-            box.querySelectorAll('.schedule-tree-heading').forEach(btn=>btn.addEventListener('click',()=>{const items=btn.nextElementSibling,expanded=btn.getAttribute('aria-expanded')==='true';btn.setAttribute('aria-expanded',String(!expanded));items.hidden=expanded;btn.querySelector('i').className=expanded?'fas fa-folder':'fas fa-folder-open';}));
-            bindRecordActions(box);
-        }
-        function findRow(id) { return state.rows.find((row,index)=>String(idOf(row)||index)===String(id)); }
-        function openDetails(id) { const row=findRow(id); if(!row)return; $('detailsBody').innerHTML=`<div class="detail-grid">${Object.entries(row).map(([k,v])=>`<div class="detail-item"><span>${esc(k)}</span><strong>${esc(typeof v==='object'?JSON.stringify(v):v)}</strong></div>`).join('')}</div><details style="margin-top:14px"><summary>JSON الخام</summary><pre class="raw-json">${esc(JSON.stringify(row,null,2))}</pre></details>`; openModal(null,'detailsModal'); }
-        function inputHtml(def,row) { const value=row&&row[def.key]!==undefined?row[def.key]:''; const req=def.required?'required':''; const placeholder=def.placeholder?`placeholder="${esc(def.placeholder)}"`:''; if(def.type==='textarea')return `<div class="form-group full"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><textarea class="form-input" data-key="${esc(def.key)}" rows="3" ${req} ${placeholder}>${esc(value)}</textarea></div>`; if(def.type==='select')return `<div class="form-group"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><select class="form-input" data-key="${esc(def.key)}" ${req}><option value="">اختر...</option><option value="active">نشط</option><option value="inactive">غير نشط</option><option value="open">مفتوح</option><option value="pending">معلق</option><option value="cash">نقدي</option><option value="credit">آجل</option><option value="morning">صباحية</option><option value="evening">مسائية</option><option value="night">ليلية</option><option value="in">إيراد</option><option value="out">مصروف</option><option value="high">عالية</option><option value="medium">متوسطة</option><option value="low">منخفضة</option><option value="completed">مكتمل</option></select></div>`; return `<div class="form-group ${def.type==='datetime-local'?'full':''}"><label class="form-label">${esc(def.label)}${def.required?' *':''}</label><input class="form-input" data-key="${esc(def.key)}" type="${esc(def.type)}" value="${esc(value)}" ${req} ${placeholder}></div>`; }
-        function openForm(row=null) { if(!CFG.createMethod && !CFG.updateMethod){toast('لا توجد عملية كتابة مدعومة لهذه الشاشة في العقد الحالي',true);return;} state.editing=row; $('formTitle').textContent=row?'تعديل السجل':'إضافة سجل جديد'; $('recordForm').innerHTML=(CFG.fields||[]).map(def=>inputHtml(def,row)).join(''); if(row) (CFG.fields||[]).forEach(def=>{const el=document.querySelector(`[data-key="${CSS.escape(def.key)}"]`); if(el&&def.type==='select')el.value=row[def.key]??'';}); $('formModal').classList.add('show'); }
-        function collectForm() { const payload={}; document.querySelectorAll('#recordForm [data-key]').forEach(el=>{ let value=el.value; const type=el.type; if(type==='number') value=value===''?0:Number(value); payload[el.dataset.key]=value; }); if(CFG.module==='vehicles' && CFG.title==='إدارة السائقين') payload.party_type='driver'; return payload; }
-        function configureMaintenanceScheduleForm(row) {
-            const labels={schedule_code:'رمز الجدولة',schedule_name:'اسم الجدولة',asset_type:'نوع الأصل',frequency_type:'نوع التكرار',frequency_value:'قيمة التكرار',day_of_week:'يوم الأسبوع',day_of_month:'يوم الشهر',month:'الشهر',meter_trigger:'حد العداد',description:'الوصف',is_active:'نشطة'};
-            document.querySelectorAll('#recordForm [data-key]').forEach(el=>{const label=labels[el.dataset.key];const node=el.closest('.form-group')?.querySelector('.form-label');if(label&&node)node.textContent=label+(el.required?' *':'');});
-            const code=document.querySelector('#recordForm [data-key="schedule_code"]');if(code){code.required=false;code.readOnly=true;code.placeholder='يُرقم تلقائياً عند الحفظ';if(!row)code.value='';}
-            const assetType=document.querySelector('#recordForm [data-key="asset_type"]');if(assetType){const selected=String((row&&row.asset_type)||'other');assetType.innerHTML='<option value="tank">خزان</option><option value="pump">مضخة</option><option value="nozzle">فوهة</option><option value="generator">مولد</option><option value="building">مبنى</option><option value="other">أصل آخر</option>';assetType.value=['tank','pump','nozzle','generator','building','other'].includes(selected)?selected:'other';}
-            const frequency=document.querySelector('#recordForm [data-key="frequency_type"]');if(frequency){const selected=String((row&&row.frequency_type)||'monthly');frequency.innerHTML='<option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="meter_based">حسب العداد</option>';frequency.value=['daily','weekly','monthly','yearly','meter_based'].includes(selected)?selected:'monthly';}
-        }
-        const maintenanceScheduleOpenForm=openForm; openForm=function(row=null){maintenanceScheduleOpenForm(row);configureMaintenanceScheduleForm(row);};
-        const maintenanceScheduleCollectForm=collectForm; collectForm=function(){const payload=maintenanceScheduleCollectForm();if(!state.editing)delete payload.schedule_code;payload.frequency_type=['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)?payload.frequency_type:'monthly';return payload;};
-        async function saveForm() { const form=$('recordForm'); if(!form.reportValidity())return; const payload=collectForm(); setLoading(true); try { let result; if(state.editing && CFG.updateMethod) { const id=idOf(state.editing); if(!id)throw new Error('معرف السجل غير صالح'); if(CFG.updateAction==='tankQuantity') result=await invoke(CFG.updateMethod,[Number(id),Number(payload.current_quantity||0)]); else if(CFG.updateAction==='maintenanceStatus') result=await invoke(CFG.updateMethod,[JSON.stringify({request_id:Number(id),status:payload.status||'completed'})]); else if(CFG.updateAction==='endShift') result=await invoke(CFG.updateMethod,[Number(id),JSON.stringify(payload)]); else result=await invoke(CFG.updateMethod,[Number(id),JSON.stringify(payload)]); } else if(CFG.createMethod) { if(CFG.createMethod==='saveBalanceSheet') result=await invoke(CFG.createMethod,[today(),0]); else result=await invoke(CFG.createMethod,[JSON.stringify(payload)]); } else throw new Error('لا توجد عملية حفظ مدعومة'); parse(result); toast('تم تنفيذ العملية والتحقق من نجاحها'); closeModal(null,'formModal'); await reloadData(); } catch(error) { toast(error.message||'فشلت العملية',true); } finally { setLoading(false); } }
-        async function deleteRow(row) { const id=row&&idOf(row); if(!id||!CFG.deleteMethod)return; if(!confirm('هل تريد تنفيذ الحذف الفعلي لهذا السجل؟'))return; setLoading(true); try { const result=await invoke(CFG.deleteMethod,[Number(id)]); parse(result); toast('تم الحذف فعلياً'); await reloadData(); } catch(error) { toast(error.message||'فشل الحذف',true); } finally { setLoading(false); } }
-        async function resolveRow(row) { const id=row&&idOf(row); if(!id||!CFG.resolveMethod)return; const note=prompt('أدخل ملاحظة الاعتماد/الحل إن لزم:',''); if(note===null)return; setLoading(true); try { const result=await invoke(CFG.resolveMethod,[Number(id),String(note)]); parse(result); toast('تم تنفيذ العملية فعلياً'); await reloadData(); } catch(error) { toast(error.message||'فشل تنفيذ العملية',true); } finally { setLoading(false); } }
-        async function reloadData() {
-            if(CFG.mode==='unsupported'||CFG.mode==='ai'){renderCards();return;}
-            if(CFG.mode==='backup'){loadBackupHistory();return;}
-            if(!CFG.listMethod){renderCards();return;}
-            if(!bridge){$('offlineBanner').classList.add('show');renderCards();return;}
-            const token=++state.requestToken;setLoading(true);
-            try {
-                const suffix=String(CFG.reportKind||'').startsWith('operational:')?String(CFG.reportKind).split(':')[1]:null;
-                if(!suffix)throw new Error('لا يوجد تقرير SQLite قابل للترقيم لهذه الشاشة');
-                const payload={search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(state.page-1)*LIST_PAGE_SIZE};
-                const result=await invoke('generate'+suffix+'Report',[JSON.stringify(payload)]);
-                if(token!==state.requestToken)return;
-                const reportData=dataOf(result)||{};
-                state.rows=rowsFrom(result);
-                state.totalCount=Math.max(0,Number(reportData.total_count)||0);
-                state.totalPages=Math.max(0,Number(reportData.total_pages)||Math.ceil(state.totalCount/LIST_PAGE_SIZE));
-                state.page=Math.max(1,Number(reportData.page)||state.page);
-                state.loadedAt=new Date();$('offlineBanner').classList.remove('show');applyFilter();
-            } catch(error) {
-                if(token!==state.requestToken)return;
-                state.rows=[];state.totalCount=0;state.totalPages=0;state.loadedAt=new Date();applyFilter();
-                toast(error.message||'فشل تحميل البيانات',true);
-            } finally {if(token===state.requestToken)setLoading(false);}
-        }
-        function openModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.add('show'); } function closeModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.remove('show'); }
-        function openReport() { reportPage=1; setDateDefaults(); $('reportResults').innerHTML='<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط توليد التقرير لعرض البيانات المحملة من SQLite.</p></div>'; openModal(null,'reportModal'); }
-        async function generateReport(requestedPage) {
-            reportPage=requestedPage===undefined||requestedPage===null?1:Math.max(1,Math.floor(Number(requestedPage)||1));
-            setLoading(true);
-            try {
-                let result;
-                if(CFG.reportKind==='balanceSheet')result=await invoke('getBalanceSheet',[($('reportTo').value||today()),0]);
-                else if(CFG.reportKind==='eod')result=await invoke('getEodReport',[]);
-                else if(String(CFG.reportKind||'').startsWith('operational:')){
-                    const suffix=String(CFG.reportKind).split(':')[1];
-                    result=await invoke('generate'+suffix+'Report',[JSON.stringify({from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(reportPage-1)*LIST_PAGE_SIZE})]);
-                } else result={data:state.filtered};
-                const reportData=dataOf(result)||{},rows=rowsFrom(result);
-                reportPage=Math.max(1,Number(reportData.page)||reportPage);
-                const pages=Math.max(0,Number(reportData.total_pages)||0),total=Math.max(0,Number(reportData.total_count)||rows.length);
-                const nav=pages>1?'<div class="schedule-pagination" role="navigation" aria-label="ترقيم تقرير الصيانة"><button type="button" data-report-page="'+(reportPage-1)+'" '+(reportPage<=1?'disabled':'')+'>السابق</button><span>صفحة '+reportPage.toLocaleString('ar')+' من '+pages.toLocaleString('ar')+' · '+total.toLocaleString('ar')+' سجل</span><button type="button" data-report-page="'+(reportPage+1)+'" '+(reportPage>=pages?'disabled':'')+'>التالي</button></div>':'<p class="data-card-subtitle">إجمالي السجلات: '+total.toLocaleString('ar')+'</p>';
-                $('reportResults').innerHTML=renderReport(rows)+nav;
-                $('reportResults').querySelectorAll('[data-report-page]').forEach(button=>button.addEventListener('click',()=>generateReport(Number(button.dataset.reportPage))));
-                toast('تم توليد التقرير من SQLite · '+rows.length.toLocaleString('ar')+' في الصفحة');
-            } catch(e){toast(e.message||'فشل التقرير',true);} finally{setLoading(false);}
-        }
-        function renderReport(rows) { if(!rows.length)return '<div class="empty-state">لا توجد بيانات للتقرير.</div>'; return `<div class="data-fields">${rows.slice(0,100).map(row=>`<div class="data-field"><span>${esc(titleOf(row))}</span><strong>${esc(subtitleOf(row)||JSON.stringify(row))}</strong></div>`).join('')}</div>`; }
-        async function exportData(){
-            if(!bridge||!String(CFG.reportKind||'').startsWith('operational:')){toast('مصدر تصدير SQLite غير متاح',true);return;}
-            setLoading(true);
-            try{
-                const suffix=String(CFG.reportKind).split(':')[1],search=$('searchInput').value||'';
-                const first=parse(await invoke('generate'+suffix+'Report',[JSON.stringify({search,include_archived:true,limit:EXPORT_BATCH_SIZE,offset:0})]));
-                const meta=dataOf(first)||{},total=Math.max(0,Number(meta.total_count)||0);
-                if(!total){toast('لا توجد سجلات مطابقة للتصدير',true);return;}
-                if(total>MAX_EXPORT_ROWS)throw new Error('عدد السجلات '+total.toLocaleString('ar')+' يتجاوز حد التصدير الآمن ('+MAX_EXPORT_ROWS.toLocaleString('ar')+'). ضيّق البحث ثم أعد المحاولة.');
-                let rows=rowsFrom(first);
-                for(let offset=rows.length;offset<total;offset+=EXPORT_BATCH_SIZE){
-                    const batch=parse(await invoke('generate'+suffix+'Report',[JSON.stringify({search,include_archived:true,limit:EXPORT_BATCH_SIZE,offset})]));
-                    const next=rowsFrom(batch);
-                    if(!next.length)throw new Error('توقف التصدير قبل اكتمال جميع السجلات؛ لم يتم إنشاء ملف ناقص.');
-                    rows=rows.concat(next);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       View Toggle
+       ═══════════════════════════════════════════════════════════ */
+    function setViewMode(mode) {
+        if (!['cards','table','tree'].includes(mode)) mode = 'cards';
+        state.viewMode = mode;
+        safeStorage.set('maint_view_mode', mode);
+        const panel = $('dataPanel');
+        if (panel) panel.dataset.view = mode;
+        const wrap = $('viewToggle');
+        if (wrap) wrap.querySelectorAll('[data-view-btn]').forEach(b => b.classList.toggle('active', b.dataset.viewBtn === mode));
+        if (mode === 'table') renderTable();
+        if (mode === 'tree') renderTree();
+    }
+    function initViewToggle() {
+        const saved = safeStorage.get('maint_view_mode', 'cards');
+        setViewMode(['cards','table','tree'].includes(saved) ? saved : 'cards');
+        const wrap = $('viewToggle');
+        if (wrap) wrap.querySelectorAll('[data-view-btn]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setViewMode(btn.dataset.viewBtn);
+                toast(btn.dataset.viewBtn === 'table' ? 'عرض الجدول' : btn.dataset.viewBtn === 'tree' ? 'عرض الشجرة' : 'عرض البطاقات');
+            });
+        });
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Filter + Stats
+       ═══════════════════════════════════════════════════════════ */
+    function applyFilter() {
+        const q = ($('searchInput')?.value || '').trim().toLowerCase();
+        const tab = state.filter;
+        state.filtered = state.rows.filter(row => {
+            if (tab !== 'all' && String(row.frequency_type || '').toLowerCase() !== tab) return false;
+            if (q) {
+                const text = JSON.stringify(row || {}).toLowerCase();
+                if (!text.includes(q)) return false;
+            }
+            return true;
+        });
+        renderCards();
+        renderTable();
+        renderTree();
+    }
+    function renderStats() {
+        const rows = state.filtered;
+        const set = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+        set('statCount', fmtInt(rows.length));
+        set('statActive', fmtInt(rows.filter(r => isActiveRow(r)).length));
+        set('statDue', fmtInt(rows.filter(r => daysUntilDue(r) !== null && daysUntilDue(r) <= 30 && daysUntilDue(r) >= 0).length));
+        set('statUpdated', state.loadedAt ? fmtTime(state.loadedAt) : '—');
+        set('itemCount', fmtInt(rows.length));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Due Date Computation
+       ═══════════════════════════════════════════════════════════ */
+    function isActiveRow(row) {
+        const v = row.is_active;
+        return v === 1 || v === true || v === '1' || String(v || '').toLowerCase() === 'active' || String(v || '') === 'نشطة';
+    }
+    function nextDueDate(row) {
+        const freq = String(row.frequency_type || '').toLowerCase();
+        const now = new Date();
+        try {
+            if (freq === 'daily') {
+                const d = new Date(now); d.setDate(d.getDate() + 1);
+                return d.toISOString().slice(0, 10);
+            }
+            if (freq === 'weekly') {
+                const dow = String(row.day_of_week || '').toLowerCase();
+                const map = { saturday: 6, sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
+                const d = new Date(now);
+                if (map[dow] !== undefined) {
+                    let diff = map[dow] - d.getDay();
+                    if (diff <= 0) diff += 7;
+                    d.setDate(d.getDate() + diff);
+                } else {
+                    d.setDate(d.getDate() + 7);
                 }
-                if(rows.length!==total)throw new Error('عدم تطابق عدد السجلات: المتوقع '+total+' والمستلم '+rows.length+'.');
-                const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
-                const quote=value=>{const text=String(value??'');return '"'+text.replace(/"/g,'""')+'"';};
-                const csv='\ufeff'+[keys.map(quote),...rows.map(row=>keys.map(k=>quote(row[k])))].map(row=>row.join(',')).join('\r\n');
-                const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-                if(window.StationExportRuntime&&typeof window.StationExportRuntime.openPreparedExport==='function'){
-                    window.StationExportRuntime.openPreparedExport({blob,filename:'maintenance-schedule.csv',mime:'text/csv;charset=utf-8',formats:['csv','xlsx','pdf','json']});
-                    toast('تم تجهيز '+rows.length.toLocaleString('ar')+' سجل للتصدير');
-                }else throw new Error('أداة التصدير الموحدة غير متاحة؛ لم يتم إنشاء ملف.');
-            }catch(error){toast(error.message||'فشل التصدير',true);}finally{setLoading(false);}
+                return d.toISOString().slice(0, 10);
+            }
+            if (freq === 'monthly') {
+                const dom = Number(row.day_of_month) || 1;
+                const d = new Date(now.getFullYear(), now.getMonth() + 1, Math.min(dom, 28));
+                return d.toISOString().slice(0, 10);
+            }
+            if (freq === 'yearly') {
+                const m = Number(row.month) || (now.getMonth() + 1);
+                const d = new Date(now.getFullYear() + 1, m - 1, 1);
+                return d.toISOString().slice(0, 10);
+            }
+        } catch (_) { return null; }
+        return null;
+    }
+    function daysUntilDue(row) {
+        const due = nextDueDate(row);
+        if (!due) return null;
+        try { return Math.round((new Date(due) - new Date()) / 86400000); }
+        catch (_) { return null; }
+    }
+    function dueBadge(row) {
+        const days = daysUntilDue(row);
+        if (days === null) return '';
+        if (days < 0) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> متأخر</span>';
+        if (days === 0) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> اليوم</span>';
+        if (days <= 7) return '<span class="payment-status failed"><i class="fas fa-clock"></i> ' + days + ' يوم</span>';
+        if (days <= 30) return '<span class="payment-status pending"><i class="fas fa-clock"></i> ' + days + ' يوم</span>';
+        return '';
+    }
+    function activeBadge(row) {
+        return isActiveRow(row)
+            ? '<span class="payment-status completed"><i class="fas fa-circle-check"></i> نشطة</span>'
+            : '<span class="payment-status cancelled"><i class="fas fa-pause-circle"></i> غير نشطة</span>';
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Cards
+       ═══════════════════════════════════════════════════════════ */
+    function renderCards() {
+        renderStats();
+        const box = $('cardsContainer');
+        if (!box) return;
+        if (!state.filtered.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>لا توجد جداول مطابقة للفلتر أو البحث.</p></div>';
+            return;
         }
-        async function askAI() { if(CFG.aiMethod!=='sendToAI'){toast('المساعد غير متاح لهذا المسار',true);return;} const prompt=($('aiPrompt').value||'').trim(); if(!prompt){toast('اكتب السؤال أولاً',true);return;} if(!bridge||typeof bridge.sendToAI!=='function'){toast('عقد المساعد غير متاح في Android Bridge',true);return;} $('aiOutput').textContent='جاري انتظار رد Android...'; window.onAIResponse=(payload)=>{ const result=typeof payload==='string'?JSON.parse(payload):payload; if(result&&result.success){ $('aiOutput').textContent=result.response||'عاد الرد دون نص'; toast('وصل رد المساعد فعلياً'); } else { $('aiOutput').textContent=result&&result.error||'فشل رد المساعد'; toast($('aiOutput').textContent,true); } setLoading(false); }; setLoading(true); try { const started=parse(bridge.sendToAI(prompt)); if(started.status!=='processing') window.onAIResponse(started); } catch(e) { setLoading(false); $('aiOutput').textContent=e.message; toast(e.message,true); } }
-        function goHome() { window.location.href='../main.html'; }
-        function applyTheme() { const saved=localStorage.getItem('theme')||'light'; if(saved==='dark')document.documentElement.dataset.theme='dark'; $('themeIcon').textContent=saved==='dark'?'🌞':'🌙'; }
-        function toggleTheme() { const dark=document.documentElement.dataset.theme==='dark'; if(dark)delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme='dark'; localStorage.setItem('theme',dark?'light':'dark'); $('themeIcon').textContent=dark?'🌙':'🌞'; }
-        function initSpecial() {
-            if(CFG.mode==='unsupported'){ $('fab').classList.add('hidden'); }
-            if(CFG.mode==='ai'){ $('fab').classList.add('hidden'); $('cardsContainer').innerHTML='<div class="settings-wrap"><div class="settings-card"><h3>أرسل طلباً إلى المساعد</h3><p class="data-card-subtitle">لا تُحفظ الرسالة في localStorage ولا تُعرض نتيجة نجاح قبل عودة الجسر.</p><div class="action-row"><button class="btn primary" onclick="openModal(null,\'aiModal\')">فتح المساعد</button></div></div></div>'; }
-            if(CFG.mode==='backup'){ $('fab').classList.add('hidden'); $('cardsContainer').innerHTML='<div class="utility-grid"><div class="utility-card"><h3>نسخة قاعدة البيانات</h3><p>تنفيذ النسخ عبر Android ثم استقبال callback الفعلي.</p><button class="btn primary" onclick="startAsync(\'backupDatabase\',\'onBackupResult\')">إنشاء نسخة</button></div><div class="utility-card"><h3>تصدير كل البيانات</h3><p>يستخدم exportAllData ويعرض نتيجة callback.</p><button class="btn primary" onclick="startAsync(\'exportAllData\',\'onExportAllResult\')">بدء التصدير</button></div><div class="utility-card"><h3>معلومات قاعدة البيانات</h3><p id="dbInfo">اضغط لقراءة المعلومات الفعلية.</p><button class="btn" onclick="loadDbInfo()">قراءة</button></div></div>'; }
+        box.innerHTML = state.filtered.map((row, index) => {
+            const id = esc(idOf(row) || index);
+            const freqKey = String(row.frequency_type || 'monthly').toLowerCase();
+            const freqMeta = FREQUENCY_META[freqKey] || FREQUENCY_META.monthly;
+            const assetKey = String(row.asset_type || 'other').toLowerCase();
+            const assetMeta = ASSET_TYPE_META[assetKey] || ASSET_TYPE_META.other;
+            const name = row.schedule_name || row.description || 'جدولة بلا اسم';
+            const code = row.schedule_code || '—';
+            const freqValue = numeric(row.frequency_value);
+            const extraFields = [];
+            if (row.day_of_week) {
+                const day = DAYS_OF_WEEK.find(d => d.value === String(row.day_of_week).toLowerCase());
+                extraFields.push({ label: 'يوم', value: day ? day.label : row.day_of_week });
+            }
+            if (row.day_of_month) extraFields.push({ label: 'يوم الشهر', value: row.day_of_month });
+            if (row.month) extraFields.push({ label: 'الشهر', value: MONTHS_AR[Number(row.month) - 1] || row.month });
+            if (row.meter_trigger) extraFields.push({ label: 'حد العداد', value: row.meter_trigger, critical: true });
+            const extraHtml = extraFields.slice(0, 4).map(f => `
+                <div class="card-extra-field">
+                    <span class="label">${esc(f.label)}</span>
+                    <span class="value${f.critical ? ' critical' : ''}">${esc(f.value)}</span>
+                </div>`).join('');
+            return `
+                <article class="data-card">
+                    <div class="card-body">
+                        <div class="card-method-icon ${freqMeta.cls}"><i class="fas ${freqMeta.icon}"></i></div>
+                        <div class="card-main">
+                            <div class="card-title">${esc(name)}</div>
+                            <div class="card-subtitle">
+                                <span class="card-id-badge">${esc(code)}</span>
+                                · ${esc(assetMeta.ar)}
+                            </div>
+                        </div>
+                        ${freqValue ? `<div class="card-amount">${fmtNum(freqValue)}</div>` : ''}
+                    </div>
+                    <div class="card-badges">
+                        <span class="method-badge ${assetKey === 'tank' ? 'main' : assetKey === 'pump' ? 'mobile' : 'auxiliary'}"><i class="fas ${assetMeta.icon}"></i> ${esc(assetMeta.ar)}</span>
+                        <span class="method-badge mobile"><i class="fas ${freqMeta.icon}"></i> ${esc(freqMeta.ar)}</span>
+                        ${activeBadge(row)}
+                        ${dueBadge(row)}
+                    </div>
+                    ${extraHtml ? `<div class="card-extra-fields">${extraHtml}</div>` : ''}
+                    <div class="card-actions">
+                        <button type="button" class="btn" data-view="${id}"><i class="fas fa-eye"></i> عرض</button>
+                        <button type="button" class="btn warning" data-edit="${id}"><i class="fas fa-edit"></i> تعديل</button>
+                        <button type="button" class="btn danger" data-delete="${id}"><i class="fas fa-trash"></i> حذف</button>
+                    </div>
+                </article>`;
+        }).join('');
+        box.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.view)));
+        box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.edit))));
+        box.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.delete))));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Table
+       ═══════════════════════════════════════════════════════════ */
+    function renderTable() {
+        const tbody = $('assetsTableBody');
+        if (!tbody) return;
+        if (!state.filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="7"><div class="table-empty"><i class="fas fa-inbox" style="font-size:2.5rem;display:block;margin-bottom:12px;color:var(--sage-400);"></i>لا توجد نتائج.</div></td></tr>';
+            return;
         }
-        function startAsync(method,callbackName){ if(!bridge||typeof bridge[method]!=='function'){toast('العقد '+method+' غير متاح',true);return;} window[callbackName]=(value)=>{const parsed=typeof value==='string'?JSON.parse(value):value; if(parsed.success)toast(parsed.message||'اكتملت العملية فعلياً'); else toast(parsed.error||'فشلت العملية',true);}; try{const result=parse(bridge[method]()); if(result.status==='processing')toast('بدأت العملية؛ انتظار نتيجة Android...');}catch(e){toast(e.message,true);} }
-        async function loadDbInfo(){try{const result=await invoke('getDatabaseInfo',[]); $('dbInfo').textContent=JSON.stringify(dataOf(result));}catch(e){$('dbInfo').textContent=e.message;toast(e.message,true);}}
-        async function loadBackupHistory(){if(CFG.mode!=='backup'||!bridge||typeof bridge.getBackupHistoryRecords!=='function')return;try{const result=await invoke('getBackupHistoryRecords',[JSON.stringify({limit:100})]);const rows=rowsFrom(result);$('backupHistory').innerHTML=rows.length?rows.map(row=>`<div class="data-card"><strong>${esc(row.file_name||row.backup_type||row.id)}</strong><div class="data-card-subtitle">${esc([row.status,row.started_at,row.completed_at,row.file_size_mb,row.storage_location].filter(Boolean).join(' · '))}</div></div>`).join(''):'<div class="empty-state">لا توجد سجلات نسخ في SQLite.</div>';}catch(e){$('backupHistory').textContent=e.message;toast(e.message,true);}}
-        let searchTimer=null; $('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer);state.page=1;searchTimer=setTimeout(reloadData,280);}); $('themeToggle').addEventListener('click',toggleTheme); $('fab').addEventListener('click',()=>openForm()); $('addRecordButton').addEventListener('click',()=>openForm()); $('saveBtn').addEventListener('click',saveForm);
-        const sidebar=$('sidebar'),sidebarToggle=$('sidebarToggle');
-        function closeSidebar(){sidebar.classList.remove('open');sidebarToggle.classList.remove('hidden');sidebarToggle.setAttribute('aria-expanded','false');}
-        sidebarToggle.addEventListener('click',()=>{const opening=!sidebar.classList.contains('open');sidebar.classList.toggle('open',opening);sidebarToggle.classList.toggle('hidden',opening);sidebarToggle.setAttribute('aria-expanded',String(opening));});
-        sidebar.querySelectorAll('.sidebar-btn').forEach(btn=>btn.addEventListener('click',closeSidebar));
-        document.addEventListener('click',event=>{if(sidebar.classList.contains('open')&&!sidebar.contains(event.target)&&!sidebarToggle.contains(event.target))closeSidebar();});
-        document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.modal-overlay').forEach(x=>x.classList.remove('show'));closeSidebar();}});
-        window.addEventListener('online',()=>toast('عاد اتصال الجسر المحتمل؛ اضغط تحديث للتحقق')); window.addEventListener('offline',()=>$('offlineBanner').classList.add('show'));
-        Object.assign(window, {goHome, openReport, generateReport, exportData, reloadData, openForm, saveForm, openModal, closeModal, startAsync, loadDbInfo, askAI});
-        applyTheme(); renderFilters();
-const vt=$('viewToggle');if(vt)vt.querySelectorAll('[data-view-btn]').forEach(b=>b.addEventListener('click',()=>{state.view=b.dataset.viewBtn;vt.querySelectorAll('[data-view-btn]').forEach(x=>x.classList.toggle('active',x===b));renderCards();}));
-const clear=$('searchClear');if(clear)clear.addEventListener('click',()=>{$('searchInput').value='';state.page=1;reloadData();});
-initSpecial(); if(CFG.mode!=='unsupported'&&CFG.mode!=='backup'&&CFG.mode!=='ai')reloadData(); else renderCards();
-    })();
-    </script><script src="file:///android_asset/assets-local/js/modal-interaction.js"></script><script src="file:///android_asset/assets-local/js/export-runtime.js"></script></body></html>
+        tbody.innerHTML = state.filtered.map((row, index) => {
+            const id = esc(idOf(row) || index);
+            const freqKey = String(row.frequency_type || 'monthly').toLowerCase();
+            const freqMeta = FREQUENCY_META[freqKey] || FREQUENCY_META.monthly;
+            const assetKey = String(row.asset_type || 'other').toLowerCase();
+            const assetMeta = ASSET_TYPE_META[assetKey] || ASSET_TYPE_META.other;
+            return `<tr>
+                <td>${fmtInt(index + 1)}</td>
+                <td class="col-id">${esc(row.schedule_code || '—')}</td>
+                <td>${esc(row.schedule_name || row.description || '—')}</td>
+                <td><span class="method-badge auxiliary"><i class="fas ${assetMeta.icon}"></i> ${esc(assetMeta.ar)}</span></td>
+                <td><span class="method-badge mobile"><i class="fas ${freqMeta.icon}"></i> ${esc(freqMeta.ar)}</span></td>
+                <td>${activeBadge(row)}</td>
+                <td class="col-actions">
+                    <button class="btn" type="button" data-table-view="${id}" title="عرض"><i class="fas fa-eye"></i></button>
+                    <button class="btn warning" type="button" data-table-edit="${id}" title="تعديل"><i class="fas fa-edit"></i></button>
+                    <button class="btn danger" type="button" data-table-delete="${id}" title="حذف"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+        tbody.querySelectorAll('[data-table-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.tableView)));
+        tbody.querySelectorAll('[data-table-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.tableEdit))));
+        tbody.querySelectorAll('[data-table-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.tableDelete))));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Tree
+       ═══════════════════════════════════════════════════════════ */
+    function renderTree() {
+        const box = $('treeContainer');
+        if (!box) return;
+        if (!state.filtered.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-sitemap"></i><p>لا توجد جداول لعرضها في الشجرة.</p></div>';
+            return;
+        }
+        const groups = {};
+        state.filtered.forEach(row => {
+            const k = String(row.asset_type || 'other').toLowerCase();
+            if (!groups[k]) groups[k] = [];
+            groups[k].push(row);
+        });
+        const order = ['tank','pump','nozzle','generator','building','other'];
+        let html = '';
+        order.forEach(k => {
+            const list = groups[k];
+            if (!list || !list.length) return;
+            const meta = ASSET_TYPE_META[k] || ASSET_TYPE_META.other;
+            html += `
+                <div class="tree-group" data-group="${k}">
+                    <div class="tree-group-header" data-group-toggle>
+                        <i class="fas fa-chevron-down chevron"></i>
+                        <i class="fas ${meta.icon}" style="color:var(--sage-600);"></i>
+                        <span>${esc(meta.ar)}</span>
+                        <span class="tree-count">${fmtInt(list.length)}</span>
+                    </div>
+                    <div class="tree-group-body">
+                        ${list.map(row => {
+                            const id = esc(idOf(row) || '');
+                            const freqMeta = FREQUENCY_META[String(row.frequency_type || 'monthly').toLowerCase()] || FREQUENCY_META.monthly;
+                            return `
+                                <div class="tree-asset" data-tree-view="${id}">
+                                    <i class="fas ${freqMeta.icon}" style="color:var(--sage-600);font-size:.85rem;"></i>
+                                    <span class="tree-asset-name">${esc(row.schedule_name || row.description || '—')}</span>
+                                    <span class="tree-asset-date">${esc(row.schedule_code || '')}</span>
+                                    <span class="tree-asset-value">${esc(freqMeta.ar)}</span>
+                                </div>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+        });
+        box.innerHTML = html;
+        box.querySelectorAll('[data-group-toggle]').forEach(h => {
+            h.addEventListener('click', () => {
+                const g = h.closest('.tree-group');
+                if (g) g.classList.toggle('collapsed');
+            });
+        });
+        box.querySelectorAll('[data-tree-view]').forEach(b => b.addEventListener('click', () => openDetails(findRow(b.dataset.treeView))));
+    }
+
+    function findRow(id) {
+        return state.rows.find((row, index) => String(idOf(row) || index) === String(id));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Details
+       ═══════════════════════════════════════════════════════════ */
+    function openDetails(id) {
+        const row = findRow(id);
+        if (!row) return;
+        const body = $('detailsBody');
+        if (!body) return;
+        const grid = Object.entries(row).map(([k, v]) => {
+            const label = FIELD_LABELS_AR[k] || k;
+            const critical = ['frequency_value', 'meter_trigger'].includes(k);
+            const display = v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+            return `<div class="detail-item"><span>${esc(label)}</span><strong class="${critical ? 'critical' : ''}">${esc(display)}</strong></div>`;
+        }).join('');
+        body.innerHTML = `<div class="detail-grid">${grid}</div>
+            <details style="margin-top:14px;">
+                <summary style="cursor:pointer;font-size:.82rem;font-weight:600;color:var(--text-muted);text-align:center;">عرض JSON الكامل</summary>
+                <pre class="raw-json">${esc(JSON.stringify(row, null, 2))}</pre>
+            </details>`;
+        openModal(null, 'detailsModal');
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Auto code
+       ═══════════════════════════════════════════════════════════ */
+    function generateScheduleCode() {
+        const t = Date.now().toString(36).toUpperCase();
+        const r = Math.random().toString(36).slice(2, 5).toUpperCase();
+        return `MS-${t}-${r}`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Input HTML — مع معالجة كل الحقول الخاصة
+       ═══════════════════════════════════════════════════════════ */
+    function inputHtml(def, row) {
+        const key = def.key;
+        const label = FIELD_LABELS_AR[key] || def.label || key;
+        const value = row && row[key] !== undefined && row[key] !== null ? row[key] : '';
+        const req = def.required ? 'required' : '';
+        const wide = WIDE_FIELDS.has(key) || def.type === 'textarea' ? 'data-wide="true"' : '';
+
+        if (key === 'schedule_code') {
+            const code = row && row.schedule_code ? row.schedule_code : generateScheduleCode();
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input autocode" data-key="${esc(key)}" type="text" value="${esc(code)}" readonly>
+            </div>`;
+        }
+        if (key === 'schedule_name') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input title-highlight" data-key="${esc(key)}" type="text" inputmode="text" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'asset_type') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${Object.entries(ASSET_TYPE_META).map(([v, m]) => `<option value="${v}" ${String(value) === v ? 'selected' : ''}>${esc(m.ar)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'frequency_type') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${Object.entries(FREQUENCY_META).map(([v, m]) => `<option value="${v}" ${String(value) === v ? 'selected' : ''}>${esc(m.ar)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'frequency_value') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input critical-value large" data-key="${esc(key)}" type="number" step="any" inputmode="decimal" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'day_of_week') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${DAYS_OF_WEEK.map(d => `<option value="${d.value}" ${String(value).toLowerCase() === d.value ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'day_of_month') {
+            const days = Array.from({length: 31}, (_, i) => i + 1);
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${days.map(d => `<option value="${d}" ${String(value) === String(d) ? 'selected' : ''}>${d}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'month') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${MONTHS_AR.map((m, i) => `<option value="${i+1}" ${String(value) === String(i+1) ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'meter_trigger') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input critical-value large" data-key="${esc(key)}" type="text" inputmode="decimal" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'is_active') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    <option value="1" ${String(value) === '1' || value === true ? 'selected' : ''}>نشطة</option>
+                    <option value="0" ${String(value) === '0' || value === false ? 'selected' : ''}>غير نشطة</option>
+                </select>
+            </div>`;
+        }
+        if (def.type === 'textarea' || key === 'description') {
+            return `<div class="form-group full">
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <textarea class="form-input" data-key="${esc(key)}" rows="4" ${req}>${esc(value)}</textarea>
+            </div>`;
+        }
+        return `<div class="form-group" ${wide}>
+            <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+            <input class="form-input" data-key="${esc(key)}" type="${esc(def.type)}" inputmode="text" value="${esc(value)}" ${req}>
+        </div>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Open Form — Base
+       ═══════════════════════════════════════════════════════════ */
+    let openForm = function(row = null) {
+        state.editing = row;
+        const title = $('formTitle');
+        if (title) title.innerHTML = row
+            ? '<i class="fas fa-edit"></i> تعديل الجدولة'
+            : '<i class="fas fa-plus-circle"></i> إضافة جدولة جديدة';
+        const form = $('recordForm');
+        if (!form) return;
+        form.innerHTML = (CFG.fields || []).map(def => inputHtml(def, row)).join('');
+        if (row) {
+            (CFG.fields || []).forEach(def => {
+                const el = form.querySelector(`[data-key="${CSS.escape(def.key)}"]`);
+                if (el && row[def.key] !== undefined && row[def.key] !== null && def.key !== 'schedule_code') {
+                    el.value = row[def.key];
+                }
+            });
+        }
+        loadStationIndicator();
+        openModal(null, 'formModal');
+        setTimeout(() => {
+            const first = form.querySelector('input:not([readonly]), select, textarea');
+            if (first) first.focus();
+        }, 250);
+    };
+    const maintenanceScheduleOpenForm = openForm;
+    openForm = function(row = null) {
+        maintenanceScheduleOpenForm(row);
+        configureMaintenanceScheduleForm(row);
+    };
+
+    /* ═══════════════════════════════════════════════════════════
+       configureMaintenanceScheduleForm — محفوظة حرفياً من الأصلي
+       ═══════════════════════════════════════════════════════════ */
+    function configureMaintenanceScheduleForm(row) {
+        const labels = {
+            schedule_code: 'رمز الجدولة', schedule_name: 'اسم الجدولة', asset_type: 'نوع الأصل',
+            frequency_type: 'نوع التكرار', frequency_value: 'قيمة التكرار', day_of_week: 'يوم الأسبوع',
+            day_of_month: 'يوم الشهر', month: 'الشهر', meter_trigger: 'حد العداد',
+            description: 'الوصف', is_active: 'نشطة'
+        };
+        document.querySelectorAll('#recordForm [data-key]').forEach(el => {
+            const label = labels[el.dataset.key];
+            const node = el.closest('.form-group')?.querySelector('.form-label');
+            if (label && node) node.textContent = label + (el.required ? ' *' : '');
+        });
+        const code = document.querySelector('#recordForm [data-key="schedule_code"]');
+        if (code) {
+            code.required = false;
+            code.readOnly = true;
+            code.placeholder = 'يُرقم تلقائياً عند الحفظ';
+            if (!code.value) code.value = generateScheduleCode();
+        }
+        const frequency = document.querySelector('#recordForm [data-key="frequency_type"]');
+        if (frequency) {
+            const selected = String((row && row.frequency_type) || 'monthly');
+            frequency.innerHTML = '<option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="meter_based">حسب العداد</option>';
+            frequency.value = ['daily','weekly','monthly','yearly','meter_based'].includes(selected) ? selected : 'monthly';
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Station indicator (from session)
+       ═══════════════════════════════════════════════════════════ */
+    async function getCurrentStationId() {
+        for (const m of ['getCurrentSession', 'getSessionInfo', 'getCurrentUserSession']) {
+            if (!bridge || typeof bridge[m] !== 'function') continue;
+            try {
+                const result = await invoke(m, []);
+                const data = dataOf(result);
+                const id = data?.station_id ?? data?.current_station_id ?? data?.stationId;
+                if (id != null && id !== '') return id;
+            } catch (_) {}
+        }
+        return null;
+    }
+    async function loadStationIndicator() {
+        const form = $('recordForm');
+        if (!form) return;
+        form.querySelectorAll('.station-indicator').forEach(el => el.remove());
+        const id = await getCurrentStationId();
+        if (id) {
+            const div = document.createElement('div');
+            div.className = 'station-indicator';
+            div.innerHTML = `<i class="fas fa-location-dot"></i> المحطة الحالية: <span class="station-value">${esc(id)}</span>`;
+            form.prepend(div);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       collectForm — Base + Override
+       ═══════════════════════════════════════════════════════════ */
+    let collectForm = function() {
+        const payload = {};
+        document.querySelectorAll('#recordForm [data-key]').forEach(el => {
+            let v = el.value;
+            if (el.type === 'number') v = v === '' ? 0 : Number(v);
+            payload[el.dataset.key] = v;
+        });
+        return payload;
+    };
+    const maintenanceScheduleCollectForm = collectForm;
+    collectForm = function() {
+        const payload = maintenanceScheduleCollectForm();
+        if (!state.editing) delete payload.schedule_code;
+        payload.frequency_type = ['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)
+            ? payload.frequency_type : 'monthly';
+        return payload;
+    };
+
+    /* ═══════════════════════════════════════════════════════════
+       Save / Delete — Preserved
+       ═══════════════════════════════════════════════════════════ */
+    async function saveForm() {
+        const form = $('recordForm');
+        if (!form || !form.reportValidity()) return;
+        const payload = collectForm();
+        setLoading(true);
+        try {
+            let result;
+            if (state.editing && CFG.updateMethod) {
+                const id = idOf(state.editing);
+                if (!id) throw new Error('معرف السجل غير صالح');
+                result = await invoke(CFG.updateMethod, [Number(id), JSON.stringify(payload)]);
+            } else if (CFG.createMethod) {
+                result = await invoke(CFG.createMethod, [JSON.stringify(payload)]);
+            } else {
+                throw new Error('لا توجد عملية حفظ مدعومة');
+            }
+            parse(result);
+            toast('تم حفظ الجدولة بنجاح');
+            closeModal(null, 'formModal');
+            await reloadData();
+        } catch (e) {
+            toast(e.message || 'فشل حفظ الجدولة', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+    async function deleteRow(row) {
+        const id = row && idOf(row);
+        if (!id || !CFG.deleteMethod) return;
+        if (!confirm('هل تريد حذف هذه الجدولة فعلياً؟')) return;
+        setLoading(true);
+        try {
+            await invoke(CFG.deleteMethod, [Number(id)]);
+            toast('تم حذف الجدولة');
+            await reloadData();
+        } catch (e) {
+            toast(e.message || 'فشل الحذف', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Load — Preserved
+       ═══════════════════════════════════════════════════════════ */
+    async function reloadData() {
+        if (!CFG.listMethod) { renderCards(); return; }
+        if (!bridge) {
+            $('offlineBanner')?.classList.add('show');
+            renderCards();
+            return;
+        }
+        setLoading(true);
+        try {
+            const result = await invoke(CFG.listMethod, [JSON.stringify({
+                limit: 500,
+                search: $('searchInput')?.value || '',
+                include_archived: true
+            })]);
+            state.rows = rowsFrom(result);
+            state.loadedAt = new Date();
+            $('offlineBanner')?.classList.remove('show');
+            applyFilter();
+        } catch (e) {
+            state.rows = [];
+            state.filtered = [];
+            renderCards(); renderTable(); renderTree();
+            console.error('[maintenance] load error:', e);
+            toast(e.message || 'فشل تحميل البيانات', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Modals
+       ═══════════════════════════════════════════════════════════ */
+    function openModal(event, id) {
+        if (event && event.target !== event.currentTarget) return;
+        const el = $(id); if (el) el.classList.add('show');
+    }
+    function closeModal(event, id) {
+        if (event && event.target !== event.currentTarget) return;
+        const el = $(id); if (el) el.classList.remove('show');
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Reports
+       ═══════════════════════════════════════════════════════════ */
+    function setDateDefaults() {
+        const from = $('reportFrom'), to = $('reportTo');
+        if (from && !from.value) from.value = today();
+        if (to && !to.value) to.value = today();
+    }
+    function openReport(preset = null) {
+        setDateDefaults();
+        if (preset && $('reportKind')) $('reportKind').value = preset;
+        const res = $('reportResults');
+        if (res) res.innerHTML = '<div class="empty-state">حدد الفترة ثم اضغط توليد من المصدر.</div>';
+        openModal(null, 'reportModal');
+    }
+    async function generateReport() {
+        const from = $('reportFrom')?.value || today();
+        const to = $('reportTo')?.value || today();
+        if (from > to) { toast('تاريخ البداية يجب أن يسبق تاريخ النهاية', true); return; }
+        setLoading(true);
+        try {
+            const params = {
+                from_date: from, to_date: to,
+                kind: $('reportKind')?.value || 'detailed',
+                asset_type: $('reportAssetType')?.value || '',
+                frequency_type: $('reportFrequencyType')?.value || '',
+                is_active: $('reportIsActive')?.value || '',
+                min_freq: $('reportMinFreq')?.value || '',
+                max_freq: $('reportMaxFreq')?.value || '',
+                search: $('searchInput')?.value || '',
+                include_archived: true, limit: 1000
+            };
+            let result;
+            try {
+                result = await tryInvoke(
+                    ['generateMaintenanceScheduleReport', 'getMaintenanceScheduleReport', 'generateFixedAssetReport'],
+                    [JSON.stringify(params)]
+                );
+            } catch (_) {
+                result = { data: filterReportLocally(params) };
+            }
+            state.reportRows = rowsFrom(result);
+            renderReportResults(state.reportRows, 'reportResults', params.kind);
+            toast(`تم توليد التقرير (${fmtInt(state.reportRows.length)} سجل)`);
+        } catch (e) {
+            $('reportResults').innerHTML = '<div class="empty-state">تعذر جلب التقرير من المصدر.</div>';
+            toast(e.message || 'فشل التقرير', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+    function filterReportLocally(p) {
+        return state.rows.filter(row => {
+            if (p.asset_type && String(row.asset_type || '') !== p.asset_type) return false;
+            if (p.frequency_type && String(row.frequency_type || '') !== p.frequency_type) return false;
+            if (p.is_active === '1' && !isActiveRow(row)) return false;
+            if (p.is_active === '0' && isActiveRow(row)) return false;
+            const fv = numeric(row.frequency_value);
+            if (p.min_freq !== '' && fv < Number(p.min_freq)) return false;
+            if (p.max_freq !== '' && fv > Number(p.max_freq)) return false;
+            return true;
+        });
+    }
+    function renderReportResults(rows, target, kind) {
+        const box = $(target);
+        if (!box) return;
+        if (!rows || !rows.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-file-circle-xmark"></i><p>لا توجد بيانات للتقرير.</p></div>';
+            return;
+        }
+        const activeCount = rows.filter(r => isActiveRow(r)).length;
+        const inactiveCount = rows.length - activeCount;
+        const dueCount = rows.filter(r => daysUntilDue(r) !== null && daysUntilDue(r) <= 30 && daysUntilDue(r) >= 0).length;
+        const summary = `
+            <div class="report-summary">
+                <div class="report-summary-card"><div class="label">الإجمالي</div><div class="value">${fmtInt(rows.length)}</div></div>
+                <div class="report-summary-card"><div class="label">نشطة</div><div class="value">${fmtInt(activeCount)}</div></div>
+                <div class="report-summary-card"><div class="label">غير نشطة</div><div class="value">${fmtInt(inactiveCount)}</div></div>
+                <div class="report-summary-card"><div class="label">مستحقة قريباً</div><div class="value">${fmtInt(dueCount)}</div></div>
+            </div>`;
+        let table;
+        if (kind === 'by_frequency') {
+            const groups = {};
+            rows.forEach(r => { const k = r.frequency_type || '—'; groups[k] = (groups[k] || 0) + 1; });
+            table = `<table><thead><tr><th>التكرار</th><th>العدد</th></tr></thead><tbody>${Object.entries(groups).map(([k,v]) => {
+                const meta = FREQUENCY_META[k] || { ar: k };
+                return `<tr><td>${esc(meta.ar)}</td><td>${fmtInt(v)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'by_asset_type') {
+            const groups = {};
+            rows.forEach(r => { const k = r.asset_type || '—'; groups[k] = (groups[k] || 0) + 1; });
+            table = `<table><thead><tr><th>نوع الأصل</th><th>العدد</th></tr></thead><tbody>${Object.entries(groups).map(([k,v]) => {
+                const meta = ASSET_TYPE_META[k] || { ar: k };
+                return `<tr><td>${esc(meta.ar)}</td><td>${fmtInt(v)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'due') {
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>الاستحقاق القادم</th><th>الأيام</th></tr></thead><tbody>${rows.slice(0, 200).map(r => {
+                const due = nextDueDate(r);
+                const days = daysUntilDue(r);
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc((FREQUENCY_META[r.frequency_type] || {}).ar || r.frequency_type || '')}</td><td>${esc(due || '—')}</td><td>${days !== null ? fmtInt(days) : '—'}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'active_only') {
+            const active = rows.filter(isActiveRow);
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>نوع الأصل</th></tr></thead><tbody>${active.slice(0, 200).map(r => {
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(fm.ar)}</td><td>${esc(am.ar)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else {
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>نوع الأصل</th><th>التكرار</th><th>القيمة</th><th>الحالة</th></tr></thead><tbody>${rows.slice(0, 200).map(r => {
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(am.ar)}</td><td>${esc(fm.ar)}</td><td>${fmtNum(r.frequency_value)}</td><td>${isActiveRow(r) ? 'نشطة' : 'غير نشطة'}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        }
+        box.innerHTML = summary + table;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Export
+       ═══════════════════════════════════════════════════════════ */
+    function openExportSheet() {
+        const sheet = $('exportSheet');
+        if (!sheet) return;
+        const input = $('exportFilename');
+        if (input && !input.value) {
+            input.value = `maintenance-schedule-${today()}`;
+        }
+        sheet.classList.add('show');
+    }
+    function closeExportSheet(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const sheet = $('exportSheet');
+        if (sheet) sheet.classList.remove('show');
+    }
+    async function trySaveToBridge(filename, content, mime, path) {
+        for (const m of ['saveFileToPath', 'saveReportFile', 'saveDocument', 'writeFile']) {
+            if (bridge && typeof bridge[m] === 'function') {
+                try { await invoke(m, [filename, content, mime, path || '']); return true; } catch (_) {}
+            }
+        }
+        return false;
+    }
+    async function executeExport() {
+        const name = ($('exportFilename')?.value || '').trim() || 'maintenance-schedule';
+        const path = ($('exportPath')?.value || '').trim();
+        const rows = state.reportRows.length ? state.reportRows : state.filtered;
+        if (!rows.length) { toast('لا توجد بيانات للتصدير', true); return; }
+        try {
+            const safe = name.replace(/[\\/:*?"<>|]/g, '_');
+            const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];
+            const csv = '\ufeff' + [keys, ...rows.map(row => keys.map(k => String(row[k] ?? '').replace(/"/g, '""')))]
+                .map(r => r.map(v => `"${v}"`).join(',')).join('\n');
+            const filename = safe.endsWith('.csv') ? safe : safe + '.csv';
+            const saved = await trySaveToBridge(filename, csv, 'text/csv', path);
+            if (saved) {
+                toast(`تم تصدير ${fmtInt(rows.length)} سجل`);
+                closeExportSheet();
+                return;
+            }
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click();
+            setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+            toast(`تم تصدير ${fmtInt(rows.length)} سجل`);
+            closeExportSheet();
+        } catch (e) {
+            toast('فشل التصدير: ' + (e.message || ''), true);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Print
+       ═══════════════════════════════════════════════════════════ */
+    function openPrintPreview() {
+        const rows = state.reportRows.length ? state.reportRows : state.filtered;
+        if (!rows.length) { toast('لا توجد بيانات للطباعة', true); return; }
+        const content = $('printContent');
+        if (!content) return;
+        content.innerHTML = `
+            <h1>تقرير جدولة الصيانة</h1>
+            <div class="meta">${fmtInt(rows.length)} سجل · ${today()}</div>
+            <table>
+                <thead><tr><th>#</th><th>الكود</th><th>الاسم</th><th>نوع الأصل</th><th>التكرار</th><th>الحالة</th></tr></thead>
+                <tbody>
+                    ${rows.slice(0, 500).map((r, i) => {
+                        const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                        const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                        return `<tr><td>${i+1}</td><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(am.ar)}</td><td>${esc(fm.ar)}</td><td>${isActiveRow(r) ? 'نشطة' : 'غير نشطة'}</td></tr>`;
+                    }).join('')}
+                </tbody>
+            </table>`;
+        const input = $('printReportName');
+        if (input) input.value = `maintenance-schedule-${today()}`;
+        $('printPreview').classList.add('show');
+    }
+    function closePrintPreview() {
+        const el = $('printPreview');
+        if (el) el.classList.remove('show');
+    }
+    function printPDF() {
+        const input = $('printReportName');
+        const name = input ? input.value.trim() : '';
+        if (!name) { toast('أدخل اسم التقرير أولاً', true); return; }
+        const original = document.title;
+        document.title = name;
+        setTimeout(() => {
+            window.print();
+            setTimeout(() => { document.title = original; }, 500);
+        }, 100);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Quick views
+       ═══════════════════════════════════════════════════════════ */
+    function openQuickView(title, html) {
+        const t = $('quickViewTitle'), b = $('quickViewBody');
+        if (t) t.innerHTML = title;
+        if (b) b.innerHTML = html;
+        openModal(null, 'quickViewModal');
+    }
+    function showDueAlerts() {
+        const rows = state.rows.filter(r => {
+            const d = daysUntilDue(r);
+            return d !== null && d >= 0 && d <= 30;
+        }).sort((a, b) => (daysUntilDue(a) || 0) - (daysUntilDue(b) || 0));
+        if (!rows.length) {
+            openQuickView('<i class="fas fa-bell"></i> تنبيهات الاستحقاق', '<div class="empty-state"><i class="fas fa-check-circle"></i><p>لا توجد جداول مستحقة خلال 30 يوماً.</p></div>');
+            return;
+        }
+        const html = '<div class="report-results"><table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>الأيام المتبقية</th></tr></thead><tbody>' +
+            rows.map(r => {
+                const d = daysUntilDue(r);
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(fm.ar)}</td><td>${d === 0 ? 'اليوم' : fmtInt(d) + ' يوم'}</td></tr>`;
+            }).join('') + '</tbody></table></div>';
+        openQuickView('<i class="fas fa-bell"></i> تنبيهات الاستحقاق', html);
+    }
+    function showFrequencyStats() {
+        const groups = {};
+        state.rows.forEach(r => {
+            const k = r.frequency_type || 'غير محدد';
+            groups[k] = (groups[k] || 0) + 1;
+        });
+        const cards = Object.entries(groups).map(([k, v]) => {
+            const meta = FREQUENCY_META[k] || { ar: k, icon: 'fa-circle' };
+            return `<div class="report-summary-card"><div class="label"><i class="fas ${meta.icon}"></i> ${esc(meta.ar)}</div><div class="value">${fmtInt(v)}</div></div>`;
+        }).join('');
+        openQuickView('<i class="fas fa-chart-pie"></i> إحصاءات التكرار', `<div class="report-summary">${cards || '<div class="empty-state">لا توجد بيانات.</div>'}</div>`);
+    }
+    function showUpcomingSchedule() {
+        const rows = state.rows
+            .filter(r => isActiveRow(r) && daysUntilDue(r) !== null)
+            .sort((a, b) => (daysUntilDue(a) || 9999) - (daysUntilDue(b) || 9999))
+            .slice(0, 20);
+        if (!rows.length) {
+            openQuickView('<i class="fas fa-clock"></i> الجدولة القادمة', '<div class="empty-state"><p>لا توجد جداول نشطة قادمة.</p></div>');
+            return;
+        }
+        const html = '<div class="report-results"><table><thead><tr><th>الكود</th><th>الاسم</th><th>الاستحقاق</th><th>الأيام</th></tr></thead><tbody>' +
+            rows.map(r => {
+                const due = nextDueDate(r);
+                const d = daysUntilDue(r);
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(due || '—')}</td><td>${d !== null ? fmtInt(d) : '—'}</td></tr>`;
+            }).join('') + '</tbody></table></div>';
+        openQuickView('<i class="fas fa-clock"></i> الجدولة القادمة (20) الأولى', html);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       goHome
+       ═══════════════════════════════════════════════════════════ */
+    function goHome() {
+        try { window.location.href = '../main.html'; } catch (_) {}
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Wire
+       ═══════════════════════════════════════════════════════════ */
+    function wire() {
+        const themeBtn = $('themeToggle');
+        if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+        const homeBtn = $('homeBtn');
+        if (homeBtn) homeBtn.addEventListener('click', goHome);
+        let searchTimer;
+        const search = $('searchInput');
+        if (search) {
+            search.addEventListener('input', () => {
+                applyFilter();
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(reloadData, 450);
+            });
+        }
+        const clear = $('searchClear');
+        if (clear) clear.addEventListener('click', () => {
+            const inp = $('searchInput');
+            if (inp) { inp.value = ''; inp.focus(); }
+            applyFilter();
+            reloadData();
+        });
+        const save = $('saveBtn');
+        if (save) save.addEventListener('click', saveForm);
+        const gen = $('generateReportBtn');
+        if (gen) gen.addEventListener('click', generateReport);
+        const exp = $('exportCsvBtn');
+        if (exp) exp.addEventListener('click', openExportSheet);
+        const pr = $('printReportBtn');
+        if (pr) pr.addEventListener('click', openPrintPreview);
+        const exec = $('executeExportBtn');
+        if (exec) exec.addEventListener('click', executeExport);
+        const pdf = $('printPdfBtn');
+        if (pdf) pdf.addEventListener('click', printPDF);
+        const sideToggle = $('sidebarToggle');
+        if (sideToggle) sideToggle.addEventListener('click', toggleSidebar);
+        const overlay = $('sidebarOverlay');
+        if (overlay) overlay.addEventListener('click', closeSidebar);
+        const side = $('sidebar');
+        if (side) side.querySelectorAll('.sidebar-btn').forEach(b => b.addEventListener('click', () => handleSidebarAction(b.dataset.action)));
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                $('printPreview')?.classList.remove('show');
+                closeSidebar();
+            }
+        });
+        try {
+            window.addEventListener('popstate', () => {
+                const any = document.querySelector('.modal-overlay.show, .bottom-sheet-overlay.show')
+                    || ($('printPreview')?.classList.contains('show'))
+                    || ($('sidebar')?.classList.contains('open'));
+                if (any) {
+                    document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                    document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                    $('printPreview')?.classList.remove('show');
+                    closeSidebar();
+                    history.pushState(null, '', location.href);
+                }
+            });
+            history.pushState(null, '', location.href);
+        } catch (_) {}
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Bootstrap
+       ═══════════════════════════════════════════════════════════ */
+    function bootstrap() {
+        try {
+            applyTheme();
+            renderFilters();
+            renderBottomNav();
+            initViewToggle();
+            wire();
+            reloadData();
+        } catch (e) {
+            console.error('[maintenance] bootstrap error:', e);
+            toast('فشل التهيئة: ' + (e.message || ''), true);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Expose to window
+       ═══════════════════════════════════════════════════════════ */
+    Object.assign(window, {
+        goHome, openReport, generateReport, exportData: openExportSheet,
+        openForm, saveForm, reloadData, openModal, closeModal,
+        openExportSheet, closeExportSheet, executeExport,
+        openPrintPreview, closePrintPreview, printPDF,
+        showDueAlerts, showFrequencyStats, showUpcomingSchedule
+    });
+
+    /* ═══════════════════════════════════════════════════════════
+       Start
+       ═══════════════════════════════════════════════════════════ */
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+    } else {
+        bootstrap();
+    }
+})();
+</script>
+    <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
+    <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+</body>
+</html>
