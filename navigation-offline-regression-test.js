@@ -47,16 +47,16 @@ async function verifyOfflineSuppressionIsScoped() {
   await tick();
   const banner = window.document.getElementById('offlineBanner');
   assert(banner.hidden, 'The explicitly marked offline banner must be hidden');
-  assert.strictEqual(banner.style.display, 'none', 'The offline banner must be visually suppressed');
+  assert(banner.style.display === 'none', 'The offline banner must be visually suppressed');
   for (const id of ['criticalAlert', 'errorToast', 'ordinaryText']) {
     const element = window.document.getElementById(id);
     assert(!element.hidden, id + ' must remain visible');
-    assert.notStrictEqual(element.style.display, 'none', id + ' must not be forcibly hidden');
+    assert(element.style.display !== 'none', id + ' must not be forcibly hidden');
   }
   assert(!window.document.documentElement.hidden, 'The HTML root must never be hidden');
   assert(!window.document.body.hidden, 'The body must never be hidden');
-  assert.notStrictEqual(window.document.documentElement.style.display, 'none', 'The HTML root must remain displayable');
-  assert.notStrictEqual(window.document.body.style.display, 'none', 'The body must remain displayable');
+  assert(window.document.documentElement.style.display !== 'none', 'The HTML root must remain displayable');
+  assert(window.document.body.style.display !== 'none', 'The body must remain displayable');
   const wrapper = window.document.createElement('section');
   wrapper.innerHTML = '<div id="dynamicOffline" class="offline-banner" role="alert">غير متصل بالإنترنت</div>' +
     '<div id="dynamicAlert" role="alert">فشل اعتماد فاتورة المورد</div><div id="textOnly">لا يوجد اتصال بالإنترنت</div>';
