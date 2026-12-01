@@ -163,7 +163,7 @@ for name, required in CASES.items():
         ]
     if name == 'maintenance-schedule.html':
         checks += [
-            ('html.index(\'data-action="refresh"\') < html.index(\'data-action="add"\'), 'add schedule follows refresh in sidebar'),
+            (html.index('data-action="refresh"') < html.index('data-action="add"'), 'add schedule follows refresh in sidebar'),
             ('{ id: \'add\'' not in html and 'case \'add\': openForm(null); break;' in html, 'add schedule is only exposed from the sidebar'),
             ('"key": "meter_trigger"' in html and html.index('"key": "meter_trigger"') < html.index('"key": "is_active"'), 'active field follows meter limit in the form definition'),
             ("assetType.innerHTML='<option value=\"tank\">خزان</option><option value=\"pump\">مضخة</option>" in html, 'schedule asset type values include pump and tank'),
