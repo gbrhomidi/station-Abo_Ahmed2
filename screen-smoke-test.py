@@ -28,7 +28,7 @@ CASES = {
     'bank-reconciliation.html': ['runFinancialIntegrityAudit', 'bank_account_reconciliation', 'expected_balance_from_ledger'],
     'reports-reconciliation.html': ['runHistoricalFinancialReconciliation', 'runFinancialIntegrityAudit'],
     'cash-deposits.html': ['getCashDepositRecords', 'saveCashDepositRecord', 'تنبيه محاسبي'],
-    'maintenance-requests.html': ['saveMaintenanceRequestRecord', 'getMaintenanceRequestRecords', 'configureMaintenanceRequestForm', 'getMaintenanceRequestContext', 'openMaintenancePhotoPicker', 'maintenance_before', 'maintenance_after', 'getFixedAssetRecords', 'getEmployeeRecords', 'generateMaintenanceRequestReport', 'chooseExportFolder', 'printMaintenanceReport'],
+    'maintenance-requests.html': ['saveMaintenanceRequestRecord', 'getMaintenanceRequestRecords', 'configureMaintenanceRequestForm', 'getMaintenanceRequestContext', 'openMaintenancePhotoPicker', 'maintenance_before', 'maintenance_after', 'getFixedAssetRecords', 'getEmployees', 'generateMaintenanceRequestReport', 'chooseExportFolder', 'printMaintenanceReport'],
     'maintenance-schedule.html': ['saveMaintenanceScheduleRecord', 'getMaintenanceScheduleRecords', 'configureMaintenanceScheduleForm'],
     'tanks.html': ['getTankRecords', 'saveTankRecord', 'updateTankRecord', 'operational:Tank', 'populateFormSelects'],
     'pumps.html': ['getPumpRecords', 'savePumpRecord', 'updatePumpRecord', 'refreshDynamicSelects'],

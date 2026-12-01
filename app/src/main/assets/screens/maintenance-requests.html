@@ -1651,9 +1651,19 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
             })().catch(error=>({kind:'assets',error})));
           }
           if(employeeSelect&&bridge&&typeof bridge.getEmployees==='function')jobs.push(invoke('getEmployees',[]).then(v=>({kind:'employees',rows:rowsFrom(v)})).catch(e=>({kind:'employees',error:e})));
+          if(bridge&&typeof bridge.getMaintenanceRequestContext==='function')jobs.push(invoke('getMaintenanceRequestContext',[]).then(value=>({kind:'context',value})).catch(error=>({kind:'context',error})));
+          else jobs.push(Promise.resolve({kind:'context',error:new Error('عقد سياق المستخدم والمحطة غير متاح في Android Bridge')}));
           const results=await Promise.all(jobs);
           results.forEach(result=>{
             if(result.error){toast(result.error.message||'تعذر تحميل القوائم المرجعية',true);if(result.kind==='assets'&&assetSelect)assetSelect.innerHTML='<option value="">تعذر تحميل الأصول</option>';return;}
+            if(result.kind==='context'){
+              const payload=dataOf(result.value);
+              const context=Array.isArray(payload)?(payload[0]||{}):(payload&&typeof payload==='object'?payload:{});
+              const station=document.querySelector('#recordForm [data-key="station_id"]');
+              const reporter=document.querySelector('#recordForm [data-key="reported_by"]');
+              if(station&&context.station_id)station.value=String(context.station_id);
+              if(reporter&&context.user_name&&!row)reporter.value=String(context.user_name);
+            }
             if(result.kind==='assets'&&assetSelect){
               const options=result.rows.map(a=>({id:a.id??a.asset_id??a.fixed_asset_id,label:a.asset_name??a.name??a.asset_code??a.title??('أصل '+(a.id??a.asset_id??''))})).filter(x=>x.id!==undefined&&x.id!==null&&String(x.id)!=='');
               assetSelect.innerHTML='<option value="">'+(options.length?'اختر الأصل المرتبط':'لا توجد أصول ثابتة مسجلة في المحطة الحالية')+'</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
