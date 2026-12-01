@@ -558,6 +558,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-content">
             <button type="button" class="sidebar-btn" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+            <button type="button" class="sidebar-btn" data-action="add"><i class="fas fa-circle-plus"></i><span>إضافة جدولة</span></button>
             <button type="button" class="sidebar-btn" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
             <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
             <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
@@ -761,8 +762,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             {"label": "يوم الشهر", "key": "day_of_month", "type": "text", "required": false, "placeholder": ""},
             {"label": "الشهر", "key": "month", "type": "text", "required": false, "placeholder": ""},
             {"label": "حد العداد", "key": "meter_trigger", "type": "text", "required": false, "placeholder": ""},
-            {"label": "الوصف", "key": "description", "type": "textarea", "required": false, "placeholder": ""},
-            {"label": "نشطة", "key": "is_active", "type": "select", "required": false, "placeholder": ""}
+            {"label": "نشطة", "key": "is_active", "type": "select", "required": false, "placeholder": ""},
+            {"label": "الوصف", "key": "description", "type": "textarea", "required": false, "placeholder": ""}
         ],
         "valueFields": ["frequency_value"],
         "titleFields": ["description"],
@@ -898,7 +899,6 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         { id: 'meter_based', label: 'حسب العداد',  icon: 'fa-gauge-high' }
     ];
     const BOTTOM_TOOLS = [
-        { id: 'add',         label: 'إضافة جدولة',      icon: 'fa-circle-plus' },
         { id: 'tree',        label: 'شجرة',             icon: 'fa-sitemap' },
         { id: 'due',         label: 'تنبيهات الاستحقاق', icon: 'fa-bell' },
         { id: 'frequency',   label: 'إحصاءات التكرار',   icon: 'fa-chart-pie' },
@@ -948,6 +948,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         closeSidebar();
         switch (action) {
             case 'refresh': reloadData(); break;
+            case 'add': openForm(null); break;
             case 'report': openReport(); break;
             case 'export': openExportSheet(); break;
             case 'print': openPrintPreview(); break;

@@ -83,19 +83,6 @@
 
 ---
 
-### 006 - نظام إدارة محطة الوقود – إدارة الأصول V12
-- **File:** `screens/assets-v12.html`
-- **Domain:** General / Core
-- **Priority:** P3
-- **Bridge Methods (0):** *None*
-- **DB Tables:** *Unknown/Static*
-- **Identified Gaps:**
-  - 🔴 Contains Fake/Mock Data (Math.random or setTimeout)
-  - 🔴 No Bridge Methods found (Static Screen)
-  - 🔴 Not using Global Design System (theme.css)
-
----
-
 ### 007 - نظام إدارة محطة الوقود – الحضور والانصراف
 - **File:** `screens/attendance.html`
 - **Domain:** HR

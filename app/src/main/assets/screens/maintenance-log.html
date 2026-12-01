@@ -1746,6 +1746,7 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
  const day = () => { try { const p=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Aden',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date()); const o=Object.fromEntries(p.map(x=>[x.type,x.value])); return o.year+'-'+o.month+'-'+o.day; } catch(e){ return new Date().toISOString().slice(0,10); } };
  const dateValue = v => { if(!v)return ''; const s=String(v); return s.length>=10?s.slice(0,10):s; };
  const idOf = r => r?.id ?? r?._id ?? '';
+ const requestRowId = r => r?.id ?? r?.request_id ?? r?.maintenance_request_id ?? r?._id ?? '';
  const requestId = r => String(r?.maintenance_request_id ?? '');
  const value = (r,k) => r && r[k] != null ? r[k] : '';
  const fmt = v => { if(v==null||v==='')return '—'; if(typeof v==='number')return v.toLocaleString('ar-YE'); return String(v); };
@@ -1764,12 +1765,13 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
  ];
  let editing = null;
  const userName = u => { const d=dataOf(u)||{}; return d.full_name||d.name||d.username||d.display_name||d.user_name||d.email||''; };
- const displayRequest = r => { const n=r.request_number||r.request_code||r.title||r.subject||r.description||('طلب صيانة #'+idOf(r)); return '#'+idOf(r)+' — '+n; };
+ const displayRequest = r => { const id=requestRowId(r); const n=r.request_number||r.request_code||r.title||r.subject||r.description||('طلب صيانة #'+id); return '#'+id+' — '+n; };
  async function loadSessionContext(){
    const jobs=[];
    if(BRIDGE&&typeof BRIDGE.getCurrentUser==='function') jobs.push(invoke(METHODS.user).then(v=>{state.currentUser=dataOf(v)||{};}).catch(e=>console.warn('getCurrentUser:',e)));
    if(BRIDGE&&typeof BRIDGE.getCurrentStationIdForReports==='function') jobs.push(invoke(METHODS.station).then(v=>{state.stationId=Number(dataOf(v)||v)||0;}).catch(e=>console.warn('station:',e)));
-   if(BRIDGE&&typeof BRIDGE.getMaintenanceRequestRecords==='function') jobs.push(invoke(METHODS.requests,[JSON.stringify({limit:500,offset:0})]).then(v=>{state.requestRows=rowsOf(v);}).catch(e=>console.warn('requests:',e)));
+   if(BRIDGE&&typeof BRIDGE.getMaintenanceRequestRecords==='function') jobs.push(invoke(METHODS.requests,[JSON.stringify({limit:500,offset:0,include_archived:false})]).then(v=>{state.requestRows=rowsOf(v).filter(r=>requestRowId(r)!=='');state.requestLoadError=null;}).catch(e=>{state.requestRows=[];state.requestLoadError=e;console.error('maintenance request reference load failed:',e);}));
+   else { state.requestRows=[]; state.requestLoadError=new Error('خدمة قائمة طلبات الصيانة غير متاحة في Android Bridge'); }
    await Promise.all(jobs);
    $('modalStation').textContent='المحطة: '+(state.stationId>0?state.stationId.toLocaleString('ar-YE'):'جلسة المستخدم الحالية');
  }
@@ -1854,8 +1856,9 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    if(f.key==='performed_by'&&!row)v=userName(state.currentUser);
    if(f.key==='performed_at'&&!row){const d=new Date();v=new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16);}
    if(f.key==='maintenance_request_id'){
-     const opts=state.requestRows.map(r=>'<option value="'+esc(idOf(r))+'" '+(String(v)===String(idOf(r))?'selected':'')+'>'+esc(displayRequest(r))+'</option>').join('');
-     return '<div class="form-group"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><select class="form-input" data-key="'+f.key+'" '+(f.required?'required':'')+'><option value="">اختر طلب الصيانة</option>'+opts+'</select></div>';
+     const opts=state.requestRows.map(r=>{const id=requestRowId(r);return '<option value="'+esc(id)+'" '+(String(v)===String(id)?'selected':'')+'>'+esc(displayRequest(r))+'</option>';}).join('');
+     const emptyLabel=state.requestLoadError?'تعذر تحميل الطلبات — أعد المحاولة':'لا توجد طلبات صيانة مسجلة';
+     return '<div class="form-group"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><select class="form-input" data-key="'+f.key+'" '+(f.required?'required':'')+'><option value="">'+(state.requestRows.length?'اختر طلب الصيانة':emptyLabel)+'</option>'+opts+'</select>'+(state.requestLoadError?'<small class="form-hint">تعذر الاتصال بقائمة طلبات الصيانة. أغلق النافذة وأعد فتحها بعد التحقق من اتصال التطبيق.</small>':'')+'</div>';
    }
    const full=f.full?' full':'';
    if(f.type==='textarea')return '<div class="form-group'+full+'"><label class="form-label">'+f.label+(f.required?' *':'')+'</label><textarea class="form-input" rows="3" data-key="'+f.key+'" '+(f.required?'required':'')+'>'+esc(v)+'</textarea></div>';
@@ -1867,7 +1870,7 @@ body{font-family:'Cairo',system-ui,sans-serif!important;background:var(--bg-prim
    editing=row||null;
    $('formTitle').textContent=row?'تعديل سجل الصيانة':'إضافة سجل جديد';
    $('modalRecordId').textContent='المعرّف: '+(row?String(idOf(row)):'يُنشأ تلقائياً عند الحفظ');
-   if(!state.requestRows.length)await loadSessionContext();
+   await loadSessionContext();
    $('recordForm').innerHTML=allFields.map(f=>formField(f,row)).join('');
    $('recordForm').querySelectorAll('input,textarea,select').forEach(el=>{
      el.addEventListener('focus',()=>{document.querySelectorAll('#recordForm .form-group').forEach(g=>g.classList.remove('focused'));el.closest('.form-group')?.classList.add('focused');});

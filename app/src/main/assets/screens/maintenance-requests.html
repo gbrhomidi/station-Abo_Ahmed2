@@ -1642,14 +1642,27 @@ input[type=number],input[type=date],input[type=datetime-local]{text-align:center
           const currentAsset=String(row?.asset_id??assetSelect?.value??'');
           const currentEmployee=String(row?.assigned_to??employeeSelect?.value??'');
           const jobs=[];
-          if(assetSelect&&bridge&&typeof bridge.getAssets==='function')jobs.push(invoke('getAssets',[]).then(v=>({kind:'assets',rows:rowsFrom(v)})).catch(e=>({kind:'assets',error:e})));
+          if(assetSelect&&bridge){
+            jobs.push((async()=>{
+              let rows=[];let failure=null;
+              if(typeof bridge.getFixedAssetRecords==='function'){
+                try{rows=rowsFrom(await invoke('getFixedAssetRecords',[JSON.stringify({limit:500,offset:0,include_archived:false})]));}catch(error){failure=error;}
+              }
+              if(!rows.length&&typeof bridge.getAssets==='function'){
+                try{rows=rowsFrom(await invoke('getAssets',[]));}catch(error){failure=error;}
+              }
+              if(!rows.length&&failure)throw failure;
+              return {kind:'assets',rows};
+            })().catch(error=>({kind:'assets',error})));
+          }
           if(employeeSelect&&bridge&&typeof bridge.getEmployees==='function')jobs.push(invoke('getEmployees',[]).then(v=>({kind:'employees',rows:rowsFrom(v)})).catch(e=>({kind:'employees',error:e})));
           const results=await Promise.all(jobs);
           results.forEach(result=>{
-            if(result.error){toast(result.error.message||'تعذر تحميل القوائم المرجعية',true);return;}
+            if(result.error){toast(result.error.message||'تعذر تحميل القوائم المرجعية',true);if(result.kind==='assets'&&assetSelect)assetSelect.innerHTML='<option value="">تعذر تحميل الأصول</option>';return;}
             if(result.kind==='assets'&&assetSelect){
               const options=result.rows.map(a=>({id:a.id??a.asset_id??a.fixed_asset_id,label:a.asset_name??a.name??a.asset_code??a.title??('أصل '+(a.id??a.asset_id??''))})).filter(x=>x.id!==undefined&&x.id!==null);
-              assetSelect.innerHTML='<option value="">اختر الأصل المرتبط</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+              assetSelect.innerHTML='<option value="">'+(options.length?'اختر الأصل المرتبط':'لا توجد أصول ثابتة مسجلة')+'</option>'+options.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.label)+'</option>').join('');
+              if(currentAsset&&!options.some(x=>String(x.id)===currentAsset))assetSelect.insertAdjacentHTML('beforeend','<option value="'+esc(currentAsset)+'">الأصل المرتبط حالياً #'+esc(currentAsset)+'</option>');
               if(currentAsset)assetSelect.value=currentAsset;
               if(!assetSelect.value&&options.length===1)assetSelect.value=String(options[0].id);
             }

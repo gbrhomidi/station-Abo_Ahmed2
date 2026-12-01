@@ -86,9 +86,8 @@
   - `attendance.html`
   - `payroll.html`
   - `employee-payments.html`
-- **[assets] الأصول والصيانة** (6 screens)
+- **[assets] الأصول والصيانة** (5 screens)
   - `fixed-assets.html`
-  - `assets-v12.html`
   - `maintenance-requests.html`
   - `maintenance-schedule.html`
   - `maintenance-log.html`

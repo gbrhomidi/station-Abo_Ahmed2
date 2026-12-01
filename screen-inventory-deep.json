@@ -202,23 +202,6 @@
   },
   {
     "id": "006",
-    "file": "screens/assets-v12.html",
-    "name": "نظام إدارة محطة الوقود – إدارة الأصول V12",
-    "domain": "General / Core",
-    "jsFunctions": 48,
-    "bridgeMethods": [],
-    "hasMock": true,
-    "priority": "P3",
-    "kotlinMethods": [],
-    "dbTables": [],
-    "gaps": [
-      "Contains Fake/Mock Data (Math.random or setTimeout)",
-      "No Bridge Methods found (Static Screen)",
-      "Not using Global Design System (theme.css)"
-    ]
-  },
-  {
-    "id": "007",
     "file": "screens/attendance.html",
     "name": "نظام إدارة محطة الوقود – الحضور والانصراف",
     "domain": "HR",

@@ -955,6 +955,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     <aside class="sidebar" id="sidebar">
         <div class="sidebar-content">
             <button type="button" class="sidebar-btn" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+            <button type="button" class="sidebar-btn" data-action="add"><i class="fas fa-plus-circle"></i><span>إضافة أصل</span></button>
             <button type="button" class="sidebar-btn" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
             <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
             <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
@@ -1282,8 +1283,6 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
 
         /* قائمة سفلية بأدوات عمليات — لا تُكرر التبويبات العلوية */
         const BOTTOM_TOOLS = [
-            { id: "add", label: "إضافة أصل", icon: "fa-plus-circle" },
-            { id: "tree", label: "شجرة", icon: "fa-sitemap" },
             { id: "depreciation", label: "الإهلاك", icon: "fa-chart-line" },
             { id: "inventory", label: "تقارير", icon: "fa-clipboard-list" },
             { id: "maintenance", label: "سجل الصيانة", icon: "fa-screwdriver-wrench" },
@@ -1536,6 +1535,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             closeSidebar();
             switch (action) {
                 case 'refresh': reloadData(); break;
+                case 'add': openForm(null); break;
                 case 'report': openReport(); break;
                 case 'export': openExportSheet(); break;
                 case 'print': openPrintPreview(); break;

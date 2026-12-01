@@ -105,7 +105,6 @@
 | Screen Name | File Path | Status |
 |-------------|-----------|--------|
 | الأصول الثابتة | `fixed-assets.html` | Pending |
-| إدارة الأصول V12 | `assets-v12.html` | Pending |
 | طلبات الصيانة | `maintenance-requests.html` | Pending |
 | جدولة الصيانة | `maintenance-schedule.html` | Pending |
 | سجل الصيانة | `maintenance-log.html` | Pending |
