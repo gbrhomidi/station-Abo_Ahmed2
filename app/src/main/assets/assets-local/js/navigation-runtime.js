@@ -72,7 +72,9 @@
         if (!node || node.nodeType !== 1 || typeof node.matches !== 'function') return;
         if (!node.matches(OFFLINE_NOTICE_SELECTOR)) return;
 
-        node.classList.remove('show', 'visible', 'active');
+        if (node.classList.contains('show') || node.classList.contains('visible') || node.classList.contains('active')) {
+            node.classList.remove('show', 'visible', 'active');
+        }
         node.setAttribute('hidden', 'hidden');
         node.setAttribute('aria-hidden', 'true');
         node.style.setProperty('display', 'none', 'important');
