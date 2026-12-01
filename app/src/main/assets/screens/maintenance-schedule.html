@@ -1304,6 +1304,7 @@
         <section class="data-panel">
             <div class="section-title"><h3><i class="fas fa-calendar-alt"></i> جدولة الصيانة</h3><span class="count-badge" id="itemCount">0</span></div>
             <div class="cards-container" id="cardsContainer"></div>
+            <div id="schedulePagination" class="schedule-pagination" aria-live="polite"></div>
         </section>
     </main>
     <button type="button" class="fab hidden" id="fab" title="إضافة" aria-hidden="true" tabindex="-1"><i class="fas fa-plus"></i></button>
@@ -1344,6 +1345,9 @@
         .schedule-tree-item{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;border-right:3px solid var(--primary-color);border-radius:8px;background:var(--card-hover-bg)}
         .schedule-tree-item small{color:var(--text-muted);flex:1 1 100%}
         .sidebar-toggle{z-index:1002}
+        .schedule-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 10px;color:var(--text-muted);font-size:.82rem}
+        .schedule-pagination button{border:1px solid var(--border-color);border-radius:10px;background:var(--surface-elevated);color:var(--text-color);padding:8px 14px;font:700 .8rem 'Cairo',sans-serif}
+        .schedule-pagination button:disabled{opacity:.4;cursor:not-allowed}
         @media(max-width:480px){.schedule-table th,.schedule-table td{padding:8px}.schedule-tree-item{align-items:flex-start}}
     </style>
     <script>
@@ -1351,7 +1355,10 @@
         'use strict';
         const CFG = {"title":"جدولة الصيانة","icon":"fa-calendar-alt","module":"assets","listMethod":"getMaintenanceScheduleRecords","listArgs":["{}"],"fields":[{"label":"كود الجدولة","key":"schedule_code","type":"text","required":true,"placeholder":""},{"label":"اسم الجدولة","key":"schedule_name","type":"text","required":true,"placeholder":""},{"label":"نوع الأصل","key":"asset_type","type":"select","required":true,"placeholder":""},{"label":"نوع التكرار","key":"frequency_type","type":"select","required":true,"placeholder":""},{"label":"قيمة التكرار","key":"frequency_value","type":"number","required":false,"placeholder":""},{"label":"يوم الأسبوع","key":"day_of_week","type":"text","required":false,"placeholder":""},{"label":"يوم الشهر","key":"day_of_month","type":"text","required":false,"placeholder":""},{"label":"الشهر","key":"month","type":"text","required":false,"placeholder":""},{"label":"قراءة العداد المحفِّزة","key":"meter_trigger","type":"text","required":false,"placeholder":""},{"label":"الوصف","key":"description","type":"textarea","required":false,"placeholder":""},{"label":"نشط؟","key":"is_active","type":"select","required":false,"placeholder":""}],"valueFields":["frequency_value"],"titleFields":["description"],"subtitleFields":["schedule_code","schedule_name","asset_type","frequency_type","frequency_value","day_of_week","day_of_month","month"],"createMethod":"saveMaintenanceScheduleRecord","updateMethod":"updateMaintenanceScheduleRecord","deleteMethod":"deleteMaintenanceScheduleRecord","note":"تُنفذ هذه الشاشة عمليات القراءة والإضافة والتعديل والحذف عبر جدول maintenance_schedule وعقود Typed Bridge الفعلية.","mode":"list","objectMode":false,"updateAction":null,"reportKind":"operational:MaintenanceSchedule","aiMethod":null,"reports":["الكل","ملخص","تفصيلي","تحليل","حركات"],"resolveMethod":null,"operationKey":"maintenance_schedule"};
         const bridge = window.AndroidInterface;
-        const state = { rows: [], filtered: [], editing: null, filter: 'all', view: 'cards', loadedAt: null };
+        const LIST_PAGE_SIZE = 100;
+        const EXPORT_BATCH_SIZE = 5000;
+        const MAX_EXPORT_ROWS = 100000;
+        const state = { rows: [], filtered: [], editing: null, filter: 'all', view: 'cards', loadedAt: null, page: 1, totalCount: 0, totalPages: 0, requestToken: 0 };
         const $ = (id) => document.getElementById(id);
         const esc = (value) => String(value == null ? '—' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         const today = () => businessDayDate();
@@ -1361,7 +1368,7 @@
         function dataOf(value) { return value && Object.prototype.hasOwnProperty.call(value,'data') ? value.data : value; }
         function invoke(method,args=[]) { if (!bridge || typeof bridge[method] !== 'function') return Promise.reject(new Error('العقد '+method+' غير متاح في Android Bridge')); try { return Promise.resolve(parse(bridge[method](...args))); } catch (error) { return Promise.reject(error); } }
         function argsForLoad() {
-            if (CFG.operationKey) return [JSON.stringify({limit: 200, search: $('searchInput').value || ''})];
+            if (CFG.operationKey) return [JSON.stringify({limit: LIST_PAGE_SIZE, offset: (state.page - 1) * LIST_PAGE_SIZE, search: $('searchInput').value || ''})];
             if (CFG.reportKind === 'balanceSheet') return [today(), 0];
             if (CFG.reportKind === 'eod') return [];
             return CFG.listArgs || [];
@@ -1398,9 +1405,7 @@
             document.querySelectorAll('#bottomNav [data-view-mode]').forEach(btn=>btn.addEventListener('click',()=>{state.view=btn.dataset.viewMode;document.querySelectorAll('#bottomNav .nav-item').forEach(x=>x.classList.toggle('active',x===btn));if(state.view==='report'){openReport();return;}if(state.view==='export'){exportData();return;}renderCards();}));
         }
         function applyFilter(){
-            const q=normalized($('searchInput').value);
             state.filtered=state.rows.filter(row=>{
-                if(q&&!normalized(JSON.stringify(row||{})).includes(q))return false;
                 const s=statusOf(row);
                 if(state.filter==='active')return isActive(row);
                 if(state.filter==='inactive')return isInactive(row);
@@ -1410,6 +1415,14 @@
                 return true;
             });
             renderCards();
+            renderSchedulePagination();
+        }
+        function renderSchedulePagination(){
+            const node=$('schedulePagination');if(!node)return;
+            const total=Math.max(0,Number(state.totalCount)||0),pages=Math.max(0,Number(state.totalPages)||0),page=Math.max(1,Number(state.page)||1);
+            if(!total||pages<=1){node.innerHTML=total?`<span>عرض ${state.rows.length.toLocaleString('ar')} من ${total.toLocaleString('ar')} سجل</span>`:'';return;}
+            node.innerHTML=`<button type="button" data-page="${page-1}" ${page<=1?'disabled':''}>السابق</button><span>صفحة ${page.toLocaleString('ar')} من ${pages.toLocaleString('ar')} · ${total.toLocaleString('ar')} سجل إجمالاً</span><button type="button" data-page="${page+1}" ${page>=pages?'disabled':''}>التالي</button>`;
+            node.querySelectorAll('[data-page]').forEach(button=>button.addEventListener('click',()=>{const next=Number(button.dataset.page);if(next>=1&&next<=pages){state.page=next;reloadData();}}));
         }
         function renderStats() {
             const rows=state.filtered; $('statCount').textContent=rows.length.toLocaleString('ar'); $('itemCount').textContent=rows.length.toLocaleString('ar');
@@ -1469,21 +1482,74 @@
         async function saveForm() { const form=$('recordForm'); if(!form.reportValidity())return; const payload=collectForm(); setLoading(true); try { let result; if(state.editing && CFG.updateMethod) { const id=idOf(state.editing); if(!id)throw new Error('معرف السجل غير صالح'); if(CFG.updateAction==='tankQuantity') result=await invoke(CFG.updateMethod,[Number(id),Number(payload.current_quantity||0)]); else if(CFG.updateAction==='maintenanceStatus') result=await invoke(CFG.updateMethod,[JSON.stringify({request_id:Number(id),status:payload.status||'completed'})]); else if(CFG.updateAction==='endShift') result=await invoke(CFG.updateMethod,[Number(id),JSON.stringify(payload)]); else result=await invoke(CFG.updateMethod,[Number(id),JSON.stringify(payload)]); } else if(CFG.createMethod) { if(CFG.createMethod==='saveBalanceSheet') result=await invoke(CFG.createMethod,[today(),0]); else result=await invoke(CFG.createMethod,[JSON.stringify(payload)]); } else throw new Error('لا توجد عملية حفظ مدعومة'); parse(result); toast('تم تنفيذ العملية والتحقق من نجاحها'); closeModal(null,'formModal'); await reloadData(); } catch(error) { toast(error.message||'فشلت العملية',true); } finally { setLoading(false); } }
         async function deleteRow(row) { const id=row&&idOf(row); if(!id||!CFG.deleteMethod)return; if(!confirm('هل تريد تنفيذ الحذف الفعلي لهذا السجل؟'))return; setLoading(true); try { const result=await invoke(CFG.deleteMethod,[Number(id)]); parse(result); toast('تم الحذف فعلياً'); await reloadData(); } catch(error) { toast(error.message||'فشل الحذف',true); } finally { setLoading(false); } }
         async function resolveRow(row) { const id=row&&idOf(row); if(!id||!CFG.resolveMethod)return; const note=prompt('أدخل ملاحظة الاعتماد/الحل إن لزم:',''); if(note===null)return; setLoading(true); try { const result=await invoke(CFG.resolveMethod,[Number(id),String(note)]); parse(result); toast('تم تنفيذ العملية فعلياً'); await reloadData(); } catch(error) { toast(error.message||'فشل تنفيذ العملية',true); } finally { setLoading(false); } }
-        async function reloadData() { if(CFG.mode==='unsupported'||CFG.mode==='ai'){ renderCards(); return; } if(CFG.mode==='backup'){ loadBackupHistory(); return; } if(!CFG.listMethod){ renderCards(); return; } if(!bridge){ $('offlineBanner').classList.add('show'); renderCards(); return; } setLoading(true); try { const result=await invoke(CFG.listMethod,argsForLoad()); state.rows=rowsFrom(result); state.loadedAt=new Date(); $('offlineBanner').classList.remove('show'); applyFilter(); } catch(error) { state.rows=[]; state.loadedAt=new Date(); renderCards(); toast(error.message||'فشل تحميل البيانات',true); } finally { setLoading(false); } }
+        async function reloadData() {
+            if(CFG.mode==='unsupported'||CFG.mode==='ai'){renderCards();return;}
+            if(CFG.mode==='backup'){loadBackupHistory();return;}
+            if(!CFG.listMethod){renderCards();return;}
+            if(!bridge){$('offlineBanner').classList.add('show');renderCards();return;}
+            const token=++state.requestToken;setLoading(true);
+            try {
+                const suffix=String(CFG.reportKind||'').startsWith('operational:')?String(CFG.reportKind).split(':')[1]:null;
+                if(!suffix)throw new Error('لا يوجد تقرير SQLite قابل للترقيم لهذه الشاشة');
+                const payload={search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(state.page-1)*LIST_PAGE_SIZE};
+                const result=await invoke('generate'+suffix+'Report',[JSON.stringify(payload)]);
+                if(token!==state.requestToken)return;
+                const reportData=dataOf(result)||{};
+                state.rows=rowsFrom(result);
+                state.totalCount=Math.max(0,Number(reportData.total_count)||0);
+                state.totalPages=Math.max(0,Number(reportData.total_pages)||Math.ceil(state.totalCount/LIST_PAGE_SIZE));
+                state.page=Math.max(1,Number(reportData.page)||state.page);
+                state.loadedAt=new Date();$('offlineBanner').classList.remove('show');applyFilter();
+            } catch(error) {
+                if(token!==state.requestToken)return;
+                state.rows=[];state.totalCount=0;state.totalPages=0;state.loadedAt=new Date();applyFilter();
+                toast(error.message||'فشل تحميل البيانات',true);
+            } finally {if(token===state.requestToken)setLoading(false);}
+        }
         function openModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.add('show'); } function closeModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.remove('show'); }
         function openReport() { setDateDefaults(); $('reportResults').innerHTML='<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط توليد التقرير لعرض البيانات المحملة من SQLite.</p></div>'; openModal(null,'reportModal'); }
-        async function generateReport() { setLoading(true); try { let result; if(CFG.reportKind==='balanceSheet') result=await invoke('getBalanceSheet',[($('reportTo').value||today()),0]); else if(CFG.reportKind==='eod') result=await invoke('getEodReport',[]); else if(String(CFG.reportKind||'').startsWith('operational:')) { const suffix=String(CFG.reportKind).split(':')[1]; result=await invoke('generate'+suffix+'Report',[JSON.stringify({from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',search:$('searchInput').value||'',include_archived:true,limit:1000})]); } else result={data:state.filtered}; $('reportResults').innerHTML=renderReport(rowsFrom(result)); toast('تم توليد التقرير من المصدر الفعلي'); } catch(e) { toast(e.message||'فشل التقرير',true); } finally { setLoading(false); } }
+        async function generateReport() {
+            setLoading(true);
+            try {
+                let result;
+                if(CFG.reportKind==='balanceSheet')result=await invoke('getBalanceSheet',[($('reportTo').value||today()),0]);
+                else if(CFG.reportKind==='eod')result=await invoke('getEodReport',[]);
+                else if(String(CFG.reportKind||'').startsWith('operational:')){
+                    const suffix=String(CFG.reportKind).split(':')[1];
+                    result=await invoke('generate'+suffix+'Report',[JSON.stringify({from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:0})]);
+                } else result={data:state.filtered};
+                const reportData=dataOf(result)||{},rows=rowsFrom(result);
+                $('reportResults').innerHTML=renderReport(rows)+((Number(reportData.total_count)>rows.length)?'<p class="data-card-subtitle">يعرض التقرير الصفحة الأولى؛ استخدم ترقيم الشاشة لاستعراض بقية النتائج.</p>':'');
+                toast('تم توليد التقرير من SQLite'+(Number.isFinite(Number(reportData.total_count))?' · '+Number(reportData.total_count).toLocaleString('ar')+' سجل':''));
+            } catch(e){toast(e.message||'فشل التقرير',true);} finally{setLoading(false);}
+        }
         function renderReport(rows) { if(!rows.length)return '<div class="empty-state">لا توجد بيانات للتقرير.</div>'; return `<div class="data-fields">${rows.slice(0,100).map(row=>`<div class="data-field"><span>${esc(titleOf(row))}</span><strong>${esc(subtitleOf(row)||JSON.stringify(row))}</strong></div>`).join('')}</div>`; }
-        function exportData(){
-            const rows=state.filtered;if(!rows.length){toast('لا توجد بيانات حقيقية لتصديرها',true);return;}
-            const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
-            const csv='\ufeff'+[keys,...rows.map(row=>keys.map(k=>String(row[k]??'').replace(/"/g,'""')))].map(row=>row.map(v=>'"'+v+'"').join(',')).join('\n');
-            const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
-            if(window.StationExportRuntime&&typeof window.StationExportRuntime.openPreparedExport==='function'){
-                window.StationExportRuntime.openPreparedExport({blob,filename:'maintenance-schedule.csv',mime:'text/csv;charset=utf-8',formats:['csv','xlsx','pdf','json']});
-                return;
-            }
-            toast('أداة التصدير الموحدة غير متاحة؛ لم يتم تنزيل الملف تلقائياً.',true);
+        async function exportData(){
+            if(!bridge||!String(CFG.reportKind||'').startsWith('operational:')){toast('مصدر تصدير SQLite غير متاح',true);return;}
+            setLoading(true);
+            try{
+                const suffix=String(CFG.reportKind).split(':')[1],search=$('searchInput').value||'';
+                const first=parse(await invoke('generate'+suffix+'Report',[JSON.stringify({search,include_archived:true,limit:EXPORT_BATCH_SIZE,offset:0})]));
+                const meta=dataOf(first)||{},total=Math.max(0,Number(meta.total_count)||0);
+                if(!total){toast('لا توجد سجلات مطابقة للتصدير',true);return;}
+                if(total>MAX_EXPORT_ROWS)throw new Error('عدد السجلات '+total.toLocaleString('ar')+' يتجاوز حد التصدير الآمن ('+MAX_EXPORT_ROWS.toLocaleString('ar')+'). ضيّق البحث ثم أعد المحاولة.');
+                let rows=rowsFrom(first);
+                for(let offset=rows.length;offset<total;offset+=EXPORT_BATCH_SIZE){
+                    const batch=parse(await invoke('generate'+suffix+'Report',[JSON.stringify({search,include_archived:true,limit:EXPORT_BATCH_SIZE,offset})]));
+                    const next=rowsFrom(batch);
+                    if(!next.length)throw new Error('توقف التصدير قبل اكتمال جميع السجلات؛ لم يتم إنشاء ملف ناقص.');
+                    rows=rows.concat(next);
+                }
+                if(rows.length!==total)throw new Error('عدم تطابق عدد السجلات: المتوقع '+total+' والمستلم '+rows.length+'.');
+                const keys=[...new Set(rows.flatMap(row=>Object.keys(row||{})))];
+                const quote=value=>{const text=String(value??'');return '"'+text.replace(/"/g,'""')+'"';};
+                const csv='\ufeff'+[keys.map(quote),...rows.map(row=>keys.map(k=>quote(row[k])))].map(row=>row.join(',')).join('\r\n');
+                const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+                if(window.StationExportRuntime&&typeof window.StationExportRuntime.openPreparedExport==='function'){
+                    window.StationExportRuntime.openPreparedExport({blob,filename:'maintenance-schedule.csv',mime:'text/csv;charset=utf-8',formats:['csv','xlsx','pdf','json']});
+                    toast('تم تجهيز '+rows.length.toLocaleString('ar')+' سجل للتصدير');
+                }else throw new Error('أداة التصدير الموحدة غير متاحة؛ لم يتم إنشاء ملف.');
+            }catch(error){toast(error.message||'فشل التصدير',true);}finally{setLoading(false);}
         }
         async function askAI() { if(CFG.aiMethod!=='sendToAI'){toast('المساعد غير متاح لهذا المسار',true);return;} const prompt=($('aiPrompt').value||'').trim(); if(!prompt){toast('اكتب السؤال أولاً',true);return;} if(!bridge||typeof bridge.sendToAI!=='function'){toast('عقد المساعد غير متاح في Android Bridge',true);return;} $('aiOutput').textContent='جاري انتظار رد Android...'; window.onAIResponse=(payload)=>{ const result=typeof payload==='string'?JSON.parse(payload):payload; if(result&&result.success){ $('aiOutput').textContent=result.response||'عاد الرد دون نص'; toast('وصل رد المساعد فعلياً'); } else { $('aiOutput').textContent=result&&result.error||'فشل رد المساعد'; toast($('aiOutput').textContent,true); } setLoading(false); }; setLoading(true); try { const started=parse(bridge.sendToAI(prompt)); if(started.status!=='processing') window.onAIResponse(started); } catch(e) { setLoading(false); $('aiOutput').textContent=e.message; toast(e.message,true); } }
         function goHome() { window.location.href='../main.html'; }
@@ -1497,7 +1563,7 @@
         function startAsync(method,callbackName){ if(!bridge||typeof bridge[method]!=='function'){toast('العقد '+method+' غير متاح',true);return;} window[callbackName]=(value)=>{const parsed=typeof value==='string'?JSON.parse(value):value; if(parsed.success)toast(parsed.message||'اكتملت العملية فعلياً'); else toast(parsed.error||'فشلت العملية',true);}; try{const result=parse(bridge[method]()); if(result.status==='processing')toast('بدأت العملية؛ انتظار نتيجة Android...');}catch(e){toast(e.message,true);} }
         async function loadDbInfo(){try{const result=await invoke('getDatabaseInfo',[]); $('dbInfo').textContent=JSON.stringify(dataOf(result));}catch(e){$('dbInfo').textContent=e.message;toast(e.message,true);}}
         async function loadBackupHistory(){if(CFG.mode!=='backup'||!bridge||typeof bridge.getBackupHistoryRecords!=='function')return;try{const result=await invoke('getBackupHistoryRecords',[JSON.stringify({limit:100})]);const rows=rowsFrom(result);$('backupHistory').innerHTML=rows.length?rows.map(row=>`<div class="data-card"><strong>${esc(row.file_name||row.backup_type||row.id)}</strong><div class="data-card-subtitle">${esc([row.status,row.started_at,row.completed_at,row.file_size_mb,row.storage_location].filter(Boolean).join(' · '))}</div></div>`).join(''):'<div class="empty-state">لا توجد سجلات نسخ في SQLite.</div>';}catch(e){$('backupHistory').textContent=e.message;toast(e.message,true);}}
-        $('searchInput').addEventListener('input',applyFilter); $('themeToggle').addEventListener('click',toggleTheme); $('fab').addEventListener('click',()=>openForm()); $('addRecordButton').addEventListener('click',()=>openForm()); $('saveBtn').addEventListener('click',saveForm);
+        let searchTimer=null; $('searchInput').addEventListener('input',()=>{clearTimeout(searchTimer);state.page=1;searchTimer=setTimeout(reloadData,280);}); $('themeToggle').addEventListener('click',toggleTheme); $('fab').addEventListener('click',()=>openForm()); $('addRecordButton').addEventListener('click',()=>openForm()); $('saveBtn').addEventListener('click',saveForm);
         const sidebar=$('sidebar'),sidebarToggle=$('sidebarToggle');
         function closeSidebar(){sidebar.classList.remove('open');sidebarToggle.classList.remove('hidden');sidebarToggle.setAttribute('aria-expanded','false');}
         sidebarToggle.addEventListener('click',()=>{const opening=!sidebar.classList.contains('open');sidebar.classList.toggle('open',opening);sidebarToggle.classList.toggle('hidden',opening);sidebarToggle.setAttribute('aria-expanded',String(opening));});
