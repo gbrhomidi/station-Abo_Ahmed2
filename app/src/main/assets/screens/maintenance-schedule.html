@@ -1358,6 +1358,7 @@
         const LIST_PAGE_SIZE = 100;
         const EXPORT_BATCH_SIZE = 5000;
         const MAX_EXPORT_ROWS = 100000;
+        let reportPage = 1;
         const state = { rows: [], filtered: [], editing: null, filter: 'all', view: 'cards', loadedAt: null, page: 1, totalCount: 0, totalPages: 0, requestToken: 0 };
         const $ = (id) => document.getElementById(id);
         const esc = (value) => String(value == null ? '—' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -1507,8 +1508,9 @@
             } finally {if(token===state.requestToken)setLoading(false);}
         }
         function openModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.add('show'); } function closeModal(event,id) { if(event&&event.target!==event.currentTarget)return; $(id).classList.remove('show'); }
-        function openReport() { setDateDefaults(); $('reportResults').innerHTML='<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط توليد التقرير لعرض البيانات المحملة من SQLite.</p></div>'; openModal(null,'reportModal'); }
-        async function generateReport() {
+        function openReport() { reportPage=1; setDateDefaults(); $('reportResults').innerHTML='<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط توليد التقرير لعرض البيانات المحملة من SQLite.</p></div>'; openModal(null,'reportModal'); }
+        async function generateReport(requestedPage) {
+            reportPage=requestedPage===undefined||requestedPage===null?1:Math.max(1,Math.floor(Number(requestedPage)||1));
             setLoading(true);
             try {
                 let result;
@@ -1516,11 +1518,15 @@
                 else if(CFG.reportKind==='eod')result=await invoke('getEodReport',[]);
                 else if(String(CFG.reportKind||'').startsWith('operational:')){
                     const suffix=String(CFG.reportKind).split(':')[1];
-                    result=await invoke('generate'+suffix+'Report',[JSON.stringify({from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:0})]);
+                    result=await invoke('generate'+suffix+'Report',[JSON.stringify({from_date:$('reportFrom').value||'',to_date:$('reportTo').value||'',search:$('searchInput').value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(reportPage-1)*LIST_PAGE_SIZE})]);
                 } else result={data:state.filtered};
                 const reportData=dataOf(result)||{},rows=rowsFrom(result);
-                $('reportResults').innerHTML=renderReport(rows)+((Number(reportData.total_count)>rows.length)?'<p class="data-card-subtitle">يعرض التقرير الصفحة الأولى؛ استخدم ترقيم الشاشة لاستعراض بقية النتائج.</p>':'');
-                toast('تم توليد التقرير من SQLite'+(Number.isFinite(Number(reportData.total_count))?' · '+Number(reportData.total_count).toLocaleString('ar')+' سجل':''));
+                reportPage=Math.max(1,Number(reportData.page)||reportPage);
+                const pages=Math.max(0,Number(reportData.total_pages)||0),total=Math.max(0,Number(reportData.total_count)||rows.length);
+                const nav=pages>1?'<div class="schedule-pagination" role="navigation" aria-label="ترقيم تقرير الصيانة"><button type="button" data-report-page="'+(reportPage-1)+'" '+(reportPage<=1?'disabled':'')+'>السابق</button><span>صفحة '+reportPage.toLocaleString('ar')+' من '+pages.toLocaleString('ar')+' · '+total.toLocaleString('ar')+' سجل</span><button type="button" data-report-page="'+(reportPage+1)+'" '+(reportPage>=pages?'disabled':'')+'>التالي</button></div>':'<p class="data-card-subtitle">إجمالي السجلات: '+total.toLocaleString('ar')+'</p>';
+                $('reportResults').innerHTML=renderReport(rows)+nav;
+                $('reportResults').querySelectorAll('[data-report-page]').forEach(button=>button.addEventListener('click',()=>generateReport(Number(button.dataset.reportPage))));
+                toast('تم توليد التقرير من SQLite · '+rows.length.toLocaleString('ar')+' في الصفحة');
             } catch(e){toast(e.message||'فشل التقرير',true);} finally{setLoading(false);}
         }
         function renderReport(rows) { if(!rows.length)return '<div class="empty-state">لا توجد بيانات للتقرير.</div>'; return `<div class="data-fields">${rows.slice(0,100).map(row=>`<div class="data-field"><span>${esc(titleOf(row))}</span><strong>${esc(subtitleOf(row)||JSON.stringify(row))}</strong></div>`).join('')}</div>`; }
@@ -1571,7 +1577,7 @@
         document.addEventListener('click',event=>{if(sidebar.classList.contains('open')&&!sidebar.contains(event.target)&&!sidebarToggle.contains(event.target))closeSidebar();});
         document.addEventListener('keydown',e=>{if(e.key==='Escape'){document.querySelectorAll('.modal-overlay').forEach(x=>x.classList.remove('show'));closeSidebar();}});
         window.addEventListener('online',()=>toast('عاد اتصال الجسر المحتمل؛ اضغط تحديث للتحقق')); window.addEventListener('offline',()=>$('offlineBanner').classList.add('show'));
-        Object.assign(window, {goHome, openReport, exportData, reloadData, openForm, saveForm, openModal, closeModal, startAsync, loadDbInfo, askAI});
+        Object.assign(window, {goHome, openReport, generateReport, exportData, reloadData, openForm, saveForm, openModal, closeModal, startAsync, loadDbInfo, askAI});
         applyTheme(); renderFilters(); initSpecial(); if(CFG.mode!=='unsupported'&&CFG.mode!=='backup'&&CFG.mode!=='ai')reloadData(); else renderCards();
     })();
     </script>
