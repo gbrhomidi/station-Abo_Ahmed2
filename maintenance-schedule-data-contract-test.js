@@ -8,7 +8,7 @@ const checks = [
   ['search sent to SQLite', /search:\$\('searchInput'\)\.value\|\|''/.test(html)],
   ['pagination consumes total_count and total_pages', /total_count/.test(html) && /total_pages/.test(html)],
   ['page controls rendered and invoke reload', /function renderSchedulePagination/.test(html) && /state\.page=next;reloadData\(\)/.test(html)],
-  ['report query is bounded and offset-based', /limit:LIST_PAGE_SIZE,offset:0/.test(html)],
+  ['report query is bounded and offset-based', /limit:LIST_PAGE_SIZE,offset:\(reportPage-1\)\*LIST_PAGE_SIZE/.test(html)],
   ['report modal supports SQLite pagination', /async function generateReport\(requestedPage\)/.test(html) && /offset:\(reportPage-1\)\*LIST_PAGE_SIZE/.test(html) && /data-report-page/.test(html)],
   ['inline report button function is exposed globally', /Object\.assign\(window, \{goHome, openReport, generateReport,/.test(html)],
   ['export fetches bounded batches', /const EXPORT_BATCH_SIZE = 5000/.test(html) && /for\(let offset=rows\.length;offset<total;offset\+=EXPORT_BATCH_SIZE\)/.test(html)],
