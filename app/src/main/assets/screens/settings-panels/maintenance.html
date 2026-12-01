@@ -1,0 +1,55 @@
+<section class="panel" id="panel-maintenance">
+  <div class="card">
+    <div class="card-head">
+      <div class="card-head-main">
+        <div class="card-avatar"><i class="fas fa-tools"></i></div>
+        <div>
+          <h2>الصيانة وقاعدة البيانات</h2>
+          <p>الإعدادات محفوظة في SQLite؛ تظهر حالة التنفيذ من Android ونتائج الفحص الفعلية فقط.</p>
+        </div>
+      </div>
+    </div>
+    <div id="maintenanceFields" class="form-grid"></div>
+    <div class="actions">
+      <button type="button" class="btn warning" id="optimizeDb">فحص وتحسين</button>
+      <button type="button" class="btn" id="checkIntegrity">فحص السلامة</button>
+      <button type="button" class="btn" id="refreshDbInfo">معلومات قاعدة البيانات</button>
+    </div>
+    <h3 class="maintenance-section-title">المصالحة المالية التاريخية</h3>
+    <p class="maintenance-reconciliation-note">ابدأ بالتدقيق للعرض فقط، ثم نفّذ الإصلاحات الموثقة. تُصلح الأرصدة المشتقة والقيود فقط عندما تكون مصادرها وحساباتها والفترة المالية قابلة للتحقق، وتُسجّل الحالات الملتبسة دون تخمين.</p>
+    <div class="actions">
+      <button type="button" class="btn" id="historicalFinanceAudit">تدقيق مالي تاريخي</button>
+      <button type="button" class="btn warning" id="historicalFinanceRepair">إصلاح ومصالحة البيانات التجريبية</button>
+    </div>
+    <div id="historicalFinancialResult" class="status-grid" aria-live="polite"></div>
+    <h3 class="maintenance-section-title">حالة تطبيق إعدادات الصيانة</h3>
+    <div id="maintenanceRuntimeStatus" class="status-grid" aria-live="polite">
+      <div class="status-card"><span>الحالة</span><strong>جارٍ قراءة الحالة الفعلية من Android…</strong></div>
+    </div>
+    <h3 class="maintenance-section-title">معلومات قاعدة البيانات</h3>
+    <div id="databaseInfoResult" class="status-grid" aria-live="polite"></div>
+    <h3 class="maintenance-section-title">نتائج فحص السلامة</h3>
+    <div id="integrityResult" class="status-grid" aria-live="polite"></div>
+  </div>
+</section>
+<style>
+  #panel-maintenance .maintenance-section-title {
+    margin: 18px 0 10px;
+    font-size: .9rem;
+    font-weight: 850;
+  }
+  #panel-maintenance .maintenance-reconciliation-note {
+    margin: 8px 0 12px;
+    color: var(--text-muted, #64748b);
+    font-size: .82rem;
+    line-height: 1.65;
+  }
+  #panel-maintenance .status-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #panel-maintenance .status-card strong.ok { color: var(--success, #16803d); }
+  #panel-maintenance .status-card strong.bad { color: var(--error, #b91c1c); }
+</style>
+
+<script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>

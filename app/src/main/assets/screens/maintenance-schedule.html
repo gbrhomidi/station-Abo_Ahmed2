@@ -1,0 +1,1911 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>نظام إدارة محطة الوقود – جدولة الصيانة</title>
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
+    <link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/all.min.css">
+    <script src="file:///android_asset/assets-local/js/xlsx.full.min.js"></script>
+    <style>
+/* ============================================================
+   نظام Ivory Sage — مطابق لشاشة إدارة الصناديق
+   ============================================================ */
+:root {
+    --ivory-50:#FDFCF8;--ivory-100:#F8F6EF;--ivory-200:#F1EEE3;--ivory-300:#E8E4D6;--ivory-400:#DDD7C4;
+    --sage-900:#1F2D24;--sage-800:#2E4034;--sage-700:#3D5A4C;--sage-600:#4E7060;--sage-500:#6B8E7F;
+    --sage-400:#93AFA3;--sage-300:#B8CBC1;--sage-200:#D5E0DA;--sage-100:#E8EFEB;--sage-50:#F2F7F4;
+    --bronze-800:#6B5230;--bronze-700:#8C6D3F;--bronze-600:#A67C45;--bronze-500:#B8935A;--bronze-400:#C9A976;
+    --bronze-300:#DBC29A;--bronze-200:#EAD9BD;--bronze-100:#F5EBD9;--bronze-50:#FAF4E8;
+    --charcoal-900:#26241F;--charcoal-800:#3A362E;--charcoal-700:#4F4A40;--charcoal-600:#686156;--charcoal-500:#827A6E;
+    --charcoal-400:#9E968A;--charcoal-300:#BEB7AC;--charcoal-200:#D9D3C9;--charcoal-100:#EDE9E1;--charcoal-50:#F6F4EF;
+    --moss-700:#3A6B4A;--moss-600:#4A7C59;--moss-500:#6B9979;--moss-100:#E5F0E8;--moss-50:#F2F8F3;
+    --brick-700:#8B3D3D;--brick-600:#A54E4E;--brick-500:#C06A6A;--brick-100:#F3E0E0;--brick-50:#FAF0F0;
+    --clay-700:#8C6034;--clay-600:#A87444;--clay-500:#C08F5E;--clay-100:#F2E4D2;--clay-50:#FBF4E9;
+    --sky-700:#3A6072;--sky-600:#4A7488;--sky-500:#6B8DA0;--sky-100:#E0EBF0;
+    --bg-primary:var(--ivory-100);--bg-secondary:var(--ivory-50);--bg-card:#FFFFFF;--bg-elevated:#FFFFFF;
+    --text-primary:var(--charcoal-900);--text-secondary:var(--charcoal-600);--text-muted:var(--charcoal-500);
+    --text-subtle:var(--charcoal-400);
+    --border-color:var(--ivory-300);--border-strong:var(--charcoal-200);
+    --shadow-xs:0 1px 2px rgba(58,54,46,.03);
+    --shadow-sm:0 2px 4px rgba(58,54,46,.05),0 1px 2px rgba(58,54,46,.03);
+    --shadow-md:0 4px 12px rgba(58,54,46,.06),0 2px 4px rgba(58,54,46,.03);
+    --shadow-lg:0 10px 28px rgba(58,54,46,.08),0 4px 8px rgba(58,54,46,.04);
+    --shadow-sage:0 6px 18px rgba(74,106,87,.15);
+    --glow-title:0 0 14px rgba(107,142,127,.12),0 1px 0 rgba(255,255,255,.6);
+    --glow-value:0 0 12px rgba(107,142,127,.1),0 1px 0 rgba(255,255,255,.5);
+    --glow-data:0 0 10px rgba(74,106,87,.06);--glow-badge:0 0 8px rgba(74,106,87,.08);
+    --radius-card:14px;--radius-small:10px;--radius-tiny:8px;--radius-xs:6px;--radius-pill:999px;
+    --transition:all .22s cubic-bezier(.4,0,.2,1);--transition-fast:all .15s cubic-bezier(.4,0,.2,1);
+    color-scheme:light;
+}
+[data-theme="dark"] {
+    --bg-primary:#1C1A15;--bg-secondary:#24211C;--bg-card:#2B2822;--bg-elevated:#2B2822;
+    --text-primary:#EDE9E1;--text-secondary:#BEB7AC;--text-muted:#9E968A;--text-subtle:#827A6E;
+    --border-color:rgba(190,183,172,.16);--border-strong:rgba(190,183,172,.28);
+    --shadow-xs:0 1px 2px rgba(0,0,0,.25);--shadow-sm:0 2px 4px rgba(0,0,0,.3);
+    --shadow-md:0 4px 14px rgba(0,0,0,.35);--shadow-lg:0 10px 28px rgba(0,0,0,.42);
+    --shadow-sage:0 6px 18px rgba(74,106,87,.28);
+    --glow-title:0 0 20px rgba(184,147,90,.45),0 0 40px rgba(184,147,90,.2);
+    --glow-value:0 0 18px rgba(184,147,90,.4),0 0 36px rgba(184,147,90,.15);
+    --glow-data:0 0 12px rgba(201,169,118,.3);--glow-badge:0 0 10px rgba(184,147,90,.28);
+    color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+    font-family:'Cairo','Inter',system-ui,-apple-system,sans-serif;
+    background-color:var(--bg-primary);color:var(--text-primary);direction:rtl;
+    overflow-x:hidden;margin:0;padding:0 0 96px;
+    background-image:radial-gradient(circle at 15% 10%,rgba(107,142,127,.05) 0%,transparent 40%),
+                     radial-gradient(circle at 85% 90%,rgba(184,147,90,.04) 0%,transparent 40%);
+    background-attachment:fixed;transition:background .3s,color .3s;
+    touch-action:pan-y;-webkit-font-smoothing:antialiased;text-align:center;line-height:1.5;
+}
+[data-theme="dark"] body{
+    background-image:radial-gradient(circle at 15% 10%,rgba(107,142,127,.08) 0%,transparent 40%),
+                     radial-gradient(circle at 85% 90%,rgba(184,147,90,.06) 0%,transparent 40%);
+}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-thumb{background:var(--sage-300);border-radius:3px;}
+[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--sage-600);}
+.loading-indicator{position:fixed;inset:0;background:rgba(38,36,31,.4);z-index:3000;display:none;justify-content:center;align-items:center;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);}
+[data-theme="dark"] .loading-indicator{background:rgba(0,0,0,.65);}
+.loading-indicator.show{display:flex!important;}
+.spinner{width:46px;height:46px;border:3px solid rgba(74,106,87,.15);border-top-color:var(--sage-600);border-radius:50%;animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+.offline-banner{position:fixed;top:0;left:0;right:0;background:var(--clay-600);color:#FFF;text-align:center;padding:10px;font-size:.78rem;font-weight:700;z-index:2000;transform:translateY(-100%);transition:transform .3s;}
+.offline-banner.show{transform:translateY(0);}
+.top-bar{position:sticky;top:0;z-index:120;background:rgba(253,252,248,.92);backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);border-bottom:1px solid var(--border-color);padding:14px 18px;display:flex;flex-direction:column;gap:12px;}
+[data-theme="dark"] .top-bar{background:rgba(36,33,28,.92);}
+.header-top{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.top-title h2{font-size:1.28rem;font-weight:800;margin:0;color:var(--charcoal-900);letter-spacing:-.4px;display:flex;align-items:center;gap:10px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .top-title h2{color:var(--ivory-100);}
+.top-title h2 i{color:var(--sage-700);font-size:1.1rem;background:var(--sage-100);padding:8px;border-radius:var(--radius-tiny);display:inline-flex;align-items:center;justify-content:center;}
+[data-theme="dark"] .top-title h2 i{background:var(--sage-800);color:var(--sage-300);}
+.header-actions{display:flex;gap:8px;align-items:center;}
+.icon-btn{width:40px;height:40px;border-radius:var(--radius-small);border:1px solid var(--border-color);background:var(--bg-secondary);color:var(--charcoal-600);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:1rem;}
+[data-theme="dark"] .icon-btn{background:var(--bg-card);border-color:var(--border-color);color:var(--text-secondary);}
+.icon-btn:hover,.icon-btn:active{background:var(--sage-100);border-color:var(--sage-400);color:var(--sage-700);transform:translateY(-1px);}
+[data-theme="dark"] .icon-btn:hover{background:var(--sage-800);color:var(--sage-300);}
+.icon-btn:active{transform:scale(.95);}
+.search-wrap{position:relative;}
+.search-input{width:100%;padding:12px 44px 12px 44px;border-radius:var(--radius-small);border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-size:.88rem;outline:none;text-align:center;font-weight:600;text-shadow:var(--glow-data);}
+.search-input:focus{border-color:var(--sage-600);box-shadow:0 0 0 3px var(--sage-100);}
+[data-theme="dark"] .search-input:focus{box-shadow:0 0 0 3px rgba(107,142,127,.2);}
+.search-input::placeholder{color:var(--text-subtle);text-shadow:none;font-weight:500;}
+.search-wrap i.search-icon{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--charcoal-400);font-size:.9rem;pointer-events:none;}
+.search-clear{position:absolute;left:10px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:var(--text-muted);cursor:pointer;}
+.search-clear:hover{color:var(--sage-700);background:var(--sage-100);}
+.filter-chips-wrap{background:var(--ivory-200);border:1px solid var(--border-color);border-radius:var(--radius-pill);padding:4px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;box-shadow:inset 0 1px 2px rgba(58,54,46,.04);}
+[data-theme="dark"] .filter-chips-wrap{background:rgba(232,228,214,.06);border-color:var(--border-color);box-shadow:inset 0 1px 2px rgba(0,0,0,.2);}
+.filter-chips-wrap::-webkit-scrollbar{display:none;}
+.filter-chips{display:flex;gap:2px;justify-content:flex-start;scrollbar-width:none;flex:1;}
+.filter-chips::-webkit-scrollbar{display:none;}
+.filter-chip{padding:9px 15px;border:1px solid transparent;background:transparent;color:var(--charcoal-500);font-family:inherit;font-size:.8rem;font-weight:600;cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:6px;flex-shrink:0;border-radius:var(--radius-pill);letter-spacing:.1px;text-shadow:var(--glow-data);}
+[data-theme="dark"] .filter-chip{color:var(--text-muted);}
+.filter-chip i{font-size:.74rem;opacity:.85;}
+.filter-chip:active{transform:scale(.97);}
+.filter-chip:hover{color:var(--sage-700);background:rgba(255,255,255,.6);}
+[data-theme="dark"] .filter-chip:hover{color:var(--sage-400);background:rgba(232,228,214,.06);}
+.filter-chip.active{background:var(--bg-card);color:var(--sage-800);font-weight:800;border:1.5px solid var(--sage-500);box-shadow:0 0 0 2px rgba(107,142,127,.18),0 2px 6px rgba(58,54,46,.1),var(--glow-badge);}
+[data-theme="dark"] .filter-chip.active{background:var(--bg-card);color:var(--bronze-400);border-color:var(--bronze-500);box-shadow:0 0 0 2px rgba(184,147,90,.25),0 2px 6px rgba(0,0,0,.3),var(--glow-badge);}
+.stats-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;padding:18px 16px 6px;}
+.stats-grid .stat-card, .stat-card { text-align: center; }
+.stat-card .stat-value, .stat-card .stat-label { text-align: center; }
+.stat-card{position:relative;padding:18px 14px;background:var(--bg-card);border:1px solid var(--border-strong);border-radius:var(--radius-card);box-shadow:var(--shadow-sm);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;}
+[data-theme="dark"] .stat-card{border-color:var(--border-color);}
+.stat-card::before{content:'';position:absolute;inset:5px;border:1px dashed var(--sage-300);border-radius:calc(var(--radius-card) - 5px);opacity:.55;pointer-events:none;}
+[data-theme="dark"] .stat-card::before{border-color:rgba(147,175,163,.35);}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--sage-400);}
+.stat-card:active{transform:scale(.98);}
+.stat-icon{width:36px;height:36px;border-radius:var(--radius-tiny);display:flex;align-items:center;justify-content:center;font-size:.95rem;background:var(--sage-100);color:var(--sage-700);margin-bottom:9px;border:1px solid var(--sage-200);position:relative;z-index:1;}
+[data-theme="dark"] .stat-icon{background:var(--sage-800);color:var(--sage-300);border-color:var(--sage-600);}
+.stat-icon.blue{color:var(--sky-700);background:var(--sky-100);border-color:rgba(74,116,136,.2);}
+.stat-icon.green{color:var(--moss-700);background:var(--moss-100);border-color:rgba(74,124,89,.2);}
+.stat-icon.orange{color:var(--bronze-700);background:var(--bronze-100);border-color:var(--bronze-300);}
+.stat-icon.purple{color:var(--sage-800);background:var(--sage-100);border-color:var(--sage-300);}
+.stat-icon.red{color:var(--brick-700);background:var(--brick-100);border-color:rgba(165,78,78,.25);}
+.stat-value{font-size:1.4rem;font-weight:800;font-family:'Inter','Cairo',sans-serif;letter-spacing:-.4px;line-height:1.15;color:var(--charcoal-900);margin:2px 0 4px;direction:ltr;text-align:center;font-variant-numeric:tabular-nums;position:relative;z-index:1;text-shadow:var(--glow-value);}
+[data-theme="dark"] .stat-value{color:var(--ivory-100);}
+.stat-label{font-size:.7rem;color:var(--text-muted);font-weight:600;text-align:center;letter-spacing:.2px;position:relative;z-index:1;}
+.page-container{max-width:1280px;margin:0 auto;padding:0 0 96px;}
+.data-panel{margin:16px;padding:18px 16px;border-radius:var(--radius-card);background:var(--bg-card);border:1px solid var(--border-color);box-shadow:var(--shadow-xs);}
+.section-title{display:flex;gap:10px;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-color);flex-wrap:wrap;}
+.section-title h3{font-size:1rem;font-weight:800;color:var(--charcoal-900);display:flex;align-items:center;gap:8px;margin:0;letter-spacing:-.2px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .section-title h3{color:var(--ivory-100);}
+.section-title h3 i{color:var(--sage-700);}
+.title-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.count-badge{background:var(--sage-100);color:var(--sage-800);border:1px solid var(--sage-300);border-radius:var(--radius-pill);padding:3px 12px;font-size:.72rem;font-weight:800;letter-spacing:.2px;font-variant-numeric:tabular-nums;text-shadow:var(--glow-data);}
+[data-theme="dark"] .count-badge{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);text-shadow:var(--glow-badge);}
+.view-toggle{display:inline-flex;background:var(--ivory-200);border:1px solid var(--border-color);border-radius:var(--radius-small);padding:3px;gap:2px;}
+[data-theme="dark"] .view-toggle{background:rgba(232,228,214,.08);border-color:var(--border-color);}
+.view-toggle button{padding:6px 12px;border-radius:var(--radius-xs);border:none;background:transparent;color:var(--charcoal-500);font-size:.74rem;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-family:inherit;white-space:nowrap;text-shadow:var(--glow-data);}
+[data-theme="dark"] .view-toggle button{color:var(--text-muted);}
+.view-toggle button i{font-size:.76rem;}
+.view-toggle button:active{transform:scale(.96);}
+.view-toggle button.active{background:var(--bg-card);color:var(--sage-800);font-weight:800;box-shadow:var(--shadow-xs);}
+[data-theme="dark"] .view-toggle button.active{background:var(--bg-card);color:var(--bronze-400);}
+.cards-container{padding:0;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;}
+.assets-table-wrap{display:none;overflow-x:auto;border-radius:var(--radius-small);border:1px solid var(--border-color);background:var(--bg-card);box-shadow:var(--shadow-xs);-webkit-overflow-scrolling:touch;}
+.schedule-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 8px;color:var(--text-muted);font-size:.78rem;font-weight:700}.schedule-pagination button{border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text-primary);border-radius:9px;padding:8px 13px;font:inherit;cursor:pointer}.schedule-pagination button:disabled{opacity:.4;cursor:not-allowed}.schedule-pagination .page-current{color:var(--sage-700);font-weight:800}[data-theme="dark"] .schedule-pagination .page-current{color:var(--bronze-400)}
+.tree-container{display:none;flex-direction:column;gap:10px;width:100%;}
+.data-panel[data-view="table"] .assets-table-wrap{display:block;}
+.data-panel[data-view="table"] .cards-container{display:none;}
+.data-panel[data-view="table"] .tree-container{display:none;}
+.data-panel[data-view="cards"] .assets-table-wrap{display:none;}
+.data-panel[data-view="cards"] .tree-container{display:none;}
+.data-panel[data-view="cards"] .cards-container{display:flex;}
+.data-panel[data-view="tree"] .assets-table-wrap{display:none;}
+.data-panel[data-view="tree"] .cards-container{display:none;}
+.data-panel[data-view="tree"] .tree-container{display:flex;}
+.data-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-card);padding:0;margin-bottom:0;position:relative;overflow:hidden;text-align:center;box-shadow:var(--shadow-xs);display:flex;flex-direction:column;}
+.data-card:hover{border-color:var(--sage-400);box-shadow:var(--shadow-md);transform:translateY(-1px);}
+[data-theme="dark"] .data-card:hover{border-color:var(--sage-600);}
+.card-body{display:flex;gap:12px;align-items:flex-start;padding:14px 14px 10px;}
+.card-method-icon{width:44px;height:44px;border-radius:var(--radius-small);display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0;background:var(--sage-100);color:var(--sage-700);border:1px solid var(--sage-200);}
+[data-theme="dark"] .card-method-icon{background:var(--sage-800);color:var(--sage-300);border-color:var(--sage-600);}
+.card-method-icon.daily{background:var(--sky-100);color:var(--sky-700);border-color:rgba(74,116,136,.25);}
+.card-method-icon.weekly{background:var(--moss-100);color:var(--moss-700);border-color:rgba(74,124,89,.25);}
+.card-method-icon.monthly{background:var(--bronze-100);color:var(--bronze-700);border-color:var(--bronze-300);}
+.card-method-icon.yearly{background:var(--sage-100);color:var(--sage-700);border-color:var(--sage-200);}
+.card-method-icon.meter{background:var(--clay-100);color:var(--clay-700);border-color:rgba(168,116,68,.25);}
+.card-main{flex:1;min-width:0;text-align:center;}
+.card-title{font-weight:800;color:var(--charcoal-900);font-size:.92rem;text-align:center;letter-spacing:-.2px;margin-bottom:3px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .card-title{color:var(--ivory-100);}
+.card-subtitle{color:var(--text-muted);font-size:.72rem;text-align:center;font-weight:500;line-height:1.5;word-break:break-word;text-shadow:var(--glow-data);}
+.card-amount{color:var(--brick-700);font-weight:800;white-space:nowrap;direction:ltr;font-family:'Inter','Cairo',sans-serif;font-size:.98rem;padding:6px 12px;border-radius:var(--radius-tiny);background:var(--brick-50);border:1px solid rgba(165,78,78,.28);font-variant-numeric:tabular-nums;flex-shrink:0;text-shadow:0 0 10px rgba(165,78,78,.15);}
+[data-theme="dark"] .card-amount{background:rgba(165,78,78,.15);color:#E5A0A0;border-color:rgba(165,78,78,.4);}
+.card-id-badge{font-family:'Inter',monospace;font-size:.72rem;font-weight:800;color:var(--brick-700);background:var(--brick-50);padding:2px 8px;border-radius:var(--radius-pill);border:1px solid rgba(165,78,78,.3);letter-spacing:.3px;direction:ltr;}
+[data-theme="dark"] .card-id-badge{background:rgba(165,78,78,.15);color:#E5A0A0;border-color:rgba(165,78,78,.4);}
+.card-badges{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 14px 12px;align-items:center;}
+.card-extra-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;padding:0 14px 12px;}
+.card-extra-field{padding:8px 10px;border-radius:var(--radius-xs);background:var(--ivory-100);border:1px solid var(--border-color);text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;}
+[data-theme="dark"] .card-extra-field{background:rgba(232,228,214,.05);}
+.card-extra-field .label{font-size:.62rem;color:var(--text-muted);font-weight:600;margin-bottom:2px;letter-spacing:.2px;}
+.card-extra-field .value{color:var(--charcoal-800);font-size:.78rem;font-weight:700;direction:ltr;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+.card-extra-field .value.critical{color:var(--brick-700);font-weight:800;}
+[data-theme="dark"] .card-extra-field .value{color:var(--ivory-200);}
+[data-theme="dark"] .card-extra-field .value.critical{color:#E5A0A0;}
+.card-actions{display:flex;gap:0;border-top:1px solid var(--border-color);}
+.card-actions .btn{flex:1;border:none;border-radius:0;background:transparent;padding:11px 8px;font-size:.74rem;font-weight:600;color:var(--charcoal-600);}
+[data-theme="dark"] .card-actions .btn{color:var(--text-secondary);}
+.card-actions .btn + .btn{border-right:1px solid var(--border-color);}
+.card-actions .btn:hover{background:var(--sage-50);color:var(--sage-700);transform:none;}
+[data-theme="dark"] .card-actions .btn:hover{background:rgba(107,142,127,.1);color:var(--sage-300);}
+.card-actions .btn.danger:hover{background:var(--brick-50);color:var(--brick-700);}
+[data-theme="dark"] .card-actions .btn.danger:hover{background:rgba(165,78,78,.12);color:var(--brick-500);}
+.card-actions .btn.warning:hover{background:var(--clay-50);color:var(--clay-700);}
+.payment-status{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:var(--radius-pill);font-size:.65rem;font-weight:700;border:1px solid transparent;letter-spacing:.2px;text-shadow:var(--glow-badge);}
+.payment-status.completed{background:var(--moss-100);color:var(--moss-700);border-color:rgba(74,124,89,.28);}
+[data-theme="dark"] .payment-status.completed{background:rgba(74,124,89,.14);color:#A0CEAE;border-color:rgba(74,124,89,.45);}
+.payment-status.pending{background:var(--clay-100);color:var(--clay-700);border-color:rgba(168,116,68,.28);}
+[data-theme="dark"] .payment-status.pending{background:rgba(168,116,68,.18);color:#E5B888;border-color:rgba(168,116,68,.45);}
+.payment-status.failed{background:var(--brick-100);color:var(--brick-700);border-color:rgba(165,78,78,.28);}
+[data-theme="dark"] .payment-status.failed{background:rgba(165,78,78,.18);color:#E5A0A0;border-color:rgba(165,78,78,.45);}
+.payment-status.cancelled{background:var(--ivory-200);color:var(--charcoal-500);border-color:var(--border-strong);}
+[data-theme="dark"] .payment-status.cancelled{background:rgba(232,228,214,.08);color:var(--text-muted);}
+.method-badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:var(--radius-pill);font-size:.65rem;font-weight:700;border:1px solid;background:transparent;letter-spacing:.2px;text-shadow:var(--glow-badge);}
+.method-badge.main{color:var(--sage-700);border-color:var(--sage-300);}
+.method-badge.auxiliary{color:var(--sky-700);border-color:rgba(74,116,136,.3);}
+.method-badge.mobile{color:var(--bronze-700);border-color:var(--bronze-300);}
+.method-badge.safe{color:var(--moss-700);border-color:rgba(74,124,89,.3);}
+[data-theme="dark"] .method-badge.main{color:var(--sage-200);border-color:var(--sage-600);}
+[data-theme="dark"] .method-badge.auxiliary{color:#A0C5D6;border-color:rgba(74,116,136,.5);}
+[data-theme="dark"] .method-badge.mobile{color:var(--bronze-300);border-color:var(--bronze-500);}
+[data-theme="dark"] .method-badge.safe{color:#A0CEAE;border-color:rgba(74,124,89,.5);}
+.assets-table{width:100%;min-width:820px;border-collapse:collapse;font-size:.78rem;font-family:inherit;}
+.assets-table thead th{background:var(--ivory-100);color:var(--charcoal-600);padding:12px;font-weight:700;font-size:.68rem;letter-spacing:.6px;white-space:nowrap;text-align:center;border-bottom:1px solid var(--border-strong);position:sticky;top:0;z-index:5;text-shadow:var(--glow-data);}
+[data-theme="dark"] .assets-table thead th{background:rgba(232,228,214,.05);color:var(--text-secondary);border-bottom-color:var(--border-strong);}
+.assets-table tbody td{padding:12px;text-align:center;border-bottom:1px solid var(--border-color);vertical-align:middle;color:var(--text-secondary);font-weight:500;white-space:nowrap;}
+.assets-table tbody tr:hover{background:var(--sage-50);}
+[data-theme="dark"] .assets-table tbody tr:hover{background:rgba(107,142,127,.06);}
+.assets-table tbody tr:last-child td{border-bottom:none;}
+.assets-table .col-id{font-family:'Inter',monospace;font-weight:800;color:var(--brick-700);direction:ltr;font-size:.72rem;letter-spacing:.3px;}
+[data-theme="dark"] .assets-table .col-id{color:#E5A0A0;}
+.assets-table .col-amount{font-family:'Inter',sans-serif;font-weight:800;color:var(--brick-700);direction:ltr;font-variant-numeric:tabular-nums;font-size:.84rem;}
+[data-theme="dark"] .assets-table .col-amount{color:#E5A0A0;}
+.assets-table .col-actions{white-space:nowrap;}
+.assets-table .col-actions .btn{padding:5px 9px;font-size:.68rem;margin:0 1px;border-radius:var(--radius-xs);}
+.table-empty{padding:60px 20px;text-align:center;color:var(--text-muted);}
+.tree-group{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-xs);}
+.tree-group-header{display:flex;align-items:center;gap:10px;padding:14px 16px;background:var(--ivory-100);border-bottom:1px solid var(--border-color);cursor:pointer;user-select:none;font-weight:800;color:var(--charcoal-800);text-shadow:var(--glow-title);}
+[data-theme="dark"] .tree-group-header{background:rgba(232,228,214,.06);color:var(--ivory-200);}
+.tree-group-header:hover{background:var(--sage-50);}
+[data-theme="dark"] .tree-group-header:hover{background:rgba(107,142,127,.1);}
+.tree-group-header i.chevron{transition:transform .25s;color:var(--sage-700);font-size:.8rem;}
+.tree-group.collapsed .tree-group-header i.chevron{transform:rotate(-90deg);}
+.tree-count{margin-right:auto;background:var(--sage-100);color:var(--sage-800);padding:2px 10px;border-radius:var(--radius-pill);font-size:.68rem;font-weight:800;border:1px solid var(--sage-300);text-shadow:var(--glow-data);}
+[data-theme="dark"] .tree-count{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);}
+.tree-group-body{padding:6px 8px;display:flex;flex-direction:column;gap:4px;}
+.tree-group.collapsed .tree-group-body{display:none;}
+.tree-asset{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--radius-small);cursor:pointer;border:1px solid transparent;text-align:right;}
+.tree-asset:hover{background:var(--sage-50);border-color:var(--sage-300);}
+[data-theme="dark"] .tree-asset:hover{background:rgba(107,142,127,.08);border-color:var(--sage-600);}
+.tree-asset .tree-asset-name{flex:1;font-weight:600;color:var(--charcoal-800);font-size:.82rem;text-shadow:var(--glow-data);text-align:right;}
+[data-theme="dark"] .tree-asset .tree-asset-name{color:var(--ivory-200);}
+.tree-asset .tree-asset-date{color:var(--text-muted);font-size:.7rem;font-family:'Inter',monospace;direction:ltr;}
+.tree-asset .tree-asset-value{color:var(--brick-700);font-weight:800;font-size:.78rem;direction:ltr;font-variant-numeric:tabular-nums;}
+[data-theme="dark"] .tree-asset .tree-asset-value{color:#E5A0A0;}
+.btn{border:1px solid var(--border-strong);border-radius:var(--radius-tiny);padding:8px 14px;background:var(--bg-card);color:var(--charcoal-700);font-family:inherit;cursor:pointer;font-size:.78rem;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;letter-spacing:.1px;text-shadow:var(--glow-data);}
+[data-theme="dark"] .btn{background:var(--bg-card);color:var(--text-secondary);border-color:var(--border-strong);}
+.btn:hover,.btn:active{background:var(--sage-100);color:var(--sage-800);border-color:var(--sage-400);transform:translateY(-1px);}
+[data-theme="dark"] .btn:hover{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);}
+.btn:active{transform:scale(.98);}
+.btn.primary{background:var(--sage-700);color:#FFF;border-color:var(--sage-800);}
+.btn.primary:hover{background:var(--sage-800);color:#FFF;border-color:var(--sage-900);box-shadow:var(--shadow-sage);}
+[data-theme="dark"] .btn.primary{background:var(--bronze-600);color:var(--ivory-50);border-color:var(--bronze-700);}
+.btn.danger{color:var(--brick-700);border-color:rgba(165,78,78,.35);background:var(--bg-card);}
+.btn.danger:hover{background:var(--brick-600);color:#FFF;border-color:var(--brick-600);}
+.btn.warning{color:var(--clay-700);border-color:rgba(168,116,68,.35);}
+.btn.warning:hover{background:var(--clay-600);color:#FFF;border-color:var(--clay-600);}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+.empty-state{text-align:center;color:var(--text-muted);padding:60px 20px;line-height:1.8;}
+.empty-state i{font-size:3rem;display:block;color:var(--sage-300);margin-bottom:14px;}
+[data-theme="dark"] .empty-state i{color:var(--sage-600);}
+.empty-state p{font-size:.88rem;font-weight:500;}
+.sidebar-toggle{position:fixed;top:50%;right:0;transform:translateY(-50%);background:var(--sage-700);color:#FFF;width:32px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:var(--radius-small) 0 0 var(--radius-small);cursor:pointer;z-index:1001;box-shadow:-4px 0 14px rgba(74,106,87,.25);transition:all .3s cubic-bezier(.4,0,.2,1);border:none;touch-action:manipulation;}
+.sidebar-toggle:active{transform:translateY(-50%) scale(.94);}
+.sidebar-toggle.hidden{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(60px);}
+[data-theme="dark"] .sidebar-toggle{background:var(--bronze-600);color:var(--ivory-50);}
+.sidebar{position:fixed;top:50%;right:-140px;transform:translateY(-50%);width:118px;background:var(--bg-secondary);z-index:999;transition:all .4s cubic-bezier(.34,1.2,.64,1);padding:10px 8px;border-radius:var(--radius-card) 0 0 var(--radius-card);overflow-y:auto;box-shadow:-12px 0 40px rgba(58,54,46,.12);border:1px solid var(--border-strong);border-right:none;opacity:0;}
+[data-theme="dark"] .sidebar{background:var(--bg-secondary);}
+.sidebar.open{right:0;opacity:1;}
+.sidebar-content{display:flex;flex-direction:column;gap:6px;}
+.sidebar-btn{position:relative;background:var(--bg-card);border:1px solid var(--border-color);padding:10px 5px;border-radius:var(--radius-small);color:var(--charcoal-700);font-weight:600;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;text-align:center;font-size:.72rem;font-family:inherit;touch-action:manipulation;text-shadow:var(--glow-data);}
+[data-theme="dark"] .sidebar-btn{background:var(--bg-card);border-color:var(--border-color);color:var(--text-secondary);}
+.sidebar-btn:active{transform:scale(.96);}
+.sidebar-btn:hover{background:var(--sage-50);border-color:var(--sage-400);color:var(--sage-800);transform:translateX(-2px);}
+[data-theme="dark"] .sidebar-btn:hover{background:rgba(107,142,127,.08);color:var(--sage-300);}
+.sidebar-btn i{font-size:1.15rem;color:var(--sage-700);text-shadow:var(--glow-badge);}
+[data-theme="dark"] .sidebar-btn i{color:var(--bronze-400);}
+.sidebar-btn:hover i{transform:scale(1.1);color:var(--sage-800);}
+[data-theme="dark"] .sidebar-btn:hover i{color:var(--bronze-300);}
+.sidebar-btn span{font-size:.6rem;margin-top:1px;font-weight:700;}
+.sidebar-btn[data-back="true"]{background:var(--brick-50)!important;border-color:rgba(165,78,78,.35)!important;color:var(--brick-700)!important;}
+[data-theme="dark"] .sidebar-btn[data-back="true"]{background:rgba(165,78,78,.12)!important;color:#D68B8B!important;}
+.sidebar-btn[data-back="true"]:hover{background:var(--brick-600)!important;color:#FFF!important;border-color:var(--brick-600)!important;}
+.sidebar-btn[data-back="true"] i{color:var(--brick-600)!important;}
+.sidebar-btn[data-back="true"]:hover i{color:#FFF!important;}
+.sidebar-overlay{position:fixed;inset:0;background:rgba(38,36,31,.3);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);z-index:998;opacity:0;pointer-events:none;transition:opacity .3s;}
+.sidebar-overlay.show{opacity:1;pointer-events:auto;}
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;background:rgba(253,252,248,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border-top:1px solid var(--border-color);display:flex;justify-content:space-around;padding:8px 0 env(safe-area-inset-bottom,8px) 0;z-index:300;overflow-x:auto;scrollbar-width:none;}
+[data-theme="dark"] .bottom-nav{background:rgba(36,33,28,.96);border-top-color:var(--border-color);}
+.bottom-nav::-webkit-scrollbar{display:none;}
+.bottom-nav .nav-item{display:flex;flex-direction:column;align-items:center;gap:3px;background:none;border:1.5px solid transparent;color:var(--charcoal-500);font-family:inherit;font-size:.82rem;cursor:pointer;padding:7px 10px;position:relative;touch-action:manipulation;flex:1;min-width:74px;border-radius:var(--radius-small);margin:0 2px;text-shadow:var(--glow-data);}
+[data-theme="dark"] .bottom-nav .nav-item{color:var(--text-muted);}
+.bottom-nav .nav-item:active{transform:scale(.94);}
+.bottom-nav .nav-item i{font-size:22px;}
+.bottom-nav .nav-item span{font-weight:700;margin-top:2px;font-size:.78rem;}
+.bottom-nav .nav-item.active{color:var(--sage-800);background:var(--sage-50);border-color:var(--sage-400);box-shadow:0 0 0 2px rgba(107,142,127,.15),0 2px 6px rgba(58,54,46,.08),var(--glow-badge);}
+[data-theme="dark"] .bottom-nav .nav-item.active{color:var(--bronze-400);background:rgba(184,147,90,.1);border-color:var(--bronze-500);box-shadow:0 0 0 2px rgba(184,147,90,.25),0 2px 6px rgba(0,0,0,.3),var(--glow-badge);}
+.bottom-nav .nav-item.active i{transform:translateY(-2px);}
+.bottom-nav .nav-item.active::after{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:26px;height:3px;background:var(--sage-700);border-radius:0 0 3px 3px;}
+[data-theme="dark"] .bottom-nav .nav-item.active::after{background:var(--bronze-500);}
+.modal-overlay{position:fixed;inset:0;background:rgba(38,36,31,.42);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:950;display:none;align-items:flex-end;justify-content:center;opacity:0;overflow-y:auto;}
+[data-theme="dark"] .modal-overlay{background:rgba(0,0,0,.7);}
+.modal-overlay.show{display:flex;opacity:1;}
+.modal{background:var(--bg-secondary);border-radius:var(--radius-card) var(--radius-card) 0 0;width:100%;max-width:620px;max-height:94vh;overflow-y:auto;padding:22px 18px;transform:translateY(100%);transition:transform .42s cubic-bezier(.16,1,.3,1);border:1px solid var(--border-strong);border-bottom:none;box-shadow:0 -14px 50px rgba(58,54,46,.18);margin:0 auto;position:relative;}
+[data-theme="dark"] .modal{background:var(--bg-secondary);border-color:var(--border-color);}
+.modal::before{content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);width:40px;height:4px;background:var(--sage-400);border-radius:0 0 4px 4px;opacity:.6;}
+.modal-overlay.show .modal{transform:translateY(0);}
+.modal-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border-color);gap:10px;margin-top:8px;}
+.modal-title{font-size:1.05rem;font-weight:800;color:var(--charcoal-900);text-align:center;flex:1;display:flex;align-items:center;justify-content:center;gap:10px;letter-spacing:-.2px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .modal-title{color:var(--ivory-100);}
+.modal-title i{color:var(--sage-700);}
+[data-theme="dark"] .modal-title i{color:var(--bronze-400);}
+.modal-close{width:36px;height:36px;border-radius:var(--radius-small);border:1px solid var(--border-color);background:var(--bg-card);color:var(--charcoal-500);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:.95rem;flex-shrink:0;}
+[data-theme="dark"] .modal-close{background:var(--bg-card);border-color:var(--border-color);color:var(--text-muted);}
+.modal-close:hover{background:var(--brick-600);color:#FFF;border-color:var(--brick-600);}
+.modal-close:active{transform:scale(.94);}
+.modal-body{padding:4px 0;}
+.modal-footer{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:14px 0 0;border-top:1px solid var(--border-color);margin-top:14px;}
+.form-group{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+.form-group.full{grid-column:1 / -1;}
+.form-label{display:block;font-size:.76rem;font-weight:700;color:var(--charcoal-700);margin-bottom:5px;text-align:center;letter-spacing:.2px;text-shadow:var(--glow-data);}
+[data-theme="dark"] .form-label{color:var(--text-secondary);}
+.form-input{width:100%;padding:11px 14px;border-radius:var(--radius-small);border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text-primary);font-family:inherit;font-size:.86rem;font-weight:600;outline:none;text-align:center;text-shadow:var(--glow-data);}
+[data-theme="dark"] .form-input{background:var(--bg-card);border-color:var(--border-strong);color:var(--text-primary);}
+.form-input:focus{border-color:var(--sage-600);box-shadow:0 0 0 3px var(--sage-100);background:var(--bg-card);}
+[data-theme="dark"] .form-input:focus{border-color:var(--bronze-500);box-shadow:0 0 0 3px rgba(184,147,90,.18);}
+.form-input.error{border-color:var(--brick-600);box-shadow:0 0 0 3px var(--brick-100);}
+textarea.form-input{text-align:center;line-height:1.7;resize:vertical;min-height:80px;}
+select.form-input{text-align:center;cursor:pointer;-webkit-appearance:none!important;-moz-appearance:none!important;appearance:none!important;background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233D5A4C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")!important;background-repeat:no-repeat!important;background-position:left 12px center!important;background-size:15px!important;background-color:var(--bg-card)!important;padding-left:36px;text-overflow:ellipsis;}
+[data-theme="dark"] select.form-input{background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C9A976' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")!important;background-repeat:no-repeat!important;background-position:left 12px center!important;background-size:15px!important;background-color:var(--bg-card)!important;}
+select.form-input option{background:var(--bg-card);color:var(--text-primary);}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.form-grid .form-group.full,
+.form-grid .form-group[data-wide="true"],
+.form-grid .form-group:has(textarea){grid-column:1 / -1;}
+.form-input.critical-value{color:var(--brick-700)!important;font-weight:800!important;background:var(--brick-50)!important;border-color:rgba(165,78,78,.3)!important;text-shadow:0 0 10px rgba(165,78,78,.15);}
+[data-theme="dark"] .form-input.critical-value{color:#E5A0A0!important;background:rgba(165,78,78,.12)!important;border-color:rgba(165,78,78,.4)!important;}
+.form-input.critical-value.large{font-size:1.02rem!important;letter-spacing:.2px;}
+.form-input.title-highlight{color:var(--charcoal-900)!important;font-weight:800!important;font-size:.98rem!important;background:var(--ivory-50)!important;}
+[data-theme="dark"] .form-input.title-highlight{color:var(--ivory-100)!important;background:rgba(232,228,214,.06)!important;}
+.form-input.autocode{color:var(--brick-700)!important;font-weight:800!important;background:var(--brick-50)!important;border-color:rgba(165,78,78,.3)!important;font-family:'Inter',monospace;direction:ltr;letter-spacing:.5px;}
+[data-theme="dark"] .form-input.autocode{color:#E5A0A0!important;background:rgba(165,78,78,.12)!important;border-color:rgba(165,78,78,.4)!important;}
+.station-indicator{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;padding:9px 14px;border-radius:var(--radius-small);background:var(--sage-100);color:var(--sage-800);border:1px solid var(--sage-300);font-size:.78rem;font-weight:700;margin-bottom:6px;text-shadow:var(--glow-data);}
+[data-theme="dark"] .station-indicator{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);}
+.station-indicator i{font-size:.85rem;}
+.station-indicator .station-value{color:var(--brick-700);font-family:'Inter',monospace;font-weight:800;direction:ltr;}
+[data-theme="dark"] .station-indicator .station-value{color:#E5A0A0;}
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;}
+.detail-item{padding:10px;border-radius:var(--radius-small);background:var(--ivory-100);border:1px solid var(--border-color);text-align:center;}
+[data-theme="dark"] .detail-item{background:rgba(232,228,214,.05);border-color:var(--border-color);}
+.detail-item span{display:block;color:var(--text-muted);font-size:.68rem;font-weight:600;text-align:center;letter-spacing:.2px;}
+.detail-item strong{display:block;margin-top:3px;overflow-wrap:anywhere;color:var(--charcoal-800);text-align:center;font-size:.82rem;direction:ltr;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+[data-theme="dark"] .detail-item strong{color:var(--ivory-200);}
+.detail-item strong.critical{color:var(--brick-700);font-weight:800;}
+[data-theme="dark"] .detail-item strong.critical{color:#E5A0A0;}
+.raw-json{direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;background:var(--ivory-100);color:var(--text-primary);padding:12px;border-radius:var(--radius-small);border:1px solid var(--border-color);font:.72rem/1.5 monospace;max-height:300px;overflow:auto;}
+[data-theme="dark"] .raw-json{background:rgba(232,228,214,.05);}
+.report-date-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+.report-date-row .form-group{margin-bottom:0;}
+.report-filter-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;}
+.report-filter-row .form-group{margin-bottom:0;}
+.report-actions{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;}
+.report-actions .btn{flex:1;min-width:120px;padding:12px 16px;font-size:.84rem;}
+.report-results{margin-top:18px;max-height:360px;overflow-y:auto;border:1px solid var(--border-strong);border-radius:var(--radius-small);background:var(--bg-card);padding:4px;}
+.report-results table{width:100%;border-collapse:collapse;font-size:.78rem;}
+.report-results table th{background:var(--ivory-100);color:var(--charcoal-700);padding:11px;text-align:center;position:sticky;top:0;z-index:10;font-weight:700;font-size:.7rem;letter-spacing:.4px;border-bottom:1px solid var(--border-strong);text-shadow:var(--glow-data);}
+[data-theme="dark"] .report-results table th{background:rgba(232,228,214,.06);color:var(--text-secondary);}
+.report-results table td{padding:10px 12px;border-bottom:1px solid var(--border-color);text-align:center;color:var(--text-secondary);vertical-align:middle;font-weight:500;}
+.report-results table tr:hover td{background:var(--sage-50);}
+[data-theme="dark"] .report-results table tr:hover td{background:rgba(107,142,127,.06);}
+.report-summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px;}
+.report-summary-card{background:var(--bg-card);border:1px solid var(--border-color);border-radius:var(--radius-small);padding:14px 10px;text-align:center;}
+.report-summary-card .label{font-size:.68rem;color:var(--text-muted);font-weight:600;margin-bottom:6px;letter-spacing:.2px;}
+.report-summary-card .value{font-size:1.15rem;font-weight:800;color:var(--charcoal-900);direction:ltr;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+[data-theme="dark"] .report-summary-card .value{color:var(--ivory-100);}
+.bottom-sheet-overlay{position:fixed;inset:0;background:rgba(38,36,31,.5);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);z-index:1400;display:none;align-items:flex-end;justify-content:center;opacity:0;}
+[data-theme="dark"] .bottom-sheet-overlay{background:rgba(0,0,0,.75);}
+.bottom-sheet-overlay.show{display:flex;opacity:1;}
+.bottom-sheet{background:var(--bg-secondary);border-radius:var(--radius-card) var(--radius-card) 0 0;width:100%;max-width:620px;max-height:80vh;overflow-y:auto;padding:16px 18px 24px;transform:translateY(100%);transition:transform .35s cubic-bezier(.16,1,.3,1);border:1px solid var(--border-strong);border-bottom:none;box-shadow:0 -14px 50px rgba(58,54,46,.22);}
+[data-theme="dark"] .bottom-sheet{border-color:var(--border-color);}
+.bottom-sheet-overlay.show .bottom-sheet{transform:translateY(0);}
+.sheet-handle{width:40px;height:4px;background:var(--sage-400);border-radius:2px;margin:0 auto 14px;opacity:.6;}
+.sheet-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-color);}
+.sheet-header h3{font-size:1rem;font-weight:800;color:var(--charcoal-900);display:flex;align-items:center;gap:8px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .sheet-header h3{color:var(--ivory-100);}
+.sheet-body{display:flex;flex-direction:column;gap:12px;}
+.sheet-body .form-label{text-align:right;margin-bottom:4px;}
+.sheet-body .form-input{text-align:right;}
+.print-preview-overlay{position:fixed;inset:0;background:var(--bg-primary);z-index:1500;display:none;flex-direction:column;overflow:auto;}
+.print-preview-overlay.show{display:flex;}
+.print-toolbar{position:sticky;top:0;background:var(--bg-secondary);border-bottom:1px solid var(--border-color);padding:10px 16px;display:flex;gap:8px;align-items:center;z-index:2;box-shadow:var(--shadow-sm);}
+.print-toolbar input{flex:1;padding:8px 12px;border-radius:var(--radius-small);border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text-primary);font-family:inherit;text-align:center;font-weight:600;}
+.print-toolbar button{padding:8px 14px;border-radius:var(--radius-small);border:1px solid var(--sage-700);background:var(--sage-700);color:#FFF;font-weight:700;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;gap:6px;}
+[data-theme="dark"] .print-toolbar button{background:var(--bronze-600);border-color:var(--bronze-700);}
+.print-toolbar button.secondary{background:var(--bg-card);color:var(--charcoal-700);border-color:var(--border-strong);}
+.print-content{padding:20px;max-width:900px;margin:0 auto;width:100%;}
+.print-content h1{font-size:1.5rem;font-weight:800;text-align:center;margin-bottom:8px;color:var(--charcoal-900);}
+[data-theme="dark"] .print-content h1{color:var(--ivory-100);}
+.print-content .meta{text-align:center;color:var(--text-muted);font-size:.82rem;margin-bottom:20px;}
+.print-content table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.print-content table th,.print-content table td{border:1px solid var(--border-color);padding:8px;text-align:center;}
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);background:var(--bg-card);border:1px solid var(--border-strong);border-radius:var(--radius-small);padding:12px 20px;display:flex;align-items:center;gap:10px;z-index:2000;opacity:0;pointer-events:none;box-shadow:var(--shadow-lg);min-width:220px;font-size:.85rem;color:var(--text-primary);font-weight:600;max-width:calc(100vw - 32px);text-shadow:var(--glow-data);}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:var(--moss-500);}
+.toast.error{border-color:var(--brick-500);}
+.toast.warning{border-color:var(--clay-500);}
+.toast-icon{width:26px;height:26px;border-radius:var(--radius-xs);display:flex;align-items:center;justify-content:center;font-size:.78rem;background:var(--sage-100);color:var(--sage-700);flex-shrink:0;}
+[data-theme="dark"] .toast-icon{background:var(--sage-800);color:var(--sage-300);}
+.toast.success .toast-icon{background:var(--moss-100);color:var(--moss-700);}
+.toast.error .toast-icon{background:var(--brick-100);color:var(--brick-700);}
+.toast.warning .toast-icon{background:var(--clay-100);color:var(--clay-700);}
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.animate-fade-up{animation:fadeUp .45s ease forwards;}
+@media (min-width:768px){
+    .stats-grid{grid-template-columns:repeat(4,1fr);}
+    .cards-container{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+    .modal{border-radius:var(--radius-card);max-width:720px;margin-bottom:5vh;}
+    .assets-table{font-size:.8rem;}
+    .assets-table thead th{font-size:.7rem;padding:14px 12px;}
+    .assets-table tbody td{padding:14px 12px;}
+}
+@media (max-width:480px){
+    .stats-grid{gap:10px;padding:14px 12px 4px;}
+    .stat-card{padding:14px 10px;}
+    .stat-value{font-size:1.15rem;}
+    .stat-icon{width:30px;height:30px;font-size:.82rem;margin-bottom:7px;}
+    .stat-label{font-size:.64rem;}
+    .data-panel{margin:10px;padding:14px 12px;}
+    .bottom-nav .nav-item{padding:6px 4px;min-width:64px;margin:0 1px;}
+    .bottom-nav .nav-item i{font-size:20px;}
+    .bottom-nav .nav-item span{font-size:.66rem;}
+    .filter-chip{font-size:.76rem;padding:8px 12px;}
+    .filter-chips-wrap{padding:3px;}
+    .top-title h2{font-size:1.1rem;}
+    .top-title h2 i{padding:6px;font-size:1rem;}
+    .icon-btn{width:37px;height:37px;}
+    .modal{padding:18px 14px;}
+    .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .form-group{margin-bottom:10px;}
+    .form-label{font-size:.66rem;}
+    .form-input{padding:9px 8px;font-size:.72rem;}
+    select.form-input{padding-left:26px;background-size:12px!important;background-position:left 7px center!important;}
+    textarea.form-input{font-size:.74rem;}
+    .view-toggle button{padding:6px 8px;font-size:.66rem;}
+    .view-toggle button i{font-size:.7rem;}
+    .card-method-icon{width:40px;height:40px;font-size:.95rem;}
+    .card-amount{font-size:.88rem;padding:5px 10px;}
+    .report-date-row,.report-filter-row{grid-template-columns:1fr 1fr;gap:6px;}
+}
+@media (max-width:340px){
+    .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+    .form-input{padding:8px 5px;font-size:.68rem;}
+    .report-date-row,.report-filter-row{gap:4px;}
+}
+@media print{
+    .top-bar,.bottom-nav,.sidebar-toggle,.sidebar,.offline-banner,.card-actions,.icon-btn,.view-toggle,.sidebar-overlay,.print-toolbar,.modal-overlay,.bottom-sheet-overlay{display:none!important;}
+    body{background:#fff;color:#111;padding:0;}
+    .data-panel,.data-card,.stat-card{box-shadow:none;color:#111;border:1px solid #aaa;}
+}
+    </style>
+    <script src="file:///android_asset/assets-local/js/business-day.js"></script>
+</head>
+<body>
+    <div class="offline-banner" id="offlineBanner"><i class="fas fa-triangle-exclamation"></i> Android Bridge غير متاح؛ لن تُحفظ أو تُعرض بيانات تجارية بديلة</div>
+    <div class="loading-indicator" id="loadingIndicator"><div class="spinner"></div></div>
+
+    <header class="top-bar">
+        <div class="header-top">
+            <div class="top-title">
+                <h2><i class="fas fa-calendar-alt"></i> جدولة الصيانة</h2>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="icon-btn" id="themeToggle" title="تبديل الوضع"><i class="fas fa-moon" id="themeIcon"></i></button>
+                <button type="button" class="icon-btn" id="homeBtn" title="رجوع للرئيسية"><i class="fas fa-house"></i></button>
+            </div>
+        </div>
+        <div class="search-wrap">
+            <i class="fas fa-search search-icon"></i>
+            <input class="search-input" id="searchInput" type="search" placeholder="ابحث بكود الجدولة، الاسم، نوع الأصل، الوصف..." autocomplete="off" aria-label="بحث شامل">
+            <button type="button" class="search-clear" id="searchClear" title="مسح البحث" aria-label="مسح البحث"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="filter-chips-wrap" aria-label="فلاتر التكرار">
+            <div class="filter-chips" id="filterChips"></div>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <section class="stats-grid" id="statsGrid">
+            <article class="stat-card" data-stat="count">
+                <div class="stat-icon blue"><i class="fas fa-calendar-alt"></i></div>
+                <div class="stat-value" id="statCount">—</div>
+                <div class="stat-label">السجلات المعروضة</div>
+            </article>
+            <article class="stat-card" data-stat="active">
+                <div class="stat-icon green"><i class="fas fa-circle-check"></i></div>
+                <div class="stat-value" id="statActive">—</div>
+                <div class="stat-label">جداول نشطة</div>
+            </article>
+            <article class="stat-card" data-stat="due">
+                <div class="stat-icon orange"><i class="fas fa-clock"></i></div>
+                <div class="stat-value" id="statDue">—</div>
+                <div class="stat-label">تنبيهات الاستحقاق</div>
+            </article>
+            <article class="stat-card" data-stat="updated">
+                <div class="stat-icon purple"><i class="fas fa-hourglass-half"></i></div>
+                <div class="stat-value" id="statUpdated">—</div>
+                <div class="stat-label">آخر تحديث</div>
+            </article>
+        </section>
+
+        <section class="data-panel" id="dataPanel" data-view="cards">
+            <div class="section-title">
+                <h3><i class="fas fa-list-ul"></i> سجل جداول الصيانة</h3>
+                <div class="title-actions">
+                    <div class="view-toggle" id="viewToggle" role="tablist">
+                        <button type="button" data-view-btn="cards" class="active" title="بطاقات">
+                            <i class="fas fa-th-large"></i> بطاقات
+                        </button>
+                        <button type="button" data-view-btn="table" title="جدول">
+                            <i class="fas fa-table"></i> جدول
+                        </button>
+                        <button type="button" data-view-btn="tree" title="شجرة">
+                            <i class="fas fa-sitemap"></i> شجرة
+                        </button>
+                    </div>
+                    <span class="count-badge" id="itemCount">0</span>
+                </div>
+            </div>
+            <div class="cards-container" id="cardsContainer"></div>
+            <div class="assets-table-wrap" id="tableWrap">
+                <table class="assets-table" id="assetsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>كود الجدولة</th>
+                            <th>اسم الجدولة</th>
+                            <th>نوع الأصل</th>
+                            <th>التكرار</th>
+                            <th>نشطة</th>
+                            <th>إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assetsTableBody"></tbody>
+                </table>
+            </div>
+            <div class="tree-container" id="treeContainer"></div>
+            <div class="schedule-pagination" id="schedulePagination" aria-label="ترقيم صفحات الجدولة"></div>
+        </section>
+    </main>
+
+    <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة"><i class="fas fa-bars"></i></button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-content">
+            <button type="button" class="sidebar-btn" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+            <button type="button" class="sidebar-btn" data-action="add"><i class="fas fa-circle-plus"></i><span>إضافة جدولة</span></button>
+            <button type="button" class="sidebar-btn" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
+            <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
+            <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
+            <button type="button" class="sidebar-btn" data-back="true" data-action="home"><i class="fas fa-arrow-right-from-bracket"></i><span>رجوع</span></button>
+        </div>
+    </aside>
+
+    <nav class="bottom-nav" id="bottomNav" aria-label="أدوات العمليات"></nav>
+
+    <!-- ═══ مودال إضافة/تعديل جدولة ═══ -->
+    <div class="modal-overlay" id="formModal" onclick="closeModal(event,'formModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title" id="formTitle"><i class="fas fa-plus-circle"></i> إضافة جدولة جديدة</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="recordForm" class="form-grid" autocomplete="off"></form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn primary" id="saveBtn"><i class="fas fa-save"></i> حفظ الجدولة</button>
+                <button type="button" class="btn" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i> إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ مودال التفاصيل ═══ -->
+    <div class="modal-overlay" id="detailsModal" onclick="closeModal(event,'detailsModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-info-circle"></i> تفاصيل الجدولة</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'detailsModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="detailsBody"></div>
+        </div>
+    </div>
+
+    <!-- ═══ مودال التقارير ═══ -->
+    <div class="modal-overlay" id="reportModal" onclick="closeModal(event,'reportModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-chart-line"></i> تقرير جدولة الصيانة</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'reportModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <div class="report-date-row">
+                    <div class="form-group">
+                        <label class="form-label">من تاريخ</label>
+                        <input class="form-input" type="date" id="reportFrom" inputmode="none">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">إلى تاريخ</label>
+                        <input class="form-input" type="date" id="reportTo" inputmode="none">
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">نوع التقرير</label>
+                        <select class="form-input" id="reportKind">
+                            <option value="detailed">تفصيلي</option>
+                            <option value="due">تنبيهات الاستحقاق</option>
+                            <option value="by_frequency">حسب التكرار</option>
+                            <option value="by_asset_type">حسب نوع الأصل</option>
+                            <option value="active_only">النشطة فقط</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">نوع الأصل</label>
+                        <select class="form-input" id="reportAssetType">
+                            <option value="">جميع الأنواع</option>
+                            <option value="tank">خزان</option>
+                            <option value="pump">مضخة</option>
+                            <option value="nozzle">فوهة</option>
+                            <option value="generator">مولد</option>
+                            <option value="building">مبنى</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">نوع التكرار</label>
+                        <select class="form-input" id="reportFrequencyType">
+                            <option value="">جميع الأنواع</option>
+                            <option value="daily">يومي</option>
+                            <option value="weekly">أسبوعي</option>
+                            <option value="monthly">شهري</option>
+                            <option value="yearly">سنوي</option>
+                            <option value="meter_based">حسب العداد</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الحالة</label>
+                        <select class="form-input" id="reportIsActive">
+                            <option value="">جميع الحالات</option>
+                            <option value="1">نشطة</option>
+                            <option value="0">غير نشطة</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">الحد الأدنى لقيمة التكرار</label>
+                        <input class="form-input" type="number" step="0.01" id="reportMinFreq" placeholder="اختياري" inputmode="decimal">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الحد الأعلى لقيمة التكرار</label>
+                        <input class="form-input" type="number" step="0.01" id="reportMaxFreq" placeholder="اختياري" inputmode="decimal">
+                    </div>
+                </div>
+                <div class="report-actions">
+                    <button type="button" class="btn primary" id="generateReportBtn"><i class="fas fa-cog"></i> توليد من المصدر</button>
+                    <button type="button" class="btn" id="exportCsvBtn"><i class="fas fa-file-csv"></i> Excel/CSV</button>
+                    <button type="button" class="btn" id="printReportBtn"><i class="fas fa-print"></i> طباعة/PDF</button>
+                </div>
+                <div id="reportResults" class="report-results">
+                    <div class="empty-state">حدد الفترة ثم اضغط توليد من المصدر.</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ مودال العرض السريع (تنبيهات/إحصاءات/قادمة) ═══ -->
+    <div class="modal-overlay" id="quickViewModal" onclick="closeModal(event,'quickViewModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title" id="quickViewTitle"><i class="fas fa-chart-pie"></i> عرض سريع</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'quickViewModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="quickViewBody"></div>
+        </div>
+    </div>
+
+    <!-- ═══ Bottom Sheet: تصدير ═══ -->
+    <div class="bottom-sheet-overlay" id="exportSheet" onclick="closeExportSheet(event)">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <h3><i class="fas fa-file-csv"></i> تصدير التقرير</h3>
+                <button type="button" class="modal-close" onclick="closeExportSheet(null)"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="sheet-body">
+                <div class="form-group">
+                    <label class="form-label">اسم الملف</label>
+                    <input class="form-input" type="text" id="exportFilename" value="maintenance-schedule" placeholder="اسم الملف بدون امتداد">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">مسار الحفظ (اختياري)</label>
+                    <input class="form-input" type="text" id="exportPath" placeholder="مثال: /storage/emulated/0/Download/" dir="ltr" style="text-align:left;">
+                </div>
+                <button type="button" class="btn primary" id="executeExportBtn" style="padding:14px;"><i class="fas fa-download"></i> حفظ التقرير</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ═══ معاينة الطباعة ═══ -->
+    <div class="print-preview-overlay" id="printPreview">
+        <div class="print-toolbar">
+            <button type="button" id="printPdfBtn"><i class="fas fa-download"></i> ⬇️ PDF</button>
+            <input type="text" id="printReportName" value="maintenance-schedule">
+            <button type="button" class="secondary" onclick="closePrintPreview()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="print-content" id="printContent"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+(() => {
+    'use strict';
+
+    /* ═══════════════════════════════════════════════════════════
+       Safe Wrappers — إصلاح جذري لانهيار السكربت
+       ═══════════════════════════════════════════════════════════ */
+    const safeStorage = {
+        get(k, def) { try { const v = localStorage.getItem(k); return v == null ? def : v; } catch (_) { return def; } },
+        set(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+    };
+    const safeToday = () => {
+        try { if (typeof businessDayDate === 'function') { const v = businessDayDate(); if (v) return v; } } catch (_) {}
+        try { return new Date().toISOString().slice(0, 10); } catch (_) { return '1970-01-01'; }
+    };
+    const today = () => safeToday();
+
+    /* ═══════════════════════════════════════════════════════════
+       CFG — مطابق للملف الأصلي، بدون تغيير
+       ═══════════════════════════════════════════════════════════ */
+    const CFG = {
+        "title": "جدولة الصيانة",
+        "icon": "fa-calendar-alt",
+        "module": "assets",
+        "listMethod":"getMaintenanceScheduleRecords",
+        "listArgs": ["{}"],
+        "fields": [
+            {"label": "كود الجدولة", "key": "schedule_code", "type": "text", "required": true, "placeholder": ""},
+            {"label": "اسم الجدولة", "key": "schedule_name", "type": "text", "required": true, "placeholder": ""},
+            {"label": "نوع الأصل", "key": "asset_type", "type": "select", "required": true, "placeholder": ""},
+            {"label": "نوع التكرار", "key": "frequency_type", "type": "select", "required": true, "placeholder": ""},
+            {"label": "قيمة التكرار", "key": "frequency_value", "type": "number", "required": false, "placeholder": ""},
+            {"label": "يوم الأسبوع", "key": "day_of_week", "type": "text", "required": false, "placeholder": ""},
+            {"label": "يوم الشهر", "key": "day_of_month", "type": "text", "required": false, "placeholder": ""},
+            {"label": "الشهر", "key": "month", "type": "text", "required": false, "placeholder": ""},
+            {"label": "حد العداد", "key": "meter_trigger", "type": "text", "required": false, "placeholder": ""},
+            {"label": "نشطة", "key": "is_active", "type": "select", "required": false, "placeholder": ""},
+            {"label": "الوصف", "key": "description", "type": "textarea", "required": false, "placeholder": ""}
+        ],
+        "valueFields": ["frequency_value"],
+        "titleFields": ["description"],
+        "subtitleFields": ["schedule_code", "schedule_name", "asset_type", "frequency_type", "frequency_value", "day_of_week", "day_of_month", "month"],
+        "createMethod": "saveMaintenanceScheduleRecord",
+        "updateMethod": "updateMaintenanceScheduleRecord",
+        "deleteMethod": "deleteMaintenanceScheduleRecord",
+        "updateAction":null,
+        "mode": "list",
+        "reportKind":"operational:MaintenanceSchedule",
+        "operationKey": "maintenance_schedule"
+    };
+
+    const bridge = window.AndroidInterface;
+    const LIST_PAGE_SIZE = 100;
+    const EXPORT_BATCH_SIZE = 5000;
+    const MAX_EXPORT_ROWS = 100000;
+    const state = {
+        rows: [], filtered: [], reportRows: [], editing: null,
+        filter: 'all', loadedAt: null, viewMode: 'cards', page: 1, totalCount: 0, totalPages: 1, reportPage: 1, reportTotal: 0, reportQuery: null
+    };
+
+    const $ = id => document.getElementById(id);
+    const esc = v => String(v == null ? '—' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    /* ═══════════════════════════════════════════════════════════
+       Helpers
+       ═══════════════════════════════════════════════════════════ */
+    function toast(message, bad = false) {
+        const activeModal = document.querySelector('#formModal.show .modal');
+        const node = $('toast');
+        if (node) (activeModal || document.body).appendChild(node);
+        if (!node) return;
+        node.className = 'toast show ' + (bad ? 'error' : 'success');
+        node.innerHTML = `<span class="toast-icon"><i class="fas ${bad ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i></span><span>${esc(message)}</span>`;
+        clearTimeout(node._timer);
+        node._timer = setTimeout(() => node.classList.remove('show'), 3500);
+    }
+    function setLoading(v) {
+        const node = $('loadingIndicator');
+        if (node) node.classList.toggle('show', Boolean(v));
+    }
+    function parse(raw) {
+        if (raw == null) throw new Error('لم يرجع الجسر نتيجة');
+        const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (value && value.success === false) throw new Error(value.error || value.message || 'فشلت العملية');
+        return value;
+    }
+    function dataOf(v) { return v && Object.prototype.hasOwnProperty.call(v, 'data') ? v.data : v; }
+    function invoke(method, args = []) {
+        if (!bridge || typeof bridge[method] !== 'function') {
+            return Promise.reject(new Error('العقد ' + method + ' غير متاح في Android Bridge'));
+        }
+        try { return Promise.resolve(parse(bridge[method](...args))); }
+        catch (e) { return Promise.reject(e); }
+    }
+    function tryInvoke(methods, args) {
+        for (const m of methods) {
+            if (bridge && typeof bridge[m] === 'function') {
+                try { return Promise.resolve(parse(bridge[m](...args))); }
+                catch (e) { return Promise.reject(e); }
+            }
+        }
+        return Promise.reject(new Error('لا توجد دالة جسر متاحة'));
+    }
+    function rowsFrom(value) {
+        const raw = dataOf(value);
+        if (Array.isArray(raw)) return raw;
+        if (raw && Array.isArray(raw.rows)) return raw.rows;
+        if (raw && Array.isArray(raw.data)) return raw.data;
+        if (raw && typeof raw === 'object') return [raw];
+        return [];
+    }
+    function field(row, names) {
+        for (const name of (names || [])) {
+            if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];
+        }
+        return '';
+    }
+    function idOf(row) { return field(row, ['id', '_id', 'schedule_id']); }
+    function numeric(v) { const n = Number(v); return Number.isFinite(n) ? n : 0; }
+    function fmtNum(v) { const n = numeric(v); return n ? n.toLocaleString('ar', { maximumFractionDigits: 2 }) : '—'; }
+    function fmtInt(v) { return Number(v || 0).toLocaleString('ar'); }
+    function fmtTime(d) { return d ? d.toLocaleTimeString('ar', { hour: '2-digit', minute: '2-digit' }) : '—'; }
+
+    /* ═══════════════════════════════════════════════════════════
+       Metadata
+       ═══════════════════════════════════════════════════════════ */
+    const FREQUENCY_META = {
+        daily:       { ar: 'يومي',       icon: 'fa-sun',          cls: 'daily' },
+        weekly:      { ar: 'أسبوعي',     icon: 'fa-calendar-week', cls: 'weekly' },
+        monthly:     { ar: 'شهري',       icon: 'fa-calendar',      cls: 'monthly' },
+        yearly:      { ar: 'سنوي',       icon: 'fa-calendar-days', cls: 'yearly' },
+        meter_based: { ar: 'حسب العداد', icon: 'fa-gauge-high',    cls: 'meter' }
+    };
+    const ASSET_TYPE_META = {
+        tank:      { ar: 'خزان',   icon: 'fa-database' },
+        pump:      { ar: 'مضخة',   icon: 'fa-gas-pump' },
+        nozzle:    { ar: 'فوهة',   icon: 'fa-tint' },
+        generator: { ar: 'مولد',   icon: 'fa-bolt' },
+        building:  { ar: 'مبنى',   icon: 'fa-building' },
+        other:     { ar: 'أخرى',   icon: 'fa-cube' }
+    };
+    const DAYS_OF_WEEK = [
+        { value: 'saturday',  label: 'السبت' },
+        { value: 'sunday',    label: 'الأحد' },
+        { value: 'monday',    label: 'الاثنين' },
+        { value: 'tuesday',   label: 'الثلاثاء' },
+        { value: 'wednesday', label: 'الأربعاء' },
+        { value: 'thursday',  label: 'الخميس' },
+        { value: 'friday',    label: 'الجمعة' }
+    ];
+    const MONTHS_AR = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+    const FIELD_LABELS_AR = {
+        id: 'المعرف', schedule_code: 'رمز الجدولة', schedule_name: 'اسم الجدولة',
+        asset_type: 'نوع الأصل', frequency_type: 'نوع التكرار', frequency_value: 'قيمة التكرار',
+        day_of_week: 'يوم الأسبوع', day_of_month: 'يوم الشهر', month: 'الشهر',
+        meter_trigger: 'حد العداد', description: 'الوصف', is_active: 'نشطة',
+        created_at: 'تاريخ الإنشاء', updated_at: 'تاريخ التحديث',
+        station_id: 'المحطة', asset_id: 'معرف الأصل'
+    };
+    const WIDE_FIELDS = new Set(['description']);
+
+    /* ═══════════════════════════════════════════════════════════
+       Tabs & Bottom Tools
+       ═══════════════════════════════════════════════════════════ */
+    const FREQUENCY_TABS = [
+        { id: 'all',         label: 'الكل',        icon: 'fa-list' },
+        { id: 'daily',       label: 'يومي',        icon: 'fa-sun' },
+        { id: 'weekly',      label: 'أسبوعي',      icon: 'fa-calendar-week' },
+        { id: 'monthly',     label: 'شهري',        icon: 'fa-calendar' },
+        { id: 'yearly',      label: 'سنوي',        icon: 'fa-calendar-days' },
+        { id: 'meter_based', label: 'حسب العداد',  icon: 'fa-gauge-high' }
+    ];
+    const BOTTOM_TOOLS = [
+        { id: 'tree',        label: 'شجرة',             icon: 'fa-sitemap' },
+        { id: 'due',         label: 'تنبيهات الاستحقاق', icon: 'fa-bell' },
+        { id: 'frequency',   label: 'إحصاءات التكرار',   icon: 'fa-chart-pie' },
+        { id: 'upcoming',    label: 'الجدولة القادمة',   icon: 'fa-clock' }
+    ];
+
+    /* ═══════════════════════════════════════════════════════════
+       Theme
+       ═══════════════════════════════════════════════════════════ */
+    function applyTheme() {
+        const saved = safeStorage.get('theme', 'light');
+        if (saved === 'dark') document.documentElement.dataset.theme = 'dark';
+        else delete document.documentElement.dataset.theme;
+        const icon = $('themeIcon');
+        if (icon) icon.className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+    }
+    function toggleTheme() {
+        const isDark = document.documentElement.dataset.theme === 'dark';
+        if (isDark) delete document.documentElement.dataset.theme;
+        else document.documentElement.dataset.theme = 'dark';
+        safeStorage.set('theme', isDark ? 'light' : 'dark');
+        const icon = $('themeIcon');
+        if (icon) icon.className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Sidebar
+       ═══════════════════════════════════════════════════════════ */
+    function openSidebar() {
+        const side = $('sidebar'), toggle = $('sidebarToggle'), overlay = $('sidebarOverlay');
+        if (side) side.classList.add('open');
+        if (toggle) toggle.classList.add('hidden');
+        if (overlay) overlay.classList.add('show');
+    }
+    function closeSidebar() {
+        const side = $('sidebar'), toggle = $('sidebarToggle'), overlay = $('sidebarOverlay');
+        if (side) side.classList.remove('open');
+        if (toggle) toggle.classList.remove('hidden');
+        if (overlay) overlay.classList.remove('show');
+    }
+    function toggleSidebar() {
+        const side = $('sidebar');
+        if (side && side.classList.contains('open')) closeSidebar();
+        else openSidebar();
+    }
+    function handleSidebarAction(action) {
+        closeSidebar();
+        switch (action) {
+            case 'refresh': reloadData(); break;
+            case 'add': openForm(null); break;
+            case 'report': openReport(); break;
+            case 'export': openExportSheet(); break;
+            case 'print': openPrintPreview(); break;
+            case 'home': goHome(); break;
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Filters
+       ═══════════════════════════════════════════════════════════ */
+    function renderFilters() {
+        const chips = $('filterChips');
+        if (!chips) return;
+        chips.innerHTML = FREQUENCY_TABS.map(t => `
+            <button type="button" class="filter-chip ${t.id === 'all' ? 'active' : ''}" data-filter="${t.id}">
+                <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+            </button>
+        `).join('');
+        chips.querySelectorAll('[data-filter]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                chips.querySelectorAll('.filter-chip').forEach(x => x.classList.remove('active'));
+                btn.classList.add('active');
+                state.filter = btn.dataset.filter;
+                applyFilter();
+            });
+        });
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Bottom Nav
+       ═══════════════════════════════════════════════════════════ */
+    function renderBottomNav() {
+        const nav = $('bottomNav');
+        if (!nav) return;
+        nav.innerHTML = BOTTOM_TOOLS.map(t => `
+            <button type="button" class="nav-item" data-tool="${t.id}" aria-label="${esc(t.label)}">
+                <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+            </button>
+        `).join('');
+        nav.querySelectorAll('[data-tool]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                nav.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+                btn.classList.add('active');
+                handleTool(btn.dataset.tool);
+            });
+        });
+    }
+    function handleTool(tool) {
+        switch (tool) {
+            case 'add': openForm(null); break;
+            case 'tree': setViewMode('tree'); toast('عرض الشجرة'); break;
+            case 'due': showDueAlerts(); break;
+            case 'frequency': showFrequencyStats(); break;
+            case 'upcoming': showUpcomingSchedule(); break;
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       View Toggle
+       ═══════════════════════════════════════════════════════════ */
+    function setViewMode(mode) {
+        if (!['cards','table','tree'].includes(mode)) mode = 'cards';
+        state.viewMode = mode;
+        safeStorage.set('maint_view_mode', mode);
+        const panel = $('dataPanel');
+        if (panel) panel.dataset.view = mode;
+        const wrap = $('viewToggle');
+        if (wrap) wrap.querySelectorAll('[data-view-btn]').forEach(b => b.classList.toggle('active', b.dataset.viewBtn === mode));
+        if (mode === 'table') renderTable();
+        if (mode === 'tree') renderTree();
+    }
+    function initViewToggle() {
+        const saved = safeStorage.get('maint_view_mode', 'cards');
+        setViewMode(['cards','table','tree'].includes(saved) ? saved : 'cards');
+        const wrap = $('viewToggle');
+        if (wrap) wrap.querySelectorAll('[data-view-btn]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                setViewMode(btn.dataset.viewBtn);
+                toast(btn.dataset.viewBtn === 'table' ? 'عرض الجدول' : btn.dataset.viewBtn === 'tree' ? 'عرض الشجرة' : 'عرض البطاقات');
+            });
+        });
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Filter + Stats
+       ═══════════════════════════════════════════════════════════ */
+    function applyFilter() {
+        const q = ($('searchInput')?.value || '').trim().toLowerCase();
+        const tab = state.filter;
+        state.filtered = state.rows.filter(row => {
+            if (tab !== 'all' && String(row.frequency_type || '').toLowerCase() !== tab) return false;
+            if (q) {
+                const text = JSON.stringify(row || {}).toLowerCase();
+                if (!text.includes(q)) return false;
+            }
+            return true;
+        });
+        renderCards();
+        renderTable();
+        renderTree();
+    }
+    function renderStats() {
+        const rows = state.filtered;
+        const set = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+        set('statCount', fmtInt(rows.length));
+        set('statActive', fmtInt(rows.filter(r => isActiveRow(r)).length));
+        set('statDue', fmtInt(rows.filter(r => daysUntilDue(r) !== null && daysUntilDue(r) <= 30 && daysUntilDue(r) >= 0).length));
+        set('statUpdated', state.loadedAt ? fmtTime(state.loadedAt) : '—');
+        set('itemCount', fmtInt(rows.length));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Due Date Computation
+       ═══════════════════════════════════════════════════════════ */
+    function isActiveRow(row) {
+        const v = row.is_active;
+        return v === 1 || v === true || v === '1' || String(v || '').toLowerCase() === 'active' || String(v || '') === 'نشطة';
+    }
+    function nextDueDate(row) {
+        const freq = String(row.frequency_type || '').toLowerCase();
+        const interval = Math.max(1, Number(row.frequency_value) || 1);
+        const now = new Date();
+        const dateOnly = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+        try {
+            if (freq === 'daily') {
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + interval);
+                return dateOnly(d);
+            }
+            if (freq === 'weekly') {
+                const dow = String(row.day_of_week || '').toLowerCase();
+                const map = { saturday: 6, sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
+                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                let diff = map[dow] !== undefined ? (map[dow] - d.getDay() + 7) % 7 : 7;
+                if (diff === 0) diff = 7;
+                d.setDate(d.getDate() + diff + (interval - 1) * 7);
+                return dateOnly(d);
+            }
+            if (freq === 'monthly') {
+                const targetMonth = now.getMonth() + interval;
+                const first = new Date(now.getFullYear(), targetMonth, 1);
+                const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+                return dateOnly(new Date(first.getFullYear(), first.getMonth(), Math.min(Number(row.day_of_month) || 1, lastDay)));
+            }
+            if (freq === 'yearly') {
+                const targetYear = now.getFullYear() + interval;
+                const month = Math.min(12, Math.max(1, Number(row.month) || (now.getMonth() + 1)));
+                const lastDay = new Date(targetYear, month, 0).getDate();
+                return dateOnly(new Date(targetYear, month - 1, Math.min(Number(row.day_of_month) || 1, lastDay)));
+            }
+        } catch (_) { return null; }
+        return null;
+    }
+    function daysUntilDue(row) {
+        const due = nextDueDate(row);
+        if (!due) return null;
+        try { return Math.round((new Date(due) - new Date()) / 86400000); }
+        catch (_) { return null; }
+    }
+    function dueBadge(row) {
+        const days = daysUntilDue(row);
+        if (days === null) return '';
+        if (days < 0) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> متأخر</span>';
+        if (days === 0) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> اليوم</span>';
+        if (days <= 7) return '<span class="payment-status failed"><i class="fas fa-clock"></i> ' + days + ' يوم</span>';
+        if (days <= 30) return '<span class="payment-status pending"><i class="fas fa-clock"></i> ' + days + ' يوم</span>';
+        return '';
+    }
+    function activeBadge(row) {
+        return isActiveRow(row)
+            ? '<span class="payment-status completed"><i class="fas fa-circle-check"></i> نشطة</span>'
+            : '<span class="payment-status cancelled"><i class="fas fa-pause-circle"></i> غير نشطة</span>';
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Cards
+       ═══════════════════════════════════════════════════════════ */
+    function renderCards() {
+        renderStats();
+        const box = $('cardsContainer');
+        if (!box) return;
+        if (!state.filtered.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>لا توجد جداول مطابقة للفلتر أو البحث.</p></div>';
+            return;
+        }
+        box.innerHTML = state.filtered.map((row, index) => {
+            const id = esc(idOf(row) || index);
+            const freqKey = String(row.frequency_type || 'monthly').toLowerCase();
+            const freqMeta = FREQUENCY_META[freqKey] || FREQUENCY_META.monthly;
+            const assetKey = String(row.asset_type || 'other').toLowerCase();
+            const assetMeta = ASSET_TYPE_META[assetKey] || ASSET_TYPE_META.other;
+            const name = row.schedule_name || row.description || 'جدولة بلا اسم';
+            const code = row.schedule_code || '—';
+            const freqValue = numeric(row.frequency_value);
+            const extraFields = [];
+            if (row.day_of_week) {
+                const day = DAYS_OF_WEEK.find(d => d.value === String(row.day_of_week).toLowerCase());
+                extraFields.push({ label: 'يوم', value: day ? day.label : row.day_of_week });
+            }
+            if (row.day_of_month) extraFields.push({ label: 'يوم الشهر', value: row.day_of_month });
+            if (row.month) extraFields.push({ label: 'الشهر', value: MONTHS_AR[Number(row.month) - 1] || row.month });
+            if (row.meter_trigger) extraFields.push({ label: 'حد العداد', value: row.meter_trigger, critical: true });
+            const extraHtml = extraFields.slice(0, 4).map(f => `
+                <div class="card-extra-field">
+                    <span class="label">${esc(f.label)}</span>
+                    <span class="value${f.critical ? ' critical' : ''}">${esc(f.value)}</span>
+                </div>`).join('');
+            return `
+                <article class="data-card">
+                    <div class="card-body">
+                        <div class="card-method-icon ${freqMeta.cls}"><i class="fas ${freqMeta.icon}"></i></div>
+                        <div class="card-main">
+                            <div class="card-title">${esc(name)}</div>
+                            <div class="card-subtitle">
+                                <span class="card-id-badge">${esc(code)}</span>
+                                · ${esc(assetMeta.ar)}
+                            </div>
+                        </div>
+                        ${freqValue ? `<div class="card-amount">${fmtNum(freqValue)}</div>` : ''}
+                    </div>
+                    <div class="card-badges">
+                        <span class="method-badge ${assetKey === 'tank' ? 'main' : assetKey === 'pump' ? 'mobile' : 'auxiliary'}"><i class="fas ${assetMeta.icon}"></i> ${esc(assetMeta.ar)}</span>
+                        <span class="method-badge mobile"><i class="fas ${freqMeta.icon}"></i> ${esc(freqMeta.ar)}</span>
+                        ${activeBadge(row)}
+                        ${dueBadge(row)}
+                    </div>
+                    ${extraHtml ? `<div class="card-extra-fields">${extraHtml}</div>` : ''}
+                    <div class="card-actions">
+                        <button type="button" class="btn" data-view="${id}"><i class="fas fa-eye"></i> عرض</button>
+                        <button type="button" class="btn warning" data-edit="${id}"><i class="fas fa-edit"></i> تعديل</button>
+                        <button type="button" class="btn danger" data-delete="${id}"><i class="fas fa-trash"></i> حذف</button>
+                    </div>
+                </article>`;
+        }).join('');
+        box.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.view)));
+        box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.edit))));
+        box.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.delete))));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Table
+       ═══════════════════════════════════════════════════════════ */
+    function renderTable() {
+        const tbody = $('assetsTableBody');
+        if (!tbody) return;
+        if (!state.filtered.length) {
+            tbody.innerHTML = '<tr><td colspan="7"><div class="table-empty"><i class="fas fa-inbox" style="font-size:2.5rem;display:block;margin-bottom:12px;color:var(--sage-400);"></i>لا توجد نتائج.</div></td></tr>';
+            return;
+        }
+        tbody.innerHTML = state.filtered.map((row, index) => {
+            const id = esc(idOf(row) || index);
+            const freqKey = String(row.frequency_type || 'monthly').toLowerCase();
+            const freqMeta = FREQUENCY_META[freqKey] || FREQUENCY_META.monthly;
+            const assetKey = String(row.asset_type || 'other').toLowerCase();
+            const assetMeta = ASSET_TYPE_META[assetKey] || ASSET_TYPE_META.other;
+            return `<tr>
+                <td>${fmtInt(index + 1)}</td>
+                <td class="col-id">${esc(row.schedule_code || '—')}</td>
+                <td>${esc(row.schedule_name || row.description || '—')}</td>
+                <td><span class="method-badge auxiliary"><i class="fas ${assetMeta.icon}"></i> ${esc(assetMeta.ar)}</span></td>
+                <td><span class="method-badge mobile"><i class="fas ${freqMeta.icon}"></i> ${esc(freqMeta.ar)}</span></td>
+                <td>${activeBadge(row)}</td>
+                <td class="col-actions">
+                    <button class="btn" type="button" data-table-view="${id}" title="عرض"><i class="fas fa-eye"></i></button>
+                    <button class="btn warning" type="button" data-table-edit="${id}" title="تعديل"><i class="fas fa-edit"></i></button>
+                    <button class="btn danger" type="button" data-table-delete="${id}" title="حذف"><i class="fas fa-trash"></i></button>
+                </td>
+            </tr>`;
+        }).join('');
+        tbody.querySelectorAll('[data-table-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.tableView)));
+        tbody.querySelectorAll('[data-table-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.tableEdit))));
+        tbody.querySelectorAll('[data-table-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.tableDelete))));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Render — Tree
+       ═══════════════════════════════════════════════════════════ */
+    function renderTree() {
+        const box = $('treeContainer');
+        if (!box) return;
+        if (!state.filtered.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-sitemap"></i><p>لا توجد جداول لعرضها في الشجرة.</p></div>';
+            return;
+        }
+        const groups = {};
+        state.filtered.forEach(row => {
+            const k = String(row.asset_type || 'other').toLowerCase();
+            if (!groups[k]) groups[k] = [];
+            groups[k].push(row);
+        });
+        const order = ['tank','pump','nozzle','generator','building','other'];
+        let html = '';
+        order.forEach(k => {
+            const list = groups[k];
+            if (!list || !list.length) return;
+            const meta = ASSET_TYPE_META[k] || ASSET_TYPE_META.other;
+            html += `
+                <div class="tree-group" data-group="${k}">
+                    <div class="tree-group-header" data-group-toggle>
+                        <i class="fas fa-chevron-down chevron"></i>
+                        <i class="fas ${meta.icon}" style="color:var(--sage-600);"></i>
+                        <span>${esc(meta.ar)}</span>
+                        <span class="tree-count">${fmtInt(list.length)}</span>
+                    </div>
+                    <div class="tree-group-body">
+                        ${list.map(row => {
+                            const id = esc(idOf(row) || '');
+                            const freqMeta = FREQUENCY_META[String(row.frequency_type || 'monthly').toLowerCase()] || FREQUENCY_META.monthly;
+                            return `
+                                <div class="tree-asset" data-tree-view="${id}">
+                                    <i class="fas ${freqMeta.icon}" style="color:var(--sage-600);font-size:.85rem;"></i>
+                                    <span class="tree-asset-name">${esc(row.schedule_name || row.description || '—')}</span>
+                                    <span class="tree-asset-date">${esc(row.schedule_code || '')}</span>
+                                    <span class="tree-asset-value">${esc(freqMeta.ar)}</span>
+                                </div>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+        });
+        box.innerHTML = html;
+        box.querySelectorAll('[data-group-toggle]').forEach(h => {
+            h.addEventListener('click', () => {
+                const g = h.closest('.tree-group');
+                if (g) g.classList.toggle('collapsed');
+            });
+        });
+        box.querySelectorAll('[data-tree-view]').forEach(b => b.addEventListener('click', () => openDetails(findRow(b.dataset.treeView))));
+    }
+
+    function findRow(id) {
+        return state.rows.find((row, index) => String(idOf(row) || index) === String(id));
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Details
+       ═══════════════════════════════════════════════════════════ */
+    function openDetails(id) {
+        const row = findRow(id);
+        if (!row) return;
+        const body = $('detailsBody');
+        if (!body) return;
+        const grid = Object.entries(row).map(([k, v]) => {
+            const label = FIELD_LABELS_AR[k] || k;
+            const critical = ['frequency_value', 'meter_trigger'].includes(k);
+            const display = v == null ? '—' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+            return `<div class="detail-item"><span>${esc(label)}</span><strong class="${critical ? 'critical' : ''}">${esc(display)}</strong></div>`;
+        }).join('');
+        body.innerHTML = `<div class="detail-grid">${grid}</div>
+            <details style="margin-top:14px;">
+                <summary style="cursor:pointer;font-size:.82rem;font-weight:600;color:var(--text-muted);text-align:center;">عرض JSON الكامل</summary>
+                <pre class="raw-json">${esc(JSON.stringify(row, null, 2))}</pre>
+            </details>`;
+        openModal(null, 'detailsModal');
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Auto code
+       ═══════════════════════════════════════════════════════════ */
+    function generateScheduleCode() {
+        const t = Date.now().toString(36).toUpperCase();
+        const r = Math.random().toString(36).slice(2, 5).toUpperCase();
+        return `MS-${t}-${r}`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Input HTML — مع معالجة كل الحقول الخاصة
+       ═══════════════════════════════════════════════════════════ */
+    function inputHtml(def, row) {
+        const key = def.key;
+        const label = FIELD_LABELS_AR[key] || def.label || key;
+        const value = row && row[key] !== undefined && row[key] !== null ? row[key] : '';
+        const req = def.required ? 'required' : '';
+        const wide = WIDE_FIELDS.has(key) || def.type === 'textarea' ? 'data-wide="true"' : '';
+
+        if (key === 'schedule_code') {
+            const code = row && row.schedule_code ? row.schedule_code : generateScheduleCode();
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input autocode" data-key="${esc(key)}" type="text" value="${esc(code)}" readonly>
+            </div>`;
+        }
+        if (key === 'schedule_name') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input title-highlight" data-key="${esc(key)}" type="text" inputmode="text" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'asset_type') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${Object.entries(ASSET_TYPE_META).map(([v, m]) => `<option value="${v}" ${String(value) === v ? 'selected' : ''}>${esc(m.ar)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'frequency_type') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${Object.entries(FREQUENCY_META).map(([v, m]) => `<option value="${v}" ${String(value) === v ? 'selected' : ''}>${esc(m.ar)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'frequency_value') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input critical-value large" data-key="${esc(key)}" type="number" step="any" inputmode="decimal" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'day_of_week') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${DAYS_OF_WEEK.map(d => `<option value="${d.value}" ${String(value).toLowerCase() === d.value ? 'selected' : ''}>${esc(d.label)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'day_of_month') {
+            const days = Array.from({length: 31}, (_, i) => i + 1);
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${days.map(d => `<option value="${d}" ${String(value) === String(d) ? 'selected' : ''}>${d}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'month') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    ${MONTHS_AR.map((m, i) => `<option value="${i+1}" ${String(value) === String(i+1) ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+                </select>
+            </div>`;
+        }
+        if (key === 'meter_trigger') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <input class="form-input critical-value large" data-key="${esc(key)}" type="text" inputmode="decimal" value="${esc(value)}" ${req}>
+            </div>`;
+        }
+        if (key === 'is_active') {
+            return `<div class="form-group" ${wide}>
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <select class="form-input" data-key="${esc(key)}" ${req}>
+                    <option value="">اختر...</option>
+                    <option value="1" ${String(value) === '1' || value === true ? 'selected' : ''}>نشطة</option>
+                    <option value="0" ${String(value) === '0' || value === false ? 'selected' : ''}>غير نشطة</option>
+                </select>
+            </div>`;
+        }
+        if (def.type === 'textarea' || key === 'description') {
+            return `<div class="form-group full">
+                <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                <textarea class="form-input" data-key="${esc(key)}" rows="4" ${req}>${esc(value)}</textarea>
+            </div>`;
+        }
+        return `<div class="form-group" ${wide}>
+            <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+            <input class="form-input" data-key="${esc(key)}" type="${esc(def.type)}" inputmode="text" value="${esc(value)}" ${req}>
+        </div>`;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Open Form — Base
+       ═══════════════════════════════════════════════════════════ */
+    let openForm = function(row = null) {
+        state.editing = row;
+        const title = $('formTitle');
+        if (title) title.innerHTML = row
+            ? '<i class="fas fa-edit"></i> تعديل الجدولة'
+            : '<i class="fas fa-plus-circle"></i> إضافة جدولة جديدة';
+        const form = $('recordForm');
+        if (!form) return;
+        form.innerHTML = (CFG.fields || []).map(def => inputHtml(def, row)).join('');
+        if (row) {
+            (CFG.fields || []).forEach(def => {
+                const el = form.querySelector(`[data-key="${CSS.escape(def.key)}"]`);
+                if (el && row[def.key] !== undefined && row[def.key] !== null && def.key !== 'schedule_code') {
+                    el.value = row[def.key];
+                }
+            });
+        }
+        loadStationIndicator();
+        openModal(null, 'formModal');
+        setTimeout(() => {
+            const first = form.querySelector('input:not([readonly]), select, textarea');
+            if (first) first.focus();
+        }, 250);
+    };
+    const maintenanceScheduleOpenForm = openForm;
+    openForm = function(row = null) {
+        maintenanceScheduleOpenForm(row);
+        configureMaintenanceScheduleForm(row);
+    };
+
+    /* ═══════════════════════════════════════════════════════════
+       configureMaintenanceScheduleForm — محفوظة حرفياً من الأصلي
+       ═══════════════════════════════════════════════════════════ */
+    function configureMaintenanceScheduleForm(row) {
+        const labels = {
+            schedule_code: 'رمز الجدولة', schedule_name: 'اسم الجدولة', asset_type: 'نوع الأصل',
+            frequency_type: 'نوع التكرار', frequency_value: 'قيمة التكرار', day_of_week: 'يوم الأسبوع',
+            day_of_month: 'يوم الشهر', month: 'الشهر', meter_trigger: 'حد العداد',
+            description: 'الوصف', is_active: 'نشطة'
+        };
+        document.querySelectorAll('#recordForm [data-key]').forEach(el => {
+            const label = labels[el.dataset.key];
+            const node = el.closest('.form-group')?.querySelector('.form-label');
+            if (label && node) node.textContent = label + (el.required ? ' *' : '');
+        });
+        const code = document.querySelector('#recordForm [data-key="schedule_code"]');
+        if(code){code.required=false;code.readOnly=true;code.placeholder='يُرقم تلقائياً عند الحفظ';if(!code.value)code.value=generateScheduleCode();}
+        const assetType = document.querySelector('#recordForm [data-key="asset_type"]');
+        if(assetType){const selected=String((row&&row.asset_type)||'other');assetType.innerHTML='<option value="tank">خزان</option><option value="pump">مضخة</option><option value="nozzle">فوهة</option><option value="generator">مولد</option><option value="building">مبنى</option><option value="other">أخرى</option>';assetType.value=Object.prototype.hasOwnProperty.call(ASSET_TYPE_META,selected)?selected:'other';}
+        const frequency = document.querySelector('#recordForm [data-key="frequency_type"]');
+        if(frequency){const selected=String((row&&row.frequency_type)||'monthly');frequency.innerHTML='<option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="meter_based">حسب العداد</option>';frequency.value=['daily','weekly','monthly','yearly','meter_based'].includes(selected)?selected:'monthly';}
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Station indicator (from session)
+       ═══════════════════════════════════════════════════════════ */
+    async function getCurrentStationId() {
+        for (const m of ['getCurrentSession', 'getSessionInfo', 'getCurrentUserSession']) {
+            if (!bridge || typeof bridge[m] !== 'function') continue;
+            try {
+                const result = await invoke(m, []);
+                const data = dataOf(result);
+                const id = data?.station_id ?? data?.current_station_id ?? data?.stationId;
+                if (id != null && id !== '') return id;
+            } catch (_) {}
+        }
+        return null;
+    }
+    async function loadStationIndicator() {
+        const form = $('recordForm');
+        if (!form) return;
+        form.querySelectorAll('.station-indicator').forEach(el => el.remove());
+        const id = await getCurrentStationId();
+        if (id) {
+            const div = document.createElement('div');
+            div.className = 'station-indicator';
+            div.innerHTML = `<i class="fas fa-location-dot"></i> المحطة الحالية: <span class="station-value">${esc(id)}</span>`;
+            form.prepend(div);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       collectForm — Base + Override
+       ═══════════════════════════════════════════════════════════ */
+    let collectForm = function() {
+        const payload = {};
+        document.querySelectorAll('#recordForm [data-key]').forEach(el => {
+            let v = el.value;
+            if (el.type === 'number') v = v === '' ? 0 : Number(v);
+            payload[el.dataset.key] = v;
+        });
+        return payload;
+    };
+    const maintenanceScheduleCollectForm = collectForm;
+    collectForm = function() {
+        const payload = maintenanceScheduleCollectForm();
+        if(!state.editing)delete payload.schedule_code;
+        payload.frequency_type=['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)?payload.frequency_type:'monthly';
+        return payload;
+    };
+
+    /* ═══════════════════════════════════════════════════════════
+       Save / Delete — Preserved
+       ═══════════════════════════════════════════════════════════ */
+    async function saveForm() {
+        const form = $('recordForm');
+        if (!form || !form.reportValidity()) return;
+        const payload = collectForm();
+        setLoading(true);
+        try {
+            let result;
+            if (state.editing && CFG.updateMethod) {
+                const id = idOf(state.editing);
+                if (!id) throw new Error('معرف السجل غير صالح');
+                result = await invoke(CFG.updateMethod, [Number(id), JSON.stringify(payload)]);
+            } else if (CFG.createMethod) {
+                result = await invoke(CFG.createMethod, [JSON.stringify(payload)]);
+            } else {
+                throw new Error('لا توجد عملية حفظ مدعومة');
+            }
+            parse(result);
+            toast('تم حفظ الجدولة بنجاح');
+            closeModal(null, 'formModal');
+            await reloadData();
+        } catch (e) {
+            toast(e.message || 'فشل حفظ الجدولة', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+    async function deleteRow(row) {
+        const id = row && idOf(row);
+        if (!id || !CFG.deleteMethod) return;
+        if (!confirm('هل تريد حذف هذه الجدولة فعلياً؟')) return;
+        setLoading(true);
+        try {
+            await invoke(CFG.deleteMethod, [Number(id)]);
+            toast('تم حذف الجدولة');
+            await reloadData();
+        } catch (e) {
+            toast(e.message || 'فشل الحذف', true);
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Load — Preserved
+       ═══════════════════════════════════════════════════════════ */
+    function renderSchedulePagination(){const box=$('schedulePagination');if(!box)return;const pages=Math.max(1,Number(state.totalPages)||1),page=Math.min(Math.max(1,state.page),pages),total=Math.max(0,Number(state.totalCount)||0);box.innerHTML=`<button type="button" data-page-step="prev" ${page<=1?'disabled':''}>السابق</button><span>صفحة <b class="page-current">${fmtInt(page)}</b> من ${fmtInt(pages)} · ${fmtInt(total)} سجل</span><button type="button" data-page-step="next" ${page>=pages?'disabled':''}>التالي</button>`;box.querySelectorAll('[data-page-step]').forEach(btn=>btn.addEventListener('click',()=>{const next=state.page+(btn.dataset.pageStep==='next'?1:-1);if(next<1||next>state.totalPages)return;state.page=next;reloadData();}));}
+    async function reloadData(){if(!CFG.listMethod){renderCards();return;}if(!bridge){$('offlineBanner')?.classList.add('show');renderCards();renderSchedulePagination();return;}setLoading(true);try{const suffix='MaintenanceSchedule';const payload={limit:LIST_PAGE_SIZE,offset:(state.page-1)*LIST_PAGE_SIZE,search:$('searchInput').value||'',include_archived:true};const result=await invoke('generate'+suffix+'Report',[JSON.stringify(payload)]);const raw=dataOf(result)||{};state.rows=rowsFrom(result);state.totalCount=Math.max(0,Number(raw.total_count??raw.totalCount??state.rows.length)||0);state.totalPages=Math.max(1,Number(raw.total_pages??raw.totalPages??Math.ceil(state.totalCount/LIST_PAGE_SIZE))||1);if(state.page>state.totalPages){state.page=state.totalPages;await reloadData();return;}state.loadedAt=new Date();$('offlineBanner')?.classList.remove('show');applyFilter();renderSchedulePagination();}catch(e){state.rows=[];state.filtered=[];state.totalCount=0;state.totalPages=1;renderCards();renderTable();renderTree();renderSchedulePagination();console.error('[maintenance] load error:',e);toast(e.message||'فشل تحميل البيانات',true);}finally{setLoading(false);}}
+
+    /* ═══════════════════════════════════════════════════════════
+       Modals
+       ═══════════════════════════════════════════════════════════ */
+    function openModal(event, id) {
+        if (event && event.target !== event.currentTarget) return;
+        const el = $(id); if (el) el.classList.add('show');
+    }
+    function closeModal(event, id) {
+        if (event && event.target !== event.currentTarget) return;
+        const el = $(id); if (el) el.classList.remove('show');
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Reports
+       ═══════════════════════════════════════════════════════════ */
+    function setDateDefaults() {
+        const from = $('reportFrom'), to = $('reportTo');
+        if (from && !from.value) from.value = today();
+        if (to && !to.value) to.value = today();
+    }
+    function openReport(preset = null) {
+        setDateDefaults();
+        if (preset && $('reportKind')) $('reportKind').value = preset;
+        const res = $('reportResults');
+        if (res) res.innerHTML = '<div class="empty-state">حدد الفترة ثم اضغط توليد من المصدر.</div>';
+        openModal(null, 'reportModal');
+    }
+    function renderReportPagination(){const box=$('reportResults')?.querySelector('[data-report-pagination]');if(!box)return;const pages=Math.max(1,Math.ceil(state.reportTotal/LIST_PAGE_SIZE));box.innerHTML=`<button type="button" data-report-page="prev" ${state.reportPage<=1?'disabled':''}>السابق</button><span>صفحة ${fmtInt(state.reportPage)} من ${fmtInt(pages)} · ${fmtInt(state.reportTotal)} سجل</span><button type="button" data-report-page="next" ${state.reportPage>=pages?'disabled':''}>التالي</button>`;box.querySelectorAll('[data-report-page]').forEach(btn=>btn.addEventListener('click',()=>generateReport(state.reportPage+(btn.dataset.reportPage==='next'?1:-1))));}
+    async function generateReport(requestedPage){const from=$('reportFrom')?.value||today(),to=$('reportTo')?.value||today();if(from>to){toast('تاريخ البداية يجب أن يسبق تاريخ النهاية',true);return;}const reportPage=Math.max(1,Number(requestedPage)||1),params={from_date:from,to_date:to,kind:$('reportKind')?.value||'detailed',asset_type:$('reportAssetType')?.value||'',frequency_type:$('reportFrequencyType')?.value||'',is_active:$('reportIsActive')?.value||'',min_freq:$('reportMinFreq')?.value||'',max_freq:$('reportMaxFreq')?.value||'',search:$('searchInput')?.value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(reportPage-1)*LIST_PAGE_SIZE};state.reportQuery={...params};state.reportPage=reportPage;setLoading(true);try{const result=await invoke('generateMaintenanceScheduleReport',[JSON.stringify(params)]),raw=dataOf(result)||{};state.reportRows=rowsFrom(result);state.reportTotal=Math.max(0,Number(raw.total_count??raw.totalCount??state.reportRows.length)||0);const pages=Math.max(1,Math.ceil(state.reportTotal/LIST_PAGE_SIZE));if(state.reportPage>pages){state.reportPage=pages;await generateReport(pages);return;}renderReportResults(state.reportRows,'reportResults',params.kind);const box=$('reportResults');if(box){const pager=document.createElement('div');pager.className='schedule-pagination';pager.setAttribute('data-report-pagination','');box.appendChild(pager);renderReportPagination();}toast(`تم توليد التقرير (${fmtInt(state.reportTotal)} سجل)`);}catch(e){$('reportResults').innerHTML='<div class="empty-state">تعذر جلب التقرير من المصدر.</div>';toast(e.message||'فشل التقرير',true);}finally{setLoading(false);}}
+    function filterReportLocally(p) {
+        return state.rows.filter(row => {
+            if (p.asset_type && String(row.asset_type || '') !== p.asset_type) return false;
+            if (p.frequency_type && String(row.frequency_type || '') !== p.frequency_type) return false;
+            if (p.is_active === '1' && !isActiveRow(row)) return false;
+            if (p.is_active === '0' && isActiveRow(row)) return false;
+            const fv = numeric(row.frequency_value);
+            if (p.min_freq !== '' && fv < Number(p.min_freq)) return false;
+            if (p.max_freq !== '' && fv > Number(p.max_freq)) return false;
+            return true;
+        });
+    }
+    function renderReportResults(rows, target, kind) {
+        const box = $(target);
+        if (!box) return;
+        if (!rows || !rows.length) {
+            box.innerHTML = '<div class="empty-state"><i class="fas fa-file-circle-xmark"></i><p>لا توجد بيانات للتقرير.</p></div>';
+            return;
+        }
+        const activeCount = rows.filter(r => isActiveRow(r)).length;
+        const inactiveCount = rows.length - activeCount;
+        const dueCount = rows.filter(r => daysUntilDue(r) !== null && daysUntilDue(r) <= 30 && daysUntilDue(r) >= 0).length;
+        const summary = `
+            <div class="report-summary">
+                <div class="report-summary-card"><div class="label">الإجمالي</div><div class="value">${fmtInt(rows.length)}</div></div>
+                <div class="report-summary-card"><div class="label">نشطة</div><div class="value">${fmtInt(activeCount)}</div></div>
+                <div class="report-summary-card"><div class="label">غير نشطة</div><div class="value">${fmtInt(inactiveCount)}</div></div>
+                <div class="report-summary-card"><div class="label">مستحقة قريباً</div><div class="value">${fmtInt(dueCount)}</div></div>
+            </div>`;
+        let table;
+        if (kind === 'by_frequency') {
+            const groups = {};
+            rows.forEach(r => { const k = r.frequency_type || '—'; groups[k] = (groups[k] || 0) + 1; });
+            table = `<table><thead><tr><th>التكرار</th><th>العدد</th></tr></thead><tbody>${Object.entries(groups).map(([k,v]) => {
+                const meta = FREQUENCY_META[k] || { ar: k };
+                return `<tr><td>${esc(meta.ar)}</td><td>${fmtInt(v)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'by_asset_type') {
+            const groups = {};
+            rows.forEach(r => { const k = r.asset_type || '—'; groups[k] = (groups[k] || 0) + 1; });
+            table = `<table><thead><tr><th>نوع الأصل</th><th>العدد</th></tr></thead><tbody>${Object.entries(groups).map(([k,v]) => {
+                const meta = ASSET_TYPE_META[k] || { ar: k };
+                return `<tr><td>${esc(meta.ar)}</td><td>${fmtInt(v)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'due') {
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>الاستحقاق القادم</th><th>الأيام</th></tr></thead><tbody>${rows.slice(0, 200).map(r => {
+                const due = nextDueDate(r);
+                const days = daysUntilDue(r);
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc((FREQUENCY_META[r.frequency_type] || {}).ar || r.frequency_type || '')}</td><td>${esc(due || '—')}</td><td>${days !== null ? fmtInt(days) : '—'}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else if (kind === 'active_only') {
+            const active = rows.filter(isActiveRow);
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>نوع الأصل</th></tr></thead><tbody>${active.slice(0, 200).map(r => {
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(fm.ar)}</td><td>${esc(am.ar)}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        } else {
+            table = `<table><thead><tr><th>الكود</th><th>الاسم</th><th>نوع الأصل</th><th>التكرار</th><th>القيمة</th><th>الحالة</th></tr></thead><tbody>${rows.slice(0, 200).map(r => {
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(am.ar)}</td><td>${esc(fm.ar)}</td><td>${fmtNum(r.frequency_value)}</td><td>${isActiveRow(r) ? 'نشطة' : 'غير نشطة'}</td></tr>`;
+            }).join('')}</tbody></table>`;
+        }
+        box.innerHTML = summary + table;
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Export
+       ═══════════════════════════════════════════════════════════ */
+    function openExportSheet() {
+        const sheet = $('exportSheet');
+        if (!sheet) return;
+        const input = $('exportFilename');
+        if (input && !input.value) {
+            input.value = `maintenance-schedule-${today()}`;
+        }
+        sheet.classList.add('show');
+    }
+    function closeExportSheet(event) {
+        if (event && event.target !== event.currentTarget) return;
+        const sheet = $('exportSheet');
+        if (sheet) sheet.classList.remove('show');
+    }
+    async function trySaveToBridge(filename, content, mime, path) {
+        for (const m of ['saveFileToPath', 'saveReportFile', 'saveDocument', 'writeFile']) {
+            if (bridge && typeof bridge[m] === 'function') {
+                try { await invoke(m, [filename, content, mime, path || '']); return true; } catch (_) {}
+            }
+        }
+        return false;
+    }
+    async function executeExport(){const name=($('exportFilename')?.value||'').trim()||'maintenance-schedule',path=($('exportPath')?.value||'').trim();try{const params={...(state.reportQuery||{search:$('searchInput')?.value||'',include_archived:true}),limit:EXPORT_BATCH_SIZE,offset:0};const first=await invoke('generateMaintenanceScheduleReport',[JSON.stringify(params)]),raw=dataOf(first)||{};let rows=rowsFrom(first);const total=Math.max(0,Number(raw.total_count??raw.totalCount??rows.length)||0);if(total>MAX_EXPORT_ROWS)throw new Error(`عدد السجلات (${fmtInt(total)}) يتجاوز الحد الآمن للتصدير (${fmtInt(MAX_EXPORT_ROWS)})`);for(let offset=rows.length;offset<total;offset+=EXPORT_BATCH_SIZE){const batch=await invoke('generateMaintenanceScheduleReport',[JSON.stringify({...params,offset})]);rows=rows.concat(rowsFrom(batch));if(rows.length>MAX_EXPORT_ROWS)throw new Error('تجاوز التصدير الحد الآمن');}if(rows.length!==total)throw new Error(`اكتمل جلب ${rows.length} من أصل ${total} سجل فقط؛ أُوقف التصدير لمنع ملف ناقص`);if(!rows.length){toast('لا توجد بيانات للتصدير',true);return;}const safe=name.replace(/[\\/:*?"<>|]/g,'_'),keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))],csvRows=[keys,...rows.map(row=>keys.map(key=>row[key]??''))];const csvEscape=text=>'"'+text.replace(/"/g,'""')+'"';const csv='\ufeff'+csvRows.map(row=>row.map(value=>csvEscape(String(value??''))).join(',')).join('\r\n');const filename=safe.endsWith('.csv')?safe:safe+'.csv',saved=await trySaveToBridge(filename,csv,'text/csv',path);if(saved){toast(`تم تصدير ${fmtInt(rows.length)} سجل`);closeExportSheet();return;}const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1000);toast(`تم تصدير ${fmtInt(rows.length)} سجل`);closeExportSheet();}catch(e){toast('فشل التصدير: '+(e.message||''),true);}}
+
+    /* ═══════════════════════════════════════════════════════════
+       Print
+       ═══════════════════════════════════════════════════════════ */
+    function openPrintPreview() {
+        const rows = state.reportRows.length ? state.reportRows : state.filtered;
+        if (!rows.length) { toast('لا توجد بيانات للطباعة', true); return; }
+        const content = $('printContent');
+        if (!content) return;
+        content.innerHTML = `
+            <h1>تقرير جدولة الصيانة</h1>
+            <div class="meta">${fmtInt(rows.length)} سجل · ${today()}</div>
+            <table>
+                <thead><tr><th>#</th><th>الكود</th><th>الاسم</th><th>نوع الأصل</th><th>التكرار</th><th>الحالة</th></tr></thead>
+                <tbody>
+                    ${rows.slice(0, 500).map((r, i) => {
+                        const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                        const am = ASSET_TYPE_META[r.asset_type] || { ar: r.asset_type || '' };
+                        return `<tr><td>${i+1}</td><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(am.ar)}</td><td>${esc(fm.ar)}</td><td>${isActiveRow(r) ? 'نشطة' : 'غير نشطة'}</td></tr>`;
+                    }).join('')}
+                </tbody>
+            </table>`;
+        const input = $('printReportName');
+        if (input) input.value = `maintenance-schedule-${today()}`;
+        $('printPreview').classList.add('show');
+    }
+    function closePrintPreview() {
+        const el = $('printPreview');
+        if (el) el.classList.remove('show');
+    }
+    function printPDF() {
+        const input = $('printReportName');
+        const name = input ? input.value.trim() : '';
+        if (!name) { toast('أدخل اسم التقرير أولاً', true); return; }
+        const original = document.title;
+        document.title = name;
+        setTimeout(() => {
+            window.print();
+            setTimeout(() => { document.title = original; }, 500);
+        }, 100);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Quick views
+       ═══════════════════════════════════════════════════════════ */
+    function openQuickView(title, html) {
+        const t = $('quickViewTitle'), b = $('quickViewBody');
+        if (t) t.innerHTML = title;
+        if (b) b.innerHTML = html;
+        openModal(null, 'quickViewModal');
+    }
+    function showDueAlerts() {
+        const rows = state.rows.filter(r => {
+            const d = daysUntilDue(r);
+            return d !== null && d >= 0 && d <= 30;
+        }).sort((a, b) => (daysUntilDue(a) || 0) - (daysUntilDue(b) || 0));
+        if (!rows.length) {
+            openQuickView('<i class="fas fa-bell"></i> تنبيهات الاستحقاق', '<div class="empty-state"><i class="fas fa-check-circle"></i><p>لا توجد جداول مستحقة خلال 30 يوماً.</p></div>');
+            return;
+        }
+        const html = '<div class="report-results"><table><thead><tr><th>الكود</th><th>الاسم</th><th>التكرار</th><th>الأيام المتبقية</th></tr></thead><tbody>' +
+            rows.map(r => {
+                const d = daysUntilDue(r);
+                const fm = FREQUENCY_META[r.frequency_type] || { ar: r.frequency_type || '' };
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(fm.ar)}</td><td>${d === 0 ? 'اليوم' : fmtInt(d) + ' يوم'}</td></tr>`;
+            }).join('') + '</tbody></table></div>';
+        openQuickView('<i class="fas fa-bell"></i> تنبيهات الاستحقاق', html);
+    }
+    function showFrequencyStats() {
+        const groups = {};
+        state.rows.forEach(r => {
+            const k = r.frequency_type || 'غير محدد';
+            groups[k] = (groups[k] || 0) + 1;
+        });
+        const cards = Object.entries(groups).map(([k, v]) => {
+            const meta = FREQUENCY_META[k] || { ar: k, icon: 'fa-circle' };
+            return `<div class="report-summary-card"><div class="label"><i class="fas ${meta.icon}"></i> ${esc(meta.ar)}</div><div class="value">${fmtInt(v)}</div></div>`;
+        }).join('');
+        openQuickView('<i class="fas fa-chart-pie"></i> إحصاءات التكرار', `<div class="report-summary">${cards || '<div class="empty-state">لا توجد بيانات.</div>'}</div>`);
+    }
+    function showUpcomingSchedule() {
+        const rows = state.rows
+            .filter(r => isActiveRow(r) && daysUntilDue(r) !== null)
+            .sort((a, b) => (daysUntilDue(a) || 9999) - (daysUntilDue(b) || 9999))
+            .slice(0, 20);
+        if (!rows.length) {
+            openQuickView('<i class="fas fa-clock"></i> الجدولة القادمة', '<div class="empty-state"><p>لا توجد جداول نشطة قادمة.</p></div>');
+            return;
+        }
+        const html = '<div class="report-results"><table><thead><tr><th>الكود</th><th>الاسم</th><th>الاستحقاق</th><th>الأيام</th></tr></thead><tbody>' +
+            rows.map(r => {
+                const due = nextDueDate(r);
+                const d = daysUntilDue(r);
+                return `<tr><td>${esc(r.schedule_code || '')}</td><td>${esc(r.schedule_name || '')}</td><td>${esc(due || '—')}</td><td>${d !== null ? fmtInt(d) : '—'}</td></tr>`;
+            }).join('') + '</tbody></table></div>';
+        openQuickView('<i class="fas fa-clock"></i> الجدولة القادمة (20) الأولى', html);
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       goHome
+       ═══════════════════════════════════════════════════════════ */
+    function goHome() {
+        try { window.location.href = '../main.html'; } catch (_) {}
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Wire
+       ═══════════════════════════════════════════════════════════ */
+    function wire() {
+        const themeBtn = $('themeToggle');
+        if (themeBtn) themeBtn.addEventListener('click', toggleTheme);
+        const homeBtn = $('homeBtn');
+        if (homeBtn) homeBtn.addEventListener('click', goHome);
+        let searchTimer;
+        const search = $('searchInput');
+        if (search) {
+            search.addEventListener('input', () => {
+                applyFilter();
+                clearTimeout(searchTimer);
+                searchTimer = setTimeout(reloadData, 450);
+            });
+        }
+        const clear = $('searchClear');
+        if (clear) clear.addEventListener('click', () => {
+            const inp = $('searchInput');
+            if (inp) { inp.value = ''; inp.focus(); }
+            applyFilter();
+            reloadData();
+        });
+        const save = $('saveBtn');
+        if (save) save.addEventListener('click', saveForm);
+        const gen = $('generateReportBtn');
+        if (gen) gen.addEventListener('click', generateReport);
+        const exp = $('exportCsvBtn');
+        if (exp) exp.addEventListener('click', openExportSheet);
+        const pr = $('printReportBtn');
+        if (pr) pr.addEventListener('click', openPrintPreview);
+        const exec = $('executeExportBtn');
+        if (exec) exec.addEventListener('click', executeExport);
+        const pdf = $('printPdfBtn');
+        if (pdf) pdf.addEventListener('click', printPDF);
+        const sideToggle = $('sidebarToggle');
+        if (sideToggle) sideToggle.addEventListener('click', toggleSidebar);
+        const overlay = $('sidebarOverlay');
+        if (overlay) overlay.addEventListener('click', closeSidebar);
+        const side = $('sidebar');
+        if (side) side.querySelectorAll('.sidebar-btn').forEach(b => b.addEventListener('click', () => handleSidebarAction(b.dataset.action)));
+        document.querySelectorAll('.modal-overlay').forEach(el => {
+            el.addEventListener('click', (e) => { if (e.target === el) el.classList.remove('show'); });
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                $('printPreview')?.classList.remove('show');
+                closeSidebar();
+            }
+        });
+        try {
+            window.addEventListener('popstate', () => {
+                const any = document.querySelector('.modal-overlay.show, .bottom-sheet-overlay.show')
+                    || ($('printPreview')?.classList.contains('show'))
+                    || ($('sidebar')?.classList.contains('open'));
+                if (any) {
+                    document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                    document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                    $('printPreview')?.classList.remove('show');
+                    closeSidebar();
+                    history.pushState(null, '', location.href);
+                }
+            });
+            history.pushState(null, '', location.href);
+        } catch (_) {}
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Bootstrap
+       ═══════════════════════════════════════════════════════════ */
+    function bootstrap() {
+        try {
+            applyTheme();
+            renderFilters();
+            renderBottomNav();
+            initViewToggle();
+            wire();
+            reloadData();
+        } catch (e) {
+            console.error('[maintenance] bootstrap error:', e);
+            toast('فشل التهيئة: ' + (e.message || ''), true);
+        }
+    }
+
+    /* ═══════════════════════════════════════════════════════════
+       Expose to window
+       ═══════════════════════════════════════════════════════════ */
+    Object.assign(window, {goHome, openReport, generateReport, exportData: openExportSheet,
+        openForm, saveForm, reloadData, openModal, closeModal,
+        openExportSheet, closeExportSheet, executeExport,
+        openPrintPreview, closePrintPreview, printPDF,
+        showDueAlerts, showFrequencyStats, showUpcomingSchedule
+    });
+
+    /* ═══════════════════════════════════════════════════════════
+       Start
+       ═══════════════════════════════════════════════════════════ */
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootstrap);
+    } else {
+        bootstrap();
+    }
+})();
+</script>
+    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
+    <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
+    <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+</body>
+</html>

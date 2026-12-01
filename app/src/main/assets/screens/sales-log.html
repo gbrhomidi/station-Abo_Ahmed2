@@ -1,0 +1,3380 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>نظام إدارة محطات الوقود – سجل المبيعات</title>
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
+    <link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/all.min.css">
+    <script src="file:///android_asset/assets-local/js/sweetalert2@11"></script>
+    <style>
+        /* ============================================================
+           نظام الألوان الموحّد — مستوحى من debt-reminders.html
+           وضع فاتح افتراضي + وضع مظلم مخفف
+           إطار فضي رفيع (1px) على جميع البطاقات والحقول
+           ============================================================ */
+        :root {
+            --bg-primary: #f0f2f5;
+            --bg-secondary: #ffffff;
+            --bg-card: rgba(255, 255, 255, 0.96);
+            --bg-glass: rgba(0, 0, 0, 0.025);
+            --bg-glass-light: rgba(0, 0, 0, 0.05);
+            --text-primary: #1a2233;
+            --text-secondary: #44546a;
+            --text-muted: #8391a5;
+            --border-color: #d8dde4;
+
+            --silver-border-color: #c4cad2;
+            --silver-border-color-strong: #a8b0bb;
+            --silver-border: 1px solid var(--silver-border-color);
+            --silver-border-strong: 1px solid var(--silver-border-color-strong);
+            --silver-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+
+            --gold-primary: #c89a12;
+            --gold-dark: #a67c00;
+            --gold-light: #f5c842;
+            --gold-glow: 0 0 30px rgba(200, 154, 18, 0.18);
+
+            --emerald-primary: #059669;
+            --emerald-dark: #047857;
+            --emerald-glow: 0 0 30px rgba(5, 150, 105, 0.12);
+
+            --success: #059669;
+            --danger: #dc2626;
+            --warning: #d97706;
+            --info: #2563eb;
+            --purple: #7c3aed;
+
+            --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.06);
+            --shadow-glow: 0 0 40px rgba(200, 154, 18, 0.08);
+
+            --radius-card: 20px;
+            --radius-small: 12px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+
+            --header-bg: rgba(255, 255, 255, 0.94);
+            --nav-bg: rgba(255, 255, 255, 0.96);
+            --sidebar-bg: rgba(255, 255, 255, 0.98);
+            --toast-bg: #ffffff;
+
+            --scrollbar-track: transparent;
+            --scrollbar-thumb: var(--gold-primary);
+            --skeleton-bg: #e8e0d5;
+            --skeleton-shine: #f5efe6;
+
+            color-scheme: light;
+        }
+
+        [data-theme="dark"] {
+            --bg-primary: #1e232b;
+            --bg-secondary: #262c36;
+            --bg-card: rgba(40, 47, 58, 0.88);
+            --bg-glass: rgba(255, 255, 255, 0.035);
+            --bg-glass-light: rgba(255, 255, 255, 0.075);
+            --text-primary: #d8dee6;
+            --text-secondary: #9aa5b4;
+            --text-muted: #6a7686;
+            --border-color: rgba(200, 205, 212, 0.2);
+
+            --silver-border-color: rgba(192, 197, 204, 0.35);
+            --silver-border-color-strong: rgba(192, 197, 204, 0.55);
+            --silver-border: 1px solid var(--silver-border-color);
+            --silver-border-strong: 1px solid var(--silver-border-color-strong);
+            --silver-shadow: 0 1px 3px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+            --gold-primary: #f5c842;
+            --gold-dark: #c99f1e;
+            --gold-light: #f7d268;
+            --gold-glow: 0 0 30px rgba(245, 200, 66, 0.15);
+
+            --emerald-primary: #10b981;
+            --emerald-dark: #059669;
+            --emerald-glow: 0 0 30px rgba(16, 185, 129, 0.15);
+
+            --success: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --purple: #9b59b6;
+
+            --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.4);
+            --shadow-glow: 0 0 40px rgba(245, 200, 66, 0.05);
+
+            --header-bg: rgba(30, 35, 43, 0.94);
+            --nav-bg: rgba(30, 35, 43, 0.96);
+            --sidebar-bg: rgba(38, 44, 54, 0.98);
+            --toast-bg: #262c36;
+
+            --scrollbar-track: transparent;
+            --scrollbar-thumb: var(--gold-primary);
+            --skeleton-bg: #1e293b;
+            --skeleton-shine: #2d3a4f;
+
+            color-scheme: dark;
+        }
+
+        /* ============================================================
+           الأنماط الأساسية
+           ============================================================ */
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+        body {
+            font-family: 'Cairo', 'Inter', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            direction: rtl;
+            overflow-x: hidden;
+            min-height: 100vh;
+            padding: 0 0 90px 0;
+            background-image:
+                radial-gradient(ellipse at 5% 15%, rgba(200, 154, 18, 0.05) 0%, transparent 55%),
+                radial-gradient(ellipse at 95% 85%, rgba(5, 150, 105, 0.035) 0%, transparent 55%);
+            -webkit-font-smoothing: antialiased;
+            transition: background 0.35s ease, color 0.35s ease;
+            touch-action: pan-y;
+        }
+
+        [data-theme="dark"] body {
+            background-image:
+                radial-gradient(ellipse at 5% 15%, rgba(245, 200, 66, 0.04) 0%, transparent 55%),
+                radial-gradient(ellipse at 95% 85%, rgba(16, 185, 129, 0.03) 0%, transparent 55%);
+        }
+
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--gold-primary); border-radius: 10px; }
+
+        .pull-indicator {
+            position: fixed;
+            top: -60px;
+            left: 0;
+            right: 0;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+            transition: top 0.2s ease;
+            z-index: 50;
+            background: var(--bg-secondary);
+            border-bottom: var(--silver-border);
+            pointer-events: none;
+        }
+        .pull-indicator.active { top: 0; }
+        .pull-indicator i { margin-left: 8px; transition: transform 0.3s; }
+        .pull-indicator.loading i { animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .loading-indicator {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 3000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+        }
+        [data-theme="dark"] .loading-indicator { background: rgba(0, 0, 0, 0.85); }
+        .spinner {
+            width: 56px;
+            height: 56px;
+            border: 4px solid rgba(200, 154, 18, 0.15);
+            border-top: 4px solid var(--gold-primary);
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        .offline-banner {
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            background: linear-gradient(90deg, var(--warning), #f97316);
+            color: #000;
+            text-align: center;
+            padding: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            z-index: 2000;
+            transform: translateY(-100%);
+            transition: transform 0.3s;
+        }
+        .offline-banner.show { transform: translateY(0); }
+
+        /* ============================================================
+           الشريط العلوي
+           ============================================================ */
+        .top-bar {
+            position: sticky;
+            top: 0;
+            display: flex;
+            flex-direction: column;
+            padding: 14px 22px 12px;
+            background: var(--header-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            border-bottom: var(--silver-border);
+            z-index: 100;
+            transition: var(--transition);
+            box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+            gap: 12px;
+        }
+        .header-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+        .top-title {
+            flex: 1;
+            min-width: 120px;
+        }
+        .top-title h2 {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 900;
+            background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            letter-spacing: -0.5px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .header-actions { display: flex; gap: 10px; align-items: center; }
+        .icon-btn {
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-secondary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: var(--transition);
+            font-size: 1rem;
+            position: relative;
+            box-shadow: var(--silver-shadow);
+        }
+        .icon-btn:hover {
+            background: var(--bg-glass-light);
+            border-color: var(--gold-primary);
+            color: var(--gold-primary);
+            transform: translateY(-2px);
+            box-shadow: var(--silver-shadow), 0 4px 12px rgba(200, 154, 18, 0.15);
+        }
+        .icon-btn:active { transform: scale(0.92); }
+        .icon-btn.has-badge::after {
+            content: '';
+            position: absolute;
+            top: 6px; right: 6px;
+            width: 8px; height: 8px;
+            background: var(--danger);
+            border-radius: 50%;
+            box-shadow: 0 0 10px var(--danger);
+            animation: pulse-dot 2s infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.4); }
+        }
+
+        /* ============================================================
+           البحث
+           ============================================================ */
+        .search-wrap { position: relative; }
+        .search-input {
+            width: 100%;
+            padding: 12px 44px 12px 16px;
+            border-radius: 12px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-primary);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.88rem;
+            outline: none;
+            transition: var(--transition);
+            box-shadow: var(--silver-shadow);
+            text-align: center;
+        }
+        .search-input:focus {
+            border: var(--silver-border-strong);
+            box-shadow: 0 0 0 3px rgba(200, 154, 18, 0.12), var(--silver-shadow);
+        }
+        .search-input::placeholder { color: var(--text-muted); text-align: center; }
+        .search-wrap i {
+            position: absolute;
+            right: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+            font-size: 0.9rem;
+            pointer-events: none;
+        }
+
+        /* ============================================================
+           التبويبات العلوية
+           ============================================================ */
+        .filter-chips {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            padding: 2px 0;
+            scrollbar-width: none;
+            justify-content: center;
+        }
+        .filter-chips::-webkit-scrollbar { display: none; }
+        .filter-chip {
+            padding: 8px 16px;
+            border-radius: 999px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-secondary);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.78rem;
+            font-weight: 700;
+            cursor: pointer;
+            white-space: nowrap;
+            transition: var(--transition);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            touch-action: manipulation;
+            box-shadow: var(--silver-shadow);
+        }
+        .filter-chip:active { transform: scale(0.95); }
+        .filter-chip:hover {
+            border-color: var(--gold-primary);
+            color: var(--gold-primary);
+        }
+        .filter-chip.active {
+            background: var(--gold-primary);
+            color: #ffffff;
+            border-color: var(--gold-dark);
+            box-shadow: 0 2px 8px rgba(200, 154, 18, 0.35);
+        }
+
+        /* ============================================================
+           بطاقات الإحصائيات
+           ============================================================ */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px;
+            padding: 20px 24px;
+        }
+        .stat-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: var(--silver-border-strong);
+            border-radius: var(--radius-card);
+            padding: 18px 16px;
+            position: relative;
+            overflow: hidden;
+            transition: var(--transition);
+            cursor: pointer;
+            touch-action: manipulation;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: var(--silver-shadow), var(--shadow-card);
+        }
+        .stat-card::before {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0;
+            height: 3px;
+            background: linear-gradient(90deg, var(--gold-primary), var(--gold-dark));
+            opacity: 0.85;
+        }
+        .stat-card:active { transform: scale(0.96); }
+        .stat-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--gold-primary);
+            box-shadow: var(--silver-shadow), 0 12px 32px rgba(200, 154, 18, 0.15);
+        }
+        .stat-icon {
+            width: 48px; height: 48px;
+            border-radius: 14px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.3rem;
+            margin-bottom: 10px;
+            border: var(--silver-border);
+            background: var(--bg-glass-light);
+            color: var(--gold-primary);
+        }
+        .stat-icon.blue { background: rgba(37, 99, 235, 0.1); color: var(--info); }
+        .stat-icon.green { background: rgba(5, 150, 105, 0.1); color: var(--emerald-primary); }
+        .stat-icon.orange { background: rgba(217, 119, 6, 0.1); color: var(--warning); }
+        .stat-icon.red { background: rgba(220, 38, 38, 0.1); color: var(--danger); }
+        .stat-value {
+            font-size: 1.75rem;
+            font-weight: 900;
+            margin: 4px 0 2px;
+            color: var(--text-primary);
+            direction: ltr;
+            font-family: 'Inter', 'Arial', sans-serif;
+            letter-spacing: -0.5px;
+            line-height: 1.1;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 0.78rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            text-align: center;
+        }
+        .stat-trend {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            margin-top: 6px;
+            padding: 3px 12px;
+            border-radius: 30px;
+            border: var(--silver-border);
+        }
+        .stat-trend.up { background: rgba(5, 150, 105, 0.1); color: var(--emerald-primary); }
+        .stat-trend.down { background: rgba(220, 38, 38, 0.1); color: var(--danger); }
+
+        @media (max-width: 992px) { .stats-grid { grid-template-columns: repeat(2, 1fr); } }
+        @media (max-width: 480px) {
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; padding: 10px 12px; }
+            .stat-card { padding: 12px 10px; }
+            .stat-value { font-size: 1.15rem; }
+            .stat-icon { width: 38px; height: 38px; font-size: 1rem; }
+        }
+
+        /* ============================================================
+           التنبيهات
+           ============================================================ */
+        .alerts-container { padding: 0 24px 10px; }
+        .alert-item {
+            padding: 12px 16px;
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            border-radius: var(--radius-small);
+            margin-bottom: 8px;
+            border: var(--silver-border-strong);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            text-align: center;
+            box-shadow: var(--silver-shadow);
+            transition: var(--transition);
+        }
+        .alert-item:hover { transform: translateY(-2px); }
+        .alert-item.warning { border-color: rgba(217, 119, 6, 0.45); }
+        .alert-item.danger { border-color: rgba(220, 38, 38, 0.45); }
+        .alert-item.info { border-color: rgba(200, 154, 18, 0.4); }
+        .alert-icon {
+            width: 34px; height: 34px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.85rem;
+            flex-shrink: 0;
+            border: var(--silver-border);
+        }
+        .alert-icon.warning { background: rgba(217, 119, 6, 0.12); color: var(--warning); }
+        .alert-icon.danger { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+        .alert-icon.info { background: rgba(200, 154, 18, 0.12); color: var(--gold-primary); }
+        .alert-content { flex: 1; text-align: center; }
+        .alert-title { font-size: 0.82rem; font-weight: 800; color: var(--text-primary); }
+        .alert-desc { font-size: 0.72rem; color: var(--text-muted); }
+        .alert-time { font-size: 0.68rem; color: var(--text-muted); flex-shrink: 0; font-weight: 600; }
+
+        /* ============================================================
+           عنوان القسم
+           ============================================================ */
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 24px 12px;
+            text-align: center;
+        }
+        .section-header h3 {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .section-header h3 i { color: var(--gold-primary); }
+        .section-header .count-badge {
+            background: var(--gold-primary);
+            color: #ffffff;
+            padding: 3px 12px;
+            border-radius: 30px;
+            font-size: 0.75rem;
+            font-weight: 900;
+            border: var(--silver-border);
+        }
+
+        /* ============================================================
+           بطاقات المبيعات
+           ============================================================ */
+        .cards-container {
+            padding: 0 24px 30px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            touch-action: pan-y;
+        }
+
+        .sale-card {
+            background: var(--bg-card);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: var(--silver-border-strong);
+            border-radius: var(--radius-card);
+            padding: 16px 18px;
+            position: relative;
+            transition: var(--transition);
+            cursor: pointer;
+            touch-action: pan-y;
+            text-align: center;
+            box-shadow: var(--silver-shadow), var(--shadow-card);
+        }
+        .sale-card::before {
+            content: '';
+            position: absolute;
+            top: 0; right: 0;
+            width: 4px;
+            height: 100%;
+            background: var(--gold-primary);
+            opacity: 0.7;
+            transition: var(--transition);
+        }
+        .sale-card:hover {
+            border-color: var(--gold-primary);
+            box-shadow: var(--silver-shadow), 0 8px 28px rgba(200, 154, 18, 0.12);
+            transform: translateY(-2px);
+        }
+        .sale-card:hover::before { opacity: 1; width: 6px; }
+        .sale-card:active { transform: scale(0.98); transition-duration: 0.05s; }
+        .sale-card.selected {
+            border-color: var(--gold-primary);
+            box-shadow: var(--silver-shadow), 0 0 0 2px rgba(200, 154, 18, 0.2), 0 8px 28px rgba(200, 154, 18, 0.15);
+        }
+
+        .sale-card .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
+            text-align: center;
+        }
+        .sale-card .card-header .sale-code {
+            font-size: 0.72rem;
+            font-weight: 800;
+            font-family: 'Inter', 'Arial', monospace;
+            direction: ltr;
+            color: var(--danger);
+            background: rgba(220, 38, 38, 0.08);
+            padding: 3px 10px;
+            border-radius: 8px;
+            border: var(--silver-border);
+        }
+        .sale-card .card-header .status-badge {
+            padding: 3px 12px;
+            border-radius: 999px;
+            font-size: 0.68rem;
+            font-weight: 700;
+            border: var(--silver-border);
+        }
+        .status-badge.paid { background: rgba(5, 150, 105, 0.12); color: var(--emerald-primary); }
+        .status-badge.pending { background: rgba(217, 119, 6, 0.12); color: var(--warning); }
+        .status-badge.partial { background: rgba(37, 99, 235, 0.12); color: var(--info); }
+        .status-badge.cancelled { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+
+        .sale-card .card-body {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            margin: 10px 0;
+            text-align: center;
+        }
+        .sale-card .card-body .field-group {
+            text-align: center;
+            padding: 6px 4px;
+            border: var(--silver-border);
+            border-radius: 10px;
+            background: var(--bg-glass);
+        }
+        .sale-card .card-body .field-group .field-label {
+            font-size: 0.64rem;
+            color: var(--text-muted);
+            display: block;
+            font-weight: 600;
+        }
+        .sale-card .card-body .field-group .field-value {
+            font-size: 0.85rem;
+            font-weight: 900;
+            color: var(--text-primary);
+            margin-top: 3px;
+            display: block;
+            font-family: 'Inter', 'Arial', sans-serif;
+            direction: ltr;
+        }
+        .sale-card .card-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 8px;
+            text-align: center;
+            padding-top: 8px;
+            border-top: var(--silver-border);
+        }
+        .sale-card .card-footer .customer-info {
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            font-weight: 600;
+        }
+        .sale-card .card-footer .customer-info i { color: var(--gold-primary); margin-left: 4px; }
+        .sale-card .card-footer .sale-date {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-family: 'Inter', 'Arial', sans-serif;
+            direction: ltr;
+            font-weight: 600;
+        }
+
+        .sale-card .card-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        .sale-card .card-actions .card-btn {
+            flex: 1;
+            min-width: 80px;
+            padding: 9px 10px;
+            border-radius: 10px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-secondary);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            transition: var(--transition);
+            touch-action: manipulation;
+            box-shadow: var(--silver-shadow);
+        }
+        .sale-card .card-actions .card-btn:active { transform: scale(0.95); }
+        .sale-card .card-actions .card-btn:hover {
+            border-color: var(--gold-primary);
+            color: var(--gold-primary);
+            background: var(--bg-glass-light);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+        .empty-state i {
+            font-size: 3.5rem;
+            margin-bottom: 14px;
+            opacity: 0.4;
+            display: block;
+            color: var(--gold-primary);
+        }
+        .empty-state p { font-size: 0.9rem; }
+
+        /* ============================================================
+           القائمة الجانبية
+           ============================================================ */
+        .sidebar-toggle {
+            position: fixed;
+            top: 50%;
+            right: 0;
+            transform: translateY(-50%);
+            background: var(--gold-primary);
+            color: #ffffff;
+            width: 40px; height: 42px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50% 0 0 50%;
+            cursor: pointer;
+            z-index: 1001;
+            box-shadow: -3px 0 15px rgba(200, 154, 18, 0.3);
+            transition: var(--transition);
+            border: var(--silver-border);
+            touch-action: manipulation;
+        }
+        .sidebar-toggle:active { transform: translateY(-50%) scale(0.9); }
+        .sidebar-toggle.hidden { opacity: 0; pointer-events: none; }
+        .sidebar-toggle:hover { background: var(--gold-dark); width: 44px; }
+        .sidebar {
+            position: fixed;
+            top: 50%;
+            right: -140px;
+            transform: translateY(-50%);
+            width: 110px;
+            background: var(--sidebar-bg);
+            backdrop-filter: blur(24px);
+            -webkit-backdrop-filter: blur(24px);
+            z-index: 999;
+            transition: all 0.5s cubic-bezier(0.68, -0.55, 0.27, 1.55);
+            padding: 12px 10px;
+            border-radius: 18px 0 0 18px;
+            overflow-y: auto;
+            box-shadow: -8px 0 30px rgba(0, 0, 0, 0.15);
+            border: var(--silver-border);
+            border-right: none;
+            opacity: 0;
+        }
+        .sidebar.open { right: 0; opacity: 1; }
+        .sidebar-content { display: flex; flex-direction: column; gap: 8px; }
+        .sidebar-btn {
+            position: relative;
+            background: var(--bg-glass);
+            border: var(--silver-border);
+            padding: 12px 6px;
+            border-radius: 12px;
+            color: var(--text-secondary);
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            min-height: 72px;
+            text-align: center;
+            font-size: 0.85rem;
+            font-family: 'Cairo', 'Inter', sans-serif;
+            touch-action: manipulation;
+            box-shadow: var(--silver-shadow);
+        }
+        .sidebar-btn:active { transform: scale(0.92); }
+        .sidebar-btn:hover {
+            background: var(--bg-glass-light);
+            border-color: var(--gold-primary);
+            color: var(--gold-primary);
+            transform: scale(1.05);
+        }
+        .sidebar-btn i { font-size: 1.5rem; }
+        .sidebar-btn span { font-size: 0.68rem; margin-top: 2px; font-weight: 800; }
+
+        /* ============================================================
+           القائمة السفلية
+           ============================================================ */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: var(--nav-bg);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border-top: var(--silver-border-strong);
+            display: flex;
+            justify-content: space-around;
+            padding: 8px 0 env(safe-area-inset-bottom, 8px) 0;
+            z-index: 300;
+            box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.04);
+        }
+        .bottom-nav .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: var(--transition);
+            padding: 6px 10px;
+            position: relative;
+            touch-action: manipulation;
+            flex: 1;
+            text-align: center;
+        }
+        .bottom-nav .nav-item:active { transform: scale(0.9); }
+        .bottom-nav .nav-item i { font-size: 20px; transition: var(--transition); }
+        .bottom-nav .nav-item span { font-weight: 700; margin-top: 2px; font-size: 0.72rem; }
+        .bottom-nav .nav-item.active { color: var(--gold-primary); }
+        .bottom-nav .nav-item.active i {
+            transform: translateY(-3px);
+            text-shadow: 0 0 20px rgba(200, 154, 18, 0.3);
+        }
+        .bottom-nav .nav-item.active::after {
+            content: '';
+            position: absolute;
+            top: -1px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 24px;
+            height: 3px;
+            background: var(--gold-primary);
+            border-radius: 10px;
+        }
+
+        /* ============================================================
+           المودالات
+           ============================================================ */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            z-index: 800;
+            display: none;
+            align-items: flex-end;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+        [data-theme="dark"] .modal-overlay { background: rgba(0, 0, 0, 0.78); }
+        .modal-overlay.show { display: flex; opacity: 1; }
+        .modal {
+            background: var(--bg-secondary);
+            border-radius: 24px 24px 0 0;
+            width: 100%;
+            max-height: 92vh;
+            overflow-y: auto;
+            padding: 24px 20px;
+            transform: translateY(100%);
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+            border: var(--silver-border-strong);
+            border-bottom: none;
+            text-align: center;
+        }
+        .modal-overlay.show .modal { transform: translateY(0); }
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: var(--silver-border);
+            padding-bottom: 14px;
+            text-align: center;
+        }
+        .modal-title {
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: var(--gold-primary);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .modal-title i { color: var(--gold-primary); }
+        .modal-close {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+            touch-action: manipulation;
+            box-shadow: var(--silver-shadow);
+            font-size: 1rem;
+        }
+        .modal-close:active { transform: scale(0.9); }
+        .modal-close:hover {
+            background: var(--danger);
+            color: white;
+            border-color: var(--danger);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            text-align: center;
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            text-align: center;
+            margin-bottom: 14px;
+        }
+        .form-group.full { grid-column: 1 / -1; }
+        .form-label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text-secondary);
+            text-align: center;
+            letter-spacing: 0.2px;
+        }
+        .form-input, .form-select {
+            width: 100%;
+            padding: 11px 14px;
+            border-radius: var(--radius-small);
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-primary);
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.85rem;
+            transition: var(--transition);
+            outline: none;
+            text-align: center;
+            box-shadow: var(--silver-shadow);
+            font-weight: 600;
+        }
+        .form-input:focus, .form-select:focus {
+            border: var(--silver-border-strong);
+            box-shadow: 0 0 0 3px rgba(200, 154, 18, 0.1), var(--silver-shadow);
+        }
+        .form-input::placeholder { color: var(--text-muted); text-align: center; }
+
+        /* === سطر واحد لحقلي التاريخ (من/إلى) دائمًا === */
+        .report-date-row {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 10px !important;
+            width: 100% !important;
+            margin-bottom: 14px;
+        }
+        .report-date-row .form-group {
+            margin-bottom: 0 !important;
+            grid-column: auto !important;
+            min-width: 0 !important;
+        }
+        @media (max-width: 380px) {
+            .report-date-row { gap: 6px !important; }
+            .report-date-row .form-input { font-size: 0.75rem; padding: 9px 6px; }
+        }
+
+        /* === فلترة التقرير === */
+        .report-filter-row {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 10px !important;
+            width: 100% !important;
+            margin-bottom: 14px;
+        }
+        .report-filter-row .form-group {
+            margin-bottom: 0 !important;
+            min-width: 0 !important;
+        }
+        @media (max-width: 380px) {
+            .report-filter-row { grid-template-columns: 1fr !important; gap: 8px !important; }
+        }
+
+        .submit-btn {
+            width: 100%;
+            padding: 13px;
+            border-radius: var(--radius-small);
+            border: var(--silver-border);
+            background: var(--gold-primary);
+            color: white;
+            font-family: 'Cairo', 'Inter', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 800;
+            cursor: pointer;
+            transition: var(--transition);
+            margin-top: 8px;
+            touch-action: manipulation;
+            text-align: center;
+            box-shadow: var(--silver-shadow);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .submit-btn:active { transform: scale(0.97); }
+        .submit-btn:hover {
+            background: var(--gold-dark);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(200, 154, 18, 0.3);
+        }
+        .submit-btn:disabled {
+            opacity: 0.55;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        /* ==== نتيجة التقرير: عرض كامل بدون حشوة جانبية ==== */
+        .report-result {
+            margin-top: 16px;
+            max-height: 60vh;
+            overflow-y: auto;
+            overflow-x: hidden;
+            text-align: center;
+            border: var(--silver-border-strong);
+            border-radius: var(--radius-small);
+            background: var(--bg-card);
+            padding: 0;
+            width: 100%;
+        }
+        .report-result .empty-state { padding: 40px 16px; }
+
+        .report-result table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 4px;
+            font-size: 0.78rem;
+            text-align: center;
+            table-layout: fixed;
+        }
+        .report-result table th {
+            background: var(--bg-glass-light);
+            color: var(--gold-primary);
+            padding: 10px 6px;
+            text-align: center;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            font-weight: 800;
+            border: var(--silver-border);
+            font-size: 0.68rem;
+            border-radius: 8px 8px 0 0;
+            word-wrap: break-word;
+        }
+        .report-result table td {
+            padding: 9px 6px;
+            border: var(--silver-border);
+            text-align: center;
+            color: var(--text-secondary);
+            background: var(--bg-glass);
+            border-radius: 8px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            word-break: break-word;
+        }
+        .report-result table tr:hover td {
+            background: var(--bg-glass-light);
+            color: var(--text-primary);
+        }
+
+        .report-summary {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin: 8px;
+        }
+        .report-box {
+            padding: 10px 6px;
+            text-align: center;
+            border-radius: var(--radius-small);
+            border: var(--silver-border-strong);
+            background: var(--bg-glass);
+            box-shadow: var(--silver-shadow);
+        }
+        .report-box strong {
+            display: block;
+            font-size: 0.88rem;
+            font-weight: 900;
+            color: var(--gold-primary);
+            direction: ltr;
+            font-family: 'Inter', 'Arial', sans-serif;
+        }
+        .report-box span {
+            display: block;
+            margin-top: 3px;
+            color: var(--text-muted);
+            font-size: 0.62rem;
+            font-weight: 700;
+        }
+        @media (max-width: 480px) {
+            .report-summary { grid-template-columns: repeat(2, 1fr); }
+            .report-result table { font-size: 0.68rem; }
+            .report-result table th { font-size: 0.62rem; padding: 8px 4px; }
+            .report-result table td { font-size: 0.66rem; padding: 7px 4px; }
+        }
+
+        /* ==== شريط أدوات التقرير ==== */
+        .report-actions-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .report-actions-row .submit-btn { margin-top: 0; }
+
+        /* ============================================================
+           مودال التفاصيل
+           ============================================================ */
+        .details-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            z-index: 850;
+            display: none;
+            opacity: 0;
+            transition: opacity 0.3s;
+            overflow-y: auto;
+            text-align: center;
+        }
+        [data-theme="dark"] .details-overlay { background: rgba(0, 0, 0, 0.85); }
+        .details-overlay.show { display: block; opacity: 1; }
+        .details-content {
+            background: var(--bg-secondary);
+            min-height: 100vh;
+            padding: 24px 20px 100px;
+            border: var(--silver-border-strong);
+            border-top: none;
+            text-align: center;
+        }
+        .details-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            position: sticky;
+            top: 0;
+            background: var(--bg-secondary);
+            padding: 10px 0;
+            z-index: 10;
+            border-bottom: var(--silver-border);
+            text-align: center;
+        }
+        .details-title {
+            font-size: 1.15rem;
+            font-weight: 900;
+            color: var(--gold-primary);
+        }
+        .details-close {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            border: var(--silver-border);
+            background: var(--bg-glass);
+            color: var(--text-muted);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: manipulation;
+            box-shadow: var(--silver-shadow);
+        }
+        .details-close:active { transform: scale(0.9); }
+        .details-close:hover { background: var(--danger); color: white; border-color: var(--danger); }
+        .details-profile { text-align: center; margin-bottom: 24px; }
+        .details-avatar {
+            width: 72px; height: 72px;
+            border-radius: 20px;
+            background: linear-gradient(135deg, var(--gold-primary), var(--gold-dark));
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.8rem;
+            font-weight: 800;
+            color: white;
+            margin: 0 auto 12px;
+            border: var(--silver-border);
+        }
+        .details-name {
+            font-size: 1.2rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            color: var(--text-primary);
+            text-align: center;
+        }
+        .details-section {
+            background: var(--bg-glass);
+            border-radius: var(--radius-small);
+            padding: 16px;
+            margin-bottom: 16px;
+            border: var(--silver-border-strong);
+            text-align: center;
+            box-shadow: var(--silver-shadow);
+        }
+        .details-section-title {
+            font-size: 0.9rem;
+            font-weight: 800;
+            margin-bottom: 12px;
+            color: var(--gold-primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .details-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: var(--silver-border);
+            text-align: center;
+            gap: 10px;
+        }
+        .details-row:last-child { border-bottom: none; }
+        .details-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            font-weight: 700;
+        }
+        .details-value {
+            font-size: 0.85rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            text-align: left;
+        }
+        .details-value.code-red {
+            color: var(--danger);
+            font-family: 'Inter', 'Arial', monospace;
+            direction: ltr;
+        }
+        .details-items-table {
+            width: 100%;
+            border-collapse: separate;
+            border-spacing: 0 6px;
+            font-size: 0.75rem;
+            text-align: center;
+        }
+        .details-items-table th {
+            padding: 10px 8px;
+            text-align: center;
+            background: var(--bg-glass-light);
+            color: var(--gold-primary);
+            font-weight: 800;
+            border: var(--silver-border);
+            font-size: 0.7rem;
+            border-radius: 10px 10px 0 0;
+        }
+        .details-items-table td {
+            padding: 10px 8px;
+            text-align: center;
+            border: var(--silver-border);
+            color: var(--text-secondary);
+            background: var(--bg-glass);
+            border-radius: 10px;
+            font-weight: 600;
+        }
+
+        /* ============================================================
+           مودال AI Advisor
+           ============================================================ */
+        .ai-modal .modal { max-height: 80vh; }
+        .ai-content-inner {
+            background: var(--bg-glass);
+            border-radius: var(--radius-small);
+            padding: 16px;
+            margin-bottom: 14px;
+            border: var(--silver-border-strong);
+            text-align: center;
+            box-shadow: var(--silver-shadow);
+        }
+        .ai-stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+            margin-top: 10px;
+        }
+        .ai-stat-box {
+            background: var(--bg-glass);
+            padding: 10px;
+            border-radius: 10px;
+            text-align: center;
+            border: var(--silver-border);
+        }
+        .ai-stat-box .label {
+            font-size: 0.68rem;
+            color: var(--text-muted);
+            font-weight: 700;
+            text-align: center;
+        }
+        .ai-stat-box .value {
+            font-weight: 900;
+            color: var(--gold-primary);
+            font-size: 0.95rem;
+            direction: ltr;
+            font-family: 'Inter', 'Arial', sans-serif;
+            text-align: center;
+            margin-top: 4px;
+        }
+
+        /* ============================================================
+           التوست
+           ============================================================ */
+        .toast {
+            position: fixed;
+            top: 85px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: var(--toast-bg);
+            border: var(--silver-border-strong);
+            border-radius: 14px;
+            padding: 12px 22px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            z-index: 600;
+            opacity: 0;
+            transition: var(--transition);
+            pointer-events: none;
+            box-shadow: var(--silver-shadow), 0 10px 35px rgba(0, 0, 0, 0.2);
+            min-width: 220px;
+            font-size: 0.85rem;
+            font-weight: 700;
+            font-family: 'Cairo', 'Inter', sans-serif;
+            color: var(--text-primary);
+            text-align: center;
+        }
+        .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+        .toast.success { border-color: var(--emerald-primary); }
+        .toast.error { border-color: var(--danger); }
+        .toast.warning { border-color: var(--warning); }
+        .toast.info { border-color: var(--gold-primary); }
+        .toast-icon {
+            width: 28px; height: 28px;
+            border-radius: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            flex-shrink: 0;
+            border: var(--silver-border);
+        }
+        .toast.success .toast-icon { background: rgba(5, 150, 105, 0.12); color: var(--emerald-primary); }
+        .toast.error .toast-icon { background: rgba(220, 38, 38, 0.12); color: var(--danger); }
+        .toast.warning .toast-icon { background: rgba(217, 119, 6, 0.12); color: var(--warning); }
+        .toast.info .toast-icon { background: rgba(200, 154, 18, 0.12); color: var(--gold-primary); }
+
+        /* ============================================================
+           الرسوم المتحركة
+           ============================================================ */
+        @keyframes fadeUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade-up { animation: fadeUp 0.5s ease forwards; }
+
+        /* ============================================================
+           استجابة الشاشات الصغيرة
+           ============================================================ */
+        @media (max-width: 768px) {
+            .form-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; }
+            .sale-card .card-body { grid-template-columns: repeat(3, 1fr); }
+            .filter-chips { gap: 6px; }
+            .filter-chip { font-size: 0.72rem; padding: 6px 12px; }
+            .bottom-nav .nav-item i { font-size: 18px; }
+            .bottom-nav .nav-item span { font-size: 0.68rem; }
+            .sidebar { width: 100px; padding: 10px 8px; }
+            .sidebar-btn { min-height: 66px; font-size: 0.8rem; }
+            .sidebar-btn i { font-size: 1.3rem; }
+            .top-title h2 { font-size: 1.1rem; }
+            .icon-btn { width: 38px; height: 38px; font-size: 0.9rem; }
+            .modal { padding: 16px; }
+            .details-content { padding: 16px 14px 80px; }
+            .alerts-container { padding: 0 12px 10px; }
+            .section-header { padding: 0 12px 10px; }
+            .cards-container { padding: 0 12px 20px; }
+            .top-bar { padding: 12px 14px 10px; }
+        }
+        @media (max-width: 480px) {
+            .form-grid { grid-template-columns: 1fr; }
+            .form-group.full { grid-column: auto; }
+            .sale-card .card-body { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 8px 10px; }
+            .stat-card { padding: 10px; }
+            .stat-value { font-size: 1rem; }
+            .stat-icon { width: 34px; height: 34px; font-size: 0.9rem; }
+            .bottom-nav .nav-item i { font-size: 16px; }
+            .bottom-nav .nav-item span { font-size: 0.62rem; }
+            .modal { padding: 16px; }
+            .sale-card .card-body .field-group .field-value { font-size: 0.78rem; }
+            .sale-card .card-actions .card-btn { font-size: 0.7rem; padding: 8px 4px; min-width: 60px; }
+        }
+
+        /* ============================================================
+           الطباعة
+           ============================================================ */
+        @media print {
+            .top-bar, .bottom-nav, .sidebar-toggle, .sidebar, .offline-banner,
+            .card-actions, .icon-btn, .alerts-container, .stat-trend { display: none !important; }
+            body { background: #fff; color: #111; padding: 0; }
+            .sale-card, .stat-card {
+                box-shadow: none;
+                border: 1px solid #aaa;
+                background: #fff;
+            }
+        }
+    </style>
+
+<style id="sales-log-final-overrides">
+/* === FINAL SALES LOG FIXES === */
+#reportModal .modal-body { padding-left:0 !important; padding-right:0 !important; }
+#reportModal .modal-header { margin-left:0 !important; margin-right:0 !important; }
+#reportModal .report-date-row {
+  display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+  gap:10px !important; width:100% !important; box-sizing:border-box !important;
+  direction:rtl !important;
+}
+#reportModal .report-date-row .form-group { min-width:0 !important; width:auto !important; }
+#reportModal .report-date-row .form-input { width:100% !important; box-sizing:border-box !important; min-width:0 !important; }
+#reportModal .report-filter-row {
+  display:grid !important; grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
+  gap:10px !important; width:100% !important; box-sizing:border-box !important;
+}
+#reportModal .report-filter-row .form-group { min-width:0 !important; }
+#reportModal #reportResult { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; box-sizing:border-box !important; overflow-x:auto !important; }
+#reportModal #reportResult table { width:100% !important; min-width:760px; margin:0 !important; border-collapse:collapse !important; }
+#reportModal #reportResult .report-summary { width:100% !important; box-sizing:border-box !important; margin:0 !important; }
+#reportModal #reportResult > * { max-width:none !important; }
+@media (max-width:480px){
+  #reportModal .report-date-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; gap:6px !important; }
+  #reportModal .report-date-row .form-input { font-size:.72rem !important; padding:9px 5px !important; }
+  #reportModal .report-filter-row { grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important; gap:6px !important; }
+}
+@media (max-width:320px){
+  #reportModal .report-date-row .form-label, #reportModal .report-filter-row .form-label { font-size:.68rem !important; }
+  #reportModal .report-date-row .form-input, #reportModal .report-filter-row .form-select { font-size:.66rem !important; }
+}
+</style>
+
+<script src="file:///android_asset/assets-local/js/report-context-persistence.js"></script><script src="source-trace-contract.js"></script><script src="file:///android_asset/assets-local/js/report-evidence-runtime.js"></script>  <script src="file:///android_asset/assets-local/js/business-day.js"></script>
+    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
+</head>
+<body>
+
+    <!-- Pull-to-Refresh -->
+    <div class="pull-indicator" id="pullIndicator">
+        <i class="fas fa-arrow-down"></i>
+        <span>اسحب للتحديث</span>
+    </div>
+
+    <!-- Offline Banner -->
+    <div class="offline-banner" id="offlineBanner">
+        <i class="fas fa-wifi-slash"></i> أنت في وضع عدم الاتصال - سيتم حفظ التغييرات محلياً
+    </div>
+
+    <!-- Loading -->
+    <div class="loading-indicator" id="loadingIndicator">
+        <div class="spinner"></div>
+    </div>
+
+    <!-- ===== الشريط العلوي ===== -->
+    <header class="top-bar">
+        <div class="header-top">
+            <div class="top-title">
+                <h2>📋 سجل المبيعات</h2>
+            </div>
+            <div class="header-actions">
+                <button class="icon-btn has-badge" onclick="showNotifications()" title="التنبيهات">
+                    <i class="fas fa-bell"></i>
+                </button>
+                <button class="icon-btn" id="themeToggle" title="تبديل الوضع">
+                    <i class="fas fa-moon" id="themeIcon"></i>
+                </button>
+                <button class="icon-btn" onclick="openAIAdvisor()" title="تحليل المبيعات">
+                    <i class="fas fa-robot"></i>
+                </button>
+            </div>
+        </div>
+        <div class="search-wrap">
+            <i class="fas fa-search"></i>
+            <input type="text" class="search-input" id="searchInput" placeholder="ابحث برقم الفاتورة، اسم العميل، أو هاتف..." inputmode="text" oninput="handleSearch(this.value)">
+        </div>
+        <div class="filter-chips">
+            <button class="filter-chip active" onclick="setFilter('all', this)">الكل</button>
+            <button class="filter-chip" onclick="setFilter('today', this)">اليوم</button>
+            <button class="filter-chip" onclick="setFilter('week', this)">هذا الأسبوع</button>
+            <button class="filter-chip" onclick="setFilter('month', this)">هذا الشهر</button>
+            <button class="filter-chip" onclick="setFilter('fuel', this)">وقود</button>
+            <button class="filter-chip" onclick="setFilter('products', this)">منتجات</button>
+            <button class="filter-chip" onclick="setFilter('credit', this)">آجل</button>
+            <button class="filter-chip" onclick="setFilter('cash', this)">نقدي</button>
+        </div>
+    </header>
+
+    <!-- ===== الإحصائيات ===== -->
+    <div class="stats-grid">
+        <div class="stat-card animate-fade-up" onclick="showStatDetail('total')">
+            <div class="stat-icon blue"><i class="fas fa-chart-line"></i></div>
+            <div class="stat-value" id="statTotal">0.00</div>
+            <div class="stat-label">إجمالي المبيعات</div>
+            <div class="stat-trend up"><i class="fas fa-arrow-up"></i> <span id="trendTotal">0%</span></div>
+        </div>
+        <div class="stat-card animate-fade-up" onclick="showStatDetail('liters')">
+            <div class="stat-icon green"><i class="fas fa-oil-can"></i></div>
+            <div class="stat-value" id="statLiters">0.0</div>
+            <div class="stat-label">إجمالي اللترات</div>
+            <div class="stat-trend up"><i class="fas fa-arrow-up"></i> <span id="trendLiters">0%</span></div>
+        </div>
+        <div class="stat-card animate-fade-up" onclick="showStatDetail('average')">
+            <div class="stat-icon orange"><i class="fas fa-calculator"></i></div>
+            <div class="stat-value" id="statAvg">0.00</div>
+            <div class="stat-label">متوسط الفاتورة</div>
+            <div class="stat-trend up"><i class="fas fa-arrow-up"></i> <span id="trendAvg">0%</span></div>
+        </div>
+        <div class="stat-card animate-fade-up" onclick="showStatDetail('count')">
+            <div class="stat-icon red"><i class="fas fa-receipt"></i></div>
+            <div class="stat-value" id="statCount">0</div>
+            <div class="stat-label">عدد المعاملات</div>
+            <div class="stat-trend up"><i class="fas fa-arrow-up"></i> <span id="trendCount">0%</span></div>
+        </div>
+    </div>
+
+    <!-- ===== التنبيهات ===== -->
+    <div class="alerts-container" id="alertsContainer"></div>
+
+    <!-- ===== عنوان القسم ===== -->
+    <div class="section-header">
+        <h3><i class="fas fa-list-ul"></i> قائمة المبيعات</h3>
+        <span class="count-badge" id="saleCount">0</span>
+    </div>
+
+    <!-- ===== بطاقات المبيعات ===== -->
+    <div class="cards-container" id="cardsContainer"></div>
+
+    <!-- ===== القائمة الجانبية ===== -->
+    <div class="sidebar-toggle" id="sidebarToggle">
+        <i class="fas fa-bars"></i>
+    </div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-content">
+            <button class="sidebar-btn" onclick="handleSidebarAction('export')">
+                <i class="fas fa-file-csv"></i> <span>تصدير CSV</span>
+            </button>
+            <button class="sidebar-btn" onclick="handleSidebarAction('pdf')">
+                <i class="fas fa-file-pdf"></i> <span>PDF</span>
+            </button>
+            <button class="sidebar-btn" onclick="handleSidebarAction('print')">
+                <i class="fas fa-print"></i> <span>طباعة</span>
+            </button>
+            <button class="sidebar-btn" onclick="handleSidebarAction('refresh')">
+                <i class="fas fa-sync-alt"></i> <span>تحديث</span>
+            </button>
+            <button class="sidebar-btn" onclick="handleSidebarAction('home')">
+                <i class="fas fa-home"></i> <span>رجوع</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- ===== القائمة السفلية ===== -->
+    <nav class="bottom-nav">
+        <button class="nav-item active" onclick="switchTab('analytics', this)">
+            <i class="fas fa-chart-simple"></i>
+            <span>تحــليــل</span>
+        </button>
+        <button class="nav-item" onclick="switchTab('reports', this)">
+            <i class="fas fa-file-alt"></i>
+            <span>تقــاريــر</span>
+        </button>
+    </nav>
+
+    <!-- ===== مودال التقارير ===== -->
+    <div class="modal-overlay" id="reportModal" onclick="closeModal(event, 'reportModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-chart-bar"></i> تقرير المبيعات</h3>
+                <button class="modal-close" onclick="closeModal(null, 'reportModal')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+
+                <!-- صف التاريخين في سطر واحد إلزامياً -->
+                <div class="report-date-row">
+                    <div class="form-group">
+                        <label class="form-label">من تاريخ</label>
+                        <input type="date" class="form-input" id="reportFrom" inputmode="numeric">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">إلى تاريخ</label>
+                        <input type="date" class="form-input" id="reportTo" inputmode="numeric">
+                    </div>
+                </div>
+
+                <!-- صف فلترة التقرير -->
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">فلترة حسب</label>
+                        <select class="form-select" id="reportFilterType" onchange="onReportFilterTypeChange()">
+                            <option value="">— بدون فلترة —</option>
+                            <option value="customer">حسب العميل</option>
+                            <option value="product">حسب المنتج</option>
+                            <option value="fuel">حسب الوقود</option>
+                            <option value="payment">حسب طريقة الدفع</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">القيمة</label>
+                        <select class="form-select" id="reportFilterValue" disabled>
+                            <option value="">— اختر نوع الفلترة أولاً —</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- أزرار التقرير -->
+                <div class="report-actions-row">
+                    <button class="submit-btn" onclick="generateReport()" id="btnGenerateReport">
+                        <i class="fas fa-cog"></i> توليد التقرير
+                    </button>
+                    <button class="submit-btn" onclick="exportReportCsv()" id="btnExportCsv">
+                        <i class="fas fa-file-csv"></i> تصدير CSV
+                    </button>
+                </div>
+
+                <div class="report-result" id="reportResult">
+                    <div class="empty-state">
+                        <i class="fas fa-file-alt"></i>
+                        <p>حدد الفترة ثم اضغط توليد التقرير</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===== مودال التفاصيل ===== -->
+    <div class="details-overlay" id="detailsOverlay" onclick="closeDetails()">
+        <div class="details-content" id="detailsContent" onclick="event.stopPropagation()"></div>
+    </div>
+
+    <!-- ===== مودال المستشار الذكي ===== -->
+    <div class="modal-overlay ai-modal" id="aiModal" onclick="closeAIModal(event)">
+        <div class="modal" onclick="event.stopPropagation()" style="max-height:80vh;">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-robot"></i> المستشار الذكي - تحليل المبيعات</h3>
+                <button class="modal-close" onclick="closeAIModal()">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+            <div id="aiContent" style="padding:6px 0;text-align:center;"></div>
+        </div>
+    </div>
+
+    <!-- ===== التوست ===== -->
+    <div class="toast" id="toast">
+        <div class="toast-icon"><i class="fas fa-check"></i></div>
+        <span id="toastMessage">تمت العملية بنجاح</span>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- JavaScript -->
+    <!-- ============================================================ -->
+    <script>
+        // ============================================================
+        // 1. دوال الجسر الموحدة
+        // ============================================================
+        function apiCall(action, params) {
+            const p = params || {};
+            if (!window.AndroidInterface) {
+                return Promise.reject({ success: false, message: 'جسر Android غير متاح' });
+            }
+            try {
+                let raw;
+                switch (action) {
+                    case 'getSalesTransactions':
+                        raw = AndroidInterface.getSalesTransactionRecords(JSON.stringify(p));
+                        break;
+                    case 'generateSalesTransactionReport':
+                        raw = AndroidInterface.generateSalesTransactionReport(JSON.stringify(p));
+                        break;
+                    case 'getParties':
+                        raw = AndroidInterface.getParties(p.type || 'customer');
+                        break;
+                    case 'getFuelTypes':
+                        raw = AndroidInterface.getFuelTypes();
+                        break;
+                    case 'getPumps':
+                        raw = AndroidInterface.getPumps();
+                        break;
+                    case 'getInvoiceDetails':
+                        raw = AndroidInterface.retrieveInvoice(String(p.invoice_number || ''));
+                        break;
+                    default:
+                        return Promise.reject({ success: false, message: 'العملية غير مدعومة: ' + action });
+                }
+                return Promise.resolve(typeof raw === 'string' ? JSON.parse(raw) : raw);
+            } catch (e) {
+                return Promise.reject({ success: false, message: e.message || 'فشل استدعاء الجسر' });
+            }
+        }
+
+        // ============================================================
+        // 1.1 طبقة التكيّف مع عقد الجسر الفعلي
+        //     الجسر يعيد: { rows:[...], count, total_count, ..., success:true }
+        //     بدون غلاف "data" لـ JSONObject.
+        // ============================================================
+        function unwrapBridgeResponse(res) {
+            if (!res) return { success: false, rows: [], meta: {} };
+
+            // الشكل الفعلي من MainActivity.dataResponse(JSONObject)
+            if (Array.isArray(res.rows)) {
+                return {
+                    success: res.success !== false,
+                    rows: res.rows,
+                    meta: {
+                        count: res.count ?? res.rows.length,
+                        total_count: res.total_count ?? res.rows.length,
+                        page: res.page ?? 1,
+                        page_size: res.page_size ?? res.rows.length,
+                        total_pages: res.total_pages ?? 1,
+                        has_next: !!res.has_next,
+                        has_previous: !!res.has_previous,
+                        source: res.source ?? ''
+                    }
+                };
+            }
+
+            // احتياط: غلاف { success, data:{rows} }
+            if (res.data && Array.isArray(res.data.rows)) {
+                return {
+                    success: res.success !== false,
+                    rows: res.data.rows,
+                    meta: {
+                        count: res.data.count ?? res.data.rows.length,
+                        total_count: res.data.total_count ?? res.data.rows.length,
+                        page: res.data.page ?? 1,
+                        page_size: res.data.page_size ?? res.data.rows.length,
+                        total_pages: res.data.total_pages ?? 1,
+                        has_next: !!res.data.has_next,
+                        has_previous: !!res.data.has_previous,
+                        source: res.data.source ?? ''
+                    }
+                };
+            }
+
+            // مصفوفة مباشرة
+            if (Array.isArray(res)) {
+                return {
+                    success: true,
+                    rows: res,
+                    meta: { count: res.length, total_count: res.length }
+                };
+            }
+
+            return { success: false, rows: [], meta: {} };
+        }
+
+        // ============================================================
+        // 1.2 مُطبّع السجل الواحد
+        //     يملأ الحقول المشتقة التي تتوقعها الواجهة من الأعمدة الفعلية
+        //     التي يعيدها DatabaseHelper.getSalesLedgerPage.
+        // ============================================================
+        function normalizeSaleRow(raw) {
+            if (!raw || typeof raw !== 'object') return null;
+
+            const saleKind = raw.sale_kind || (raw.fuel_sale_id ? 'fuel' : 'product');
+            const quantity = parseFloat(raw.quantity ?? 0) || 0;
+            const amount   = parseFloat(raw.amount ?? 0) || 0;
+            const saleDateRaw = raw.sale_date ?? raw.created_at ?? '';
+            const saleStatus = raw.sale_status ?? raw.status ?? 'completed';
+            const paymentMethod = raw.payment_method ?? 'cash';
+
+            const isCreditSale = (paymentMethod === 'credit');
+            const paymentStatus = raw.payment_status
+                ?? (isCreditSale ? 'pending' : 'paid');
+
+            return {
+                // المعرّفات
+                id:             raw.id ?? raw.sale_id,
+                sale_id:        raw.sale_id ?? raw.id,
+                sale_code:      raw.sale_code || '',
+                invoice_number: raw.invoice_number || '',
+                fuel_sale_id:   raw.fuel_sale_id ?? null,
+                sale_item_id:   raw.sale_item_id ?? null,
+
+                // التصنيف
+                sale_kind:      saleKind,
+                item_id:        raw.item_id ?? null,
+                item_name:      raw.item_name || '',
+                item_name_ar:   raw.item_name_ar || '',
+
+                // العميل
+                customer_name:  raw.customer_name || '—',
+                customer_phone: raw.customer_phone || '',
+                customer_party_id: raw.customer_party_id ?? null,
+
+                // الأرقام الموحدة
+                quantity:       quantity,
+                liters:         saleKind === 'fuel' ? quantity : 0,
+                amount:         amount,
+                net_amount:     amount,
+                gross_amount:   amount,
+
+                // الدفع
+                payment_method: paymentMethod,
+                payment_status: paymentStatus,
+                is_credit:      raw.is_credit ?? (isCreditSale ? 1 : 0),
+
+                // التواريخ
+                sale_date:      saleDateRaw,
+                created_at:     saleDateRaw,
+
+                // الحالة
+                status:         saleStatus,
+                sale_status:    saleStatus,
+
+                // نطاق
+                station_id:     raw.station_id ?? 0,
+                shift_id:       raw.shift_id ?? 0,
+
+                // مرتجع/تالف
+                returned_quantity: parseFloat(raw.returned_quantity ?? 0) || 0,
+                damaged_quantity:  parseFloat(raw.damaged_quantity ?? 0) || 0
+            };
+        }
+
+        // ============================================================
+        // 2. دوال مساعدة
+        // ============================================================
+        let isOnline = navigator.onLine;
+
+        function updateOnlineStatus() {
+            isOnline = navigator.onLine;
+            const banner = document.getElementById('offlineBanner');
+            if (!isOnline) {
+                banner.classList.add('show');
+                showToast('⚠️ لا يوجد اتصال — البيانات من SQLite المحلي', 'warning');
+            } else {
+                banner.classList.remove('show');
+            }
+        }
+        window.addEventListener('online', updateOnlineStatus);
+        window.addEventListener('offline', updateOnlineStatus);
+
+        function hapticFeedback(type) {
+            try {
+                if (navigator.vibrate) {
+                    if (type === 'success') navigator.vibrate(15);
+                    else if (type === 'error') navigator.vibrate([20, 30, 20]);
+                    else if (type === 'light') navigator.vibrate(8);
+                }
+            } catch (e) { /* تجاهل */ }
+        }
+
+        function showToast(message, type) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toastMessage');
+            const iconEl = toast.querySelector('.toast-icon i');
+            toast.className = 'toast ' + type;
+            msgEl.textContent = message;
+
+            if (type === 'success') { iconEl.className = 'fas fa-check'; hapticFeedback('success'); }
+            else if (type === 'error') { iconEl.className = 'fas fa-times'; hapticFeedback('error'); }
+            else if (type === 'warning') { iconEl.className = 'fas fa-exclamation-triangle'; hapticFeedback('light'); }
+            else { iconEl.className = 'fas fa-info-circle'; hapticFeedback('light'); }
+
+            toast.classList.add('show');
+            clearTimeout(toast._timer);
+            toast._timer = setTimeout(() => toast.classList.remove('show'), 3500);
+        }
+
+        function showLoading(show) {
+            document.getElementById('loadingIndicator').style.display = show ? 'flex' : 'none';
+        }
+
+        function formatNumber(num) {
+            if (num === null || num === undefined) return '0';
+            if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+            else if (num >= 1000) return (num / 1000).toFixed(0) + 'K';
+            return parseFloat(num).toLocaleString('en');
+        }
+
+        function formatCurrency(num) {
+            if (num === null || num === undefined) return '0.00';
+            return parseFloat(num).toLocaleString('en', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function getStatusLabel(st) {
+            const map = { 'paid': 'مدفوع', 'pending': 'معلق', 'partial': 'جزئي', 'cancelled': 'ملغي' };
+            return map[st] || st;
+        }
+
+        function getStatusClass(st) {
+            const map = { 'paid': 'paid', 'pending': 'pending', 'partial': 'partial', 'cancelled': 'cancelled' };
+            return map[st] || 'pending';
+        }
+
+        function getPaymentMethodLabel(method) {
+            const map = {
+                'cash': 'نقدي',
+                'credit_card': 'بطاقة ائتمان',
+                'bank_transfer': 'تحويل بنكي',
+                'credit': 'آجل',
+                'cheque': 'شيك',
+                'mobile_money': 'محفظة إلكترونية',
+                'loyalty_points': 'نقاط ولاء'
+            };
+            return map[method] || method || '—';
+        }
+
+        // ============================================================
+        // 3. الوضع (Theme)
+        // ============================================================
+        function toggleTheme() {
+            const current = document.documentElement.getAttribute('data-theme');
+            const isDark = current === 'dark';
+            const newTheme = isDark ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+            const icon = document.getElementById('themeIcon');
+            icon.className = newTheme === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+            hapticFeedback('light');
+        }
+
+        function loadSavedTheme() {
+            const saved = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', saved);
+            const icon = document.getElementById('themeIcon');
+            icon.className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        }
+
+        // ============================================================
+        // 4. Pull-to-Refresh
+        // ============================================================
+        function isInteractiveTouchTarget(target) {
+            return Boolean(target && target.closest && target.closest(
+                'input, textarea, select, button, a, [contenteditable="true"], .modal-overlay, [role="dialog"]'
+            ));
+        }
+
+        let pullStartY = 0, pullOffset = 0, isPulling = false;
+        document.addEventListener('touchstart', function(e) {
+            if (isInteractiveTouchTarget(e.target)) {
+                isPulling = false;
+                pullOffset = 0;
+                return;
+            }
+            const scrollTop = window.scrollY || document.documentElement.scrollTop;
+            if (scrollTop <= 0) {
+                pullStartY = e.touches[0].clientY;
+                isPulling = true;
+            }
+        }, { passive: true });
+        document.addEventListener('touchmove', function(e) {
+            if (isInteractiveTouchTarget(e.target)) {
+                isPulling = false;
+                pullOffset = 0;
+                return;
+            }
+            if (!isPulling) return;
+            const currentY = e.touches[0].clientY;
+            const diff = currentY - pullStartY;
+            if (diff > 20) {
+                pullOffset = Math.min(diff, 80);
+                const indicator = document.getElementById('pullIndicator');
+                indicator.style.top = (pullOffset - 60) + 'px';
+                if (pullOffset > 60) {
+                    indicator.querySelector('i').className = 'fas fa-arrow-down';
+                    indicator.querySelector('span').textContent = 'حرر للتحديث';
+                } else {
+                    indicator.querySelector('i').className = 'fas fa-arrow-down';
+                    indicator.querySelector('span').textContent = 'اسحب للتحديث';
+                }
+                e.preventDefault();
+            }
+        }, { passive: false });
+        document.addEventListener('touchend', function() {
+            if (isPulling && pullOffset > 60) {
+                const indicator = document.getElementById('pullIndicator');
+                indicator.querySelector('i').className = 'fas fa-spinner fa-spin';
+                indicator.querySelector('span').textContent = 'جاري التحديث...';
+                setTimeout(() => {
+                    loadSales();
+                    setTimeout(() => {
+                        indicator.style.top = '-60px';
+                        isPulling = false;
+                        pullOffset = 0;
+                    }, 500);
+                }, 300);
+            } else {
+                document.getElementById('pullIndicator').style.top = '-60px';
+                isPulling = false;
+                pullOffset = 0;
+            }
+        }, { passive: true });
+
+        // ============================================================
+        // 5. تحميل البيانات
+        // ============================================================
+        let allSales = [];
+        let allCustomers = [];
+        let allFuelTypes = [];
+        let allPumps = [];
+        let allProducts = [];      // للفلترة حسب المنتج في التقرير
+        let currentFilter = 'all';
+        let isInitialLoad = true;
+        let lastPageMeta = { count: 0, total_count: 0, page: 1, total_pages: 1 };
+
+        function renderSkeleton() {
+            const container = document.getElementById('cardsContainer');
+            let skeleton = '';
+            for (let i = 0; i < 4; i++) {
+                skeleton += `
+                    <div class="skeleton-card" style="background:var(--bg-card);border-radius:var(--radius-card);padding:16px;border:var(--silver-border-strong);position:relative;overflow:hidden;box-shadow:var(--silver-shadow);">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <div style="width:80px;height:20px;background:var(--skeleton-bg);border-radius:6px;"></div>
+                            <div style="width:50px;height:20px;background:var(--skeleton-bg);border-radius:6px;"></div>
+                        </div>
+                        <div style="display:flex;gap:10px;margin-bottom:12px;">
+                            <div style="flex:1;height:45px;background:var(--skeleton-bg);border-radius:8px;"></div>
+                            <div style="flex:1;height:45px;background:var(--skeleton-bg);border-radius:8px;"></div>
+                            <div style="flex:1;height:45px;background:var(--skeleton-bg);border-radius:8px;"></div>
+                        </div>
+                        <div style="height:12px;background:var(--skeleton-bg);border-radius:4px;margin-bottom:6px;"></div>
+                        <div style="height:12px;background:var(--skeleton-bg);border-radius:4px;width:60%;"></div>
+                    </div>
+                `;
+            }
+            container.innerHTML = `<div style="display:flex;flex-direction:column;gap:12px;">${skeleton}</div>`;
+        }
+
+        async function loadSales(params = {}) {
+            if (isInitialLoad) renderSkeleton();
+            showLoading(true);
+            try {
+                const salesParams = { limit: 0, offset: 0, ...params };
+
+                const [salesRes, customersRes, fuelRes, pumpsRes] = await Promise.all([
+                    apiCall('getSalesTransactions', salesParams),
+                    apiCall('getParties', { type: 'customer' }),
+                    apiCall('getFuelTypes', {}),
+                    apiCall('getPumps', {})
+                ]);
+
+                const unwrapped = unwrapBridgeResponse(salesRes);
+                if (!unwrapped.success) {
+                    throw new Error(salesRes?.message || salesRes?.error || 'فشل جلب سجل المبيعات');
+                }
+
+                allSales = unwrapped.rows.map(normalizeSaleRow).filter(Boolean);
+                lastPageMeta = unwrapped.meta;
+
+                // استقبال بقية الجسور بأي شكل من الأشكال المدعومة
+                allCustomers = Array.isArray(customersRes) ? customersRes
+                            : (customersRes?.data && Array.isArray(customersRes.data) ? customersRes.data : []);
+                allFuelTypes = Array.isArray(fuelRes) ? fuelRes
+                            : (fuelRes?.data && Array.isArray(fuelRes.data) ? fuelRes.data : []);
+                allPumps = Array.isArray(pumpsRes) ? pumpsRes
+                            : (pumpsRes?.data && Array.isArray(pumpsRes.data) ? pumpsRes.data : []);
+
+                // استخراج المنتجات الفريدة من سجلات المبيعات للاستخدام في الفلترة
+                const productsMap = new Map();
+                allSales.forEach(s => {
+                    if (s.sale_kind === 'product' && s.item_id && s.item_name) {
+                        if (!productsMap.has(s.item_id)) {
+                            productsMap.set(s.item_id, {
+                                item_id: s.item_id,
+                                item_name: s.item_name,
+                                item_name_ar: s.item_name_ar
+                            });
+                        }
+                    }
+                });
+                allProducts = Array.from(productsMap.values());
+
+            } catch (e) {
+                allSales = [];
+                allCustomers = [];
+                allFuelTypes = [];
+                allPumps = [];
+                allProducts = [];
+                showToast(e.message || 'فشل تحميل سجل المبيعات من SQLite', 'error');
+            }
+            populateDropdowns();
+            renderSalesCards();
+            updateStats();
+            generateAlerts();
+            isInitialLoad = false;
+            showLoading(false);
+        }
+
+        function populateDropdowns() {
+            // لا حاجة لتعبئة قوائم في هذه الشاشة (عرض فقط)
+        }
+
+        // ============================================================
+        // 6. عرض بطاقات المبيعات
+        // ============================================================
+        function renderSalesCards() {
+            const container = document.getElementById('cardsContainer');
+            let filtered = [...allSales];
+
+            const searchQuery = document.getElementById('searchInput').value.trim().toLowerCase();
+            if (searchQuery) {
+                filtered = filtered.filter(s => {
+                    const code     = (s.sale_code || '').toLowerCase();
+                    const invoice  = (s.invoice_number || '').toLowerCase();
+                    const customer = (s.customer_name || '').toLowerCase();
+                    const phone    = (s.customer_phone || '').toLowerCase();
+                    return code.includes(searchQuery)
+                        || invoice.includes(searchQuery)
+                        || customer.includes(searchQuery)
+                        || phone.includes(searchQuery);
+                });
+            }
+
+            filtered.sort((a, b) => {
+                const da = a.created_at ? new Date(a.created_at).getTime() : 0;
+                const db = b.created_at ? new Date(b.created_at).getTime() : 0;
+                return db - da;
+            });
+
+            document.getElementById('saleCount').textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-receipt"></i>
+                        <p>لا توجد مبيعات مطابقة</p>
+                    </div>
+                `;
+                return;
+            }
+
+            container.innerHTML = filtered.map((s, idx) => {
+                const id           = s.id || s.sale_id;
+                const code         = s.sale_code || '---';
+                const customerName = s.customer_name || '—';
+                const liters       = s.liters;
+                const productQty   = s.sale_kind === 'product' ? s.quantity : 0;
+                const netAmount    = s.net_amount;
+                const paymentStatus = s.payment_status;
+                const statusLabel  = getStatusLabel(paymentStatus);
+                const statusClass  = getStatusClass(paymentStatus);
+                const createdAt    = s.created_at
+                    ? new Date(s.created_at).toLocaleDateString('en-GB')
+                    : '---';
+                const methodLabel  = getPaymentMethodLabel(s.payment_method || 'cash');
+
+                return `
+                    <div class="sale-card animate-fade-up" style="animation-delay:${idx*0.04}s"
+                         data-id="${id}" onclick="selectCard(this, ${id})">
+                        <div class="card-header">
+                            <span class="sale-code"><i class="fas fa-hashtag"></i> ${escapeHtml(code)}</span>
+                            <span class="status-badge ${statusClass}">${statusLabel}</span>
+                        </div>
+                        <div class="card-body">
+                            <div class="field-group">
+                                <span class="field-label">العميل</span>
+                                <span class="field-value">${escapeHtml(customerName)}</span>
+                            </div>
+                            <div class="field-group">
+                                <span class="field-label">المبلغ</span>
+                                <span class="field-value" style="color:var(--gold-primary);">${formatCurrency(netAmount)}</span>
+                            </div>
+                            <div class="field-group">
+                                <span class="field-label">${liters > 0 ? 'اللترات' : 'الكمية'}</span>
+                                <span class="field-value">${liters > 0
+                                    ? formatNumber(liters) + ' L'
+                                    : (productQty > 0 ? formatNumber(productQty) : '---')}</span>
+                            </div>
+                        </div>
+                        <div class="card-footer">
+                            <span class="customer-info"><i class="fas fa-credit-card"></i> ${methodLabel}</span>
+                            <span class="sale-date"><i class="fas fa-calendar-alt"></i> ${createdAt}</span>
+                        </div>
+                        <div class="card-actions">
+                            <button class="card-btn" onclick="event.stopPropagation(); viewSale(${id})">
+                                <i class="fas fa-eye"></i> تفاصيل
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectCard(card, id) {
+            document.querySelectorAll('.sale-card').forEach(c => c.classList.remove('selected'));
+            card.classList.add('selected');
+            hapticFeedback('light');
+        }
+
+        // ============================================================
+        // 7. الإحصائيات
+        // ============================================================
+        function updateStats() {
+            const totalAmount = allSales.reduce(
+                (sum, s) => sum + (parseFloat(s.net_amount ?? s.amount ?? 0) || 0), 0
+            );
+            const totalLiters = allSales.reduce(
+                (sum, s) => sum + (s.sale_kind === 'fuel' ? (parseFloat(s.liters) || 0) : 0), 0
+            );
+            const avg = allSales.length > 0 ? totalAmount / allSales.length : 0;
+
+            document.getElementById('statTotal').textContent = formatCurrency(totalAmount);
+            document.getElementById('statLiters').textContent = formatNumber(totalLiters);
+            document.getElementById('statAvg').textContent   = formatCurrency(avg);
+            document.getElementById('statCount').textContent = allSales.length;
+
+            ['trendTotal','trendLiters','trendAvg','trendCount'].forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.textContent = '—';
+            });
+        }
+
+        function showStatDetail(type) {
+            showToast('📊 عرض تفاصيل: ' + type, 'info');
+        }
+
+        // ============================================================
+        // 8. البحث والفلاتر
+        // ============================================================
+        function handleSearch(query) { renderSalesCards(); }
+
+        function dateOnly(d){
+            return `${d.getFullYear()}-${
+                String(d.getMonth()+1).padStart(2,'0')
+            }-${
+                String(d.getDate()).padStart(2,'0')
+            }`;
+        }
+
+        async function reloadForFilter(){
+            const params = {};
+            const today = new Date();
+
+            if (currentFilter === 'today') {
+                params.from_date = dateOnly(today);
+                params.to_date   = dateOnly(today);
+            } else if (currentFilter === 'week') {
+                const d = new Date(today);
+                d.setDate(d.getDate() - 6);
+                params.from_date = dateOnly(d);
+                params.to_date   = dateOnly(today);
+            } else if (currentFilter === 'month') {
+                const d = new Date(today);
+                d.setMonth(d.getMonth() - 1);
+                params.from_date = dateOnly(d);
+                params.to_date   = dateOnly(today);
+            } else if (currentFilter === 'fuel') {
+                params.sale_type = 'fuel';
+            } else if (currentFilter === 'products') {
+                params.sale_type = 'product';
+            } else if (currentFilter === 'credit') {
+                params.payment_method = 'credit';
+            } else if (currentFilter === 'cash') {
+                params.payment_method = 'cash';
+            }
+
+            await loadSales(params);
+        }
+
+        function setFilter(filter, btn){
+            currentFilter = filter;
+
+            document.querySelectorAll('.filter-chip')
+                .forEach(c => c.classList.remove('active'));
+
+            if (btn) btn.classList.add('active');
+
+            reloadForFilter().catch(e =>
+                showToast(e.message || 'فشل تطبيق الفلتر من SQLite', 'error')
+            );
+
+            hapticFeedback('light');
+        }
+
+        // ============================================================
+        // 9. القائمة السفلية (تحليل وتقارير)
+        // ============================================================
+        function switchTab(tab, btn) {
+            document.querySelectorAll('.bottom-nav .nav-item').forEach(t => t.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+
+            if (tab === 'analytics') {
+                openAIAdvisor();
+                hapticFeedback('light');
+            } else if (tab === 'reports') {
+                openReportModal();
+                hapticFeedback('light');
+            }
+        }
+
+        // ============================================================
+        // 10. مودال التقارير
+        // ============================================================
+        function openReportModal() {
+            document.getElementById('reportModal').classList.add('show');
+            document.body.style.overflow = 'hidden';
+
+            const today = businessDayDate();
+            const monthAgo = new Date();
+            monthAgo.setMonth(monthAgo.getMonth() - 1);
+            const monthAgoStr = businessDayDate(monthAgo);
+
+            document.getElementById('reportFrom').value = monthAgoStr;
+            document.getElementById('reportTo').value = today;
+
+            // إعادة تعيين فلتر التقرير
+            document.getElementById('reportFilterType').value = '';
+            const filterValue = document.getElementById('reportFilterValue');
+            filterValue.innerHTML = '<option value="">— اختر نوع الفلترة أولاً —</option>';
+            filterValue.disabled = true;
+
+            document.getElementById('reportResult').innerHTML =
+                `<div class="empty-state"><i class="fas fa-file-alt"></i><p>حدد الفترة ثم اضغط توليد التقرير</p></div>`;
+        }
+
+        function closeModal(e, id) {
+            if (e && e.target !== e.currentTarget && e.type === 'click') return;
+            const modal = document.getElementById(id);
+            if (modal) modal.classList.remove('show');
+            document.body.style.overflow = '';
+        }
+
+        // ============================================================
+        // 10.1 فلترة التقرير
+        // ============================================================
+        function onReportFilterTypeChange() {
+            const type = document.getElementById('reportFilterType').value;
+            const filterValue = document.getElementById('reportFilterValue');
+
+            if (!type) {
+                filterValue.innerHTML = '<option value="">— اختر نوع الفلترة أولاً —</option>';
+                filterValue.disabled = true;
+                return;
+            }
+
+            filterValue.disabled = false;
+            filterValue.innerHTML = '<option value="">— جارٍ التحميل... —</option>';
+
+            const options = [];
+
+            if (type === 'customer') {
+                const seen = new Set();
+                allSales.forEach(s => {
+                    const name = s.customer_name;
+                    const pid  = s.customer_party_id;
+                    if (name && name !== '—' && pid && !seen.has(pid)) {
+                        seen.add(pid);
+                        options.push({ value: String(pid), label: name });
+                    }
+                });
+                // إذا كانت القائمة فارغة من المبيعات، نستعمل قائمة العملاء الكاملة
+                if (options.length === 0 && Array.isArray(allCustomers)) {
+                    allCustomers.forEach(c => {
+                        const pid = c.party_id ?? c.id;
+                        const name = c.commercial_name_ar || c.commercial_name || c.legal_name || '';
+                        if (pid && name) options.push({ value: String(pid), label: name });
+                    });
+                }
+            } else if (type === 'product') {
+                const seen = new Set();
+                allSales.forEach(s => {
+                    if (s.sale_kind === 'product' && s.item_id) {
+                        const key = String(s.item_id);
+                        if (!seen.has(key)) {
+                            seen.add(key);
+                            const label = s.item_name_ar || s.item_name || ('منتج #' + s.item_id);
+                            options.push({ value: key, label });
+                        }
+                    }
+                });
+            } else if (type === 'fuel') {
+                // نستعمل أنواع الوقود من الجسر إن وُجدت، وإلا من المبيعات
+                if (Array.isArray(allFuelTypes) && allFuelTypes.length > 0) {
+                    allFuelTypes.forEach(f => {
+                        const id = f.fuel_type_id ?? f.id;
+                        const label = f.fuel_name_ar || f.fuel_name || ('وقود #' + id);
+                        if (id) options.push({ value: String(id), label });
+                    });
+                } else {
+                    const seen = new Set();
+                    allSales.forEach(s => {
+                        if (s.sale_kind === 'fuel' && s.item_id) {
+                            const key = String(s.item_id);
+                            if (!seen.has(key)) {
+                                seen.add(key);
+                                options.push({
+                                    value: key,
+                                    label: s.item_name_ar || s.item_name || ('وقود #' + s.item_id)
+                                });
+                            }
+                        }
+                    });
+                }
+            } else if (type === 'payment') {
+                const methods = [
+                    { value: 'cash',          label: 'نقدي' },
+                    { value: 'credit',        label: 'آجل' },
+                    { value: 'bank_transfer', label: 'تحويل بنكي' },
+                    { value: 'credit_card',   label: 'بطاقة ائتمان' },
+                    { value: 'cheque',        label: 'شيك' },
+                    { value: 'mobile_money',  label: 'محفظة إلكترونية' },
+                    { value: 'loyalty_points',label: 'نقاط ولاء' }
+                ];
+                methods.forEach(m => options.push(m));
+            }
+
+            if (options.length === 0) {
+                filterValue.innerHTML = '<option value="">— لا توجد قيم متاحة —</option>';
+                filterValue.disabled = true;
+                return;
+            }
+
+            filterValue.innerHTML = '<option value="">— اختر قيمة —</option>' +
+                options.map(o => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`).join('');
+        }
+
+        // ============================================================
+        // 10.2 توليد التقرير
+        // ============================================================
+        let lastReportData = null;   // للاستخدام في تصدير CSV
+
+        function passesReportFilter(sale) {
+            const type  = document.getElementById('reportFilterType').value;
+            const value = document.getElementById('reportFilterValue').value;
+            if (!type || !value) return true;
+
+            if (type === 'customer') {
+                return String(sale.customer_party_id || '') === String(value);
+            } else if (type === 'product') {
+                return sale.sale_kind === 'product'
+                    && String(sale.item_id || '') === String(value);
+            } else if (type === 'fuel') {
+                return sale.sale_kind === 'fuel'
+                    && String(sale.item_id || '') === String(value);
+            } else if (type === 'payment') {
+                return String(sale.payment_method || '') === String(value);
+            }
+            return true;
+        }
+
+        async function generateReport() {
+            const from = document.getElementById('reportFrom').value;
+            const to   = document.getElementById('reportTo').value;
+
+            if (!from || !to) { showToast('❌ الرجاء تحديد الفترة', 'error'); return; }
+            if (from > to)    { showToast('❌ تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية', 'error'); return; }
+
+            const generateBtn = document.getElementById('btnGenerateReport');
+            generateBtn.disabled = true;
+
+            showLoading(true);
+            try {
+                const reportRes = await apiCall('generateSalesTransactionReport', {
+                    from_date: from,
+                    to_date: to,
+                    limit: 0,
+                    offset: 0
+                });
+
+                const unwrapped = unwrapBridgeResponse(reportRes);
+                if (!unwrapped.success) {
+                    throw new Error(reportRes?.message || reportRes?.error || 'فشل جلب التقرير من SQLite');
+                }
+
+                let filtered = unwrapped.rows.map(normalizeSaleRow).filter(Boolean);
+                filtered = filtered.filter(passesReportFilter);
+
+                if (filtered.length === 0) {
+                    document.getElementById('reportResult').innerHTML =
+                        `<div class="empty-state"><i class="fas fa-file-alt"></i><p>لا توجد مبيعات في الفترة المحددة${hasActiveReportFilter() ? ' بعد تطبيق الفلترة' : ''}</p></div>`;
+                    showToast('لا توجد بيانات للتقرير', 'warning');
+                    lastReportData = null;
+                    return;
+                }
+
+                // تخزين للاستخدام في تصدير CSV
+                lastReportData = {
+                    rows: filtered,
+                    from: from,
+                    to: to,
+                    filterType: document.getElementById('reportFilterType').value || '',
+                    filterValue: document.getElementById('reportFilterValue').value || ''
+                };
+
+                const total  = filtered.reduce((sum, s) => sum + s.net_amount, 0);
+                const liters = filtered.reduce((sum, s) => sum + s.liters, 0);
+                const avg    = total / filtered.length;
+                const paid    = filtered.filter(s => s.payment_status === 'paid').length;
+                const pending = filtered.filter(s =>
+                    s.payment_status === 'pending' || s.payment_status === 'partial'
+                ).length;
+
+                const filterLabel = buildFilterLabel();
+
+                let html = `
+                    ${filterLabel ? `<div style="margin:8px;padding:8px 12px;border-radius:10px;background:var(--bg-glass);border:var(--silver-border);font-size:0.75rem;font-weight:700;color:var(--text-secondary);">
+                        <i class="fas fa-filter" style="color:var(--gold-primary);"></i> ${filterLabel}
+                    </div>` : ''}
+                    <div class="report-summary">
+                        <div class="report-box"><strong>${filtered.length}</strong><span>عدد المعاملات</span></div>
+                        <div class="report-box"><strong>${formatCurrency(total)}</strong><span>إجمالي المبيعات</span></div>
+                        <div class="report-box"><strong>${formatNumber(liters)}</strong><span>إجمالي اللترات</span></div>
+                        <div class="report-box"><strong>${formatCurrency(avg)}</strong><span>متوسط الفاتورة</span></div>
+                        <div class="report-box"><strong>${paid}</strong><span>مدفوع</span></div>
+                        <div class="report-box"><strong>${pending}</strong><span>معلق/جزئي</span></div>
+                    </div>
+                    <table>
+                        <thead><tr>
+                            <th style="width:14%;">الكود</th>
+                            <th style="width:16%;">العميل</th>
+                            <th style="width:12%;">المبلغ</th>
+                            <th style="width:10%;">اللترات</th>
+                            <th style="width:14%;">طريقة الدفع</th>
+                            <th style="width:12%;">الحالة</th>
+                            <th style="width:12%;">التاريخ</th>
+                        </tr></thead>
+                        <tbody>
+                            ${filtered.map(s => `
+                                <tr>
+                                    <td>${escapeHtml(s.sale_code || '---')}</td>
+                                    <td>${escapeHtml(s.customer_name || 'عميل عام')}</td>
+                                    <td>${formatCurrency(s.net_amount)}</td>
+                                    <td>${formatNumber(s.liters)}</td>
+                                    <td>${getPaymentMethodLabel(s.payment_method || 'cash')}</td>
+                                    <td>${getStatusLabel(s.payment_status || 'paid')}</td>
+                                    <td>${s.created_at
+                                        ? new Date(s.created_at).toLocaleDateString('en-GB')
+                                        : '---'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+                document.getElementById('reportResult').innerHTML = html;
+                showToast('✅ تم توليد التقرير بنجاح', 'success');
+            } catch (e) {
+                showToast('❌ ' + (e.message || 'فشل توليد التقرير'), 'error');
+                lastReportData = null;
+            } finally {
+                generateBtn.disabled = false;
+                showLoading(false);
+            }
+        }
+
+        function hasActiveReportFilter() {
+            const type  = document.getElementById('reportFilterType').value;
+            const value = document.getElementById('reportFilterValue').value;
+            return !!(type && value);
+        }
+
+        function buildFilterLabel() {
+            const type  = document.getElementById('reportFilterType').value;
+            const value = document.getElementById('reportFilterValue').value;
+            if (!type || !value) return '';
+
+            const select = document.getElementById('reportFilterValue');
+            const label = select.options[select.selectedIndex]?.text || value;
+
+            const typeLabels = {
+                'customer': 'حسب العميل',
+                'product':  'حسب المنتج',
+                'fuel':     'حسب الوقود',
+                'payment':  'حسب طريقة الدفع'
+            };
+
+            return (typeLabels[type] || type) + ': ' + label;
+        }
+
+        // ============================================================
+        // 10.3 تصدير CSV — فعلي وحقيقي
+        // ============================================================
+        function csvEscape(value) {
+            if (value === null || value === undefined) return '';
+            const str = String(value);
+            // تصحيح إلزامي: تضاعف علامات التنصيص الداخلية، ويحيط الحقل بعلامتي تنصيص
+            return '"' + str.replace(/"/g, '""') + '"';
+        }
+
+        function buildReportCsv(rows, from, to, filterLabel) {
+            const BOM = '\uFEFF';  // لضمان فتح Excel بترميز UTF-8 دون مشاكل
+            const headers = [
+                'كود البيع',
+                'رقم الفاتورة',
+                'التاريخ',
+                'العميل',
+                'النوع',
+                'اسم الصنف',
+                'الكمية',
+                'اللترات',
+                'المبلغ الصافي',
+                'طريقة الدفع',
+                'حالة الدفع',
+                'المرتجع',
+                'التالف'
+            ];
+            const lines = [];
+            lines.push(headers.map(csvEscape).join(','));
+
+            rows.forEach(s => {
+                const typeLabel = s.sale_kind === 'fuel' ? 'وقود' : 'منتج';
+                const dateStr = s.created_at
+                    ? new Date(s.created_at).toLocaleString('en-GB')
+                    : '';
+                lines.push([
+                    s.sale_code || '',
+                    s.invoice_number || '',
+                    dateStr,
+                    s.customer_name || 'عميل عام',
+                    typeLabel,
+                    s.item_name_ar || s.item_name || '',
+                    s.quantity ?? 0,
+                    s.liters ?? 0,
+                    s.net_amount ?? 0,
+                    getPaymentMethodLabel(s.payment_method || 'cash'),
+                    getStatusLabel(s.payment_status || 'paid'),
+                    s.returned_quantity ?? 0,
+                    s.damaged_quantity ?? 0
+                ].map(csvEscape).join(','));
+            });
+
+            // سطر تعليق سفلي بالمعلومات الوصفية
+            lines.push('');
+            lines.push(csvEscape('الفترة:') + ',' + csvEscape(from + ' → ' + to));
+            if (filterLabel) lines.push(csvEscape('الفلترة:') + ',' + csvEscape(filterLabel));
+            lines.push(csvEscape('عدد السجلات:') + ',' + csvEscape(String(rows.length)));
+            lines.push(csvEscape('تاريخ الإنشاء:') + ',' + csvEscape(new Date().toLocaleString('en-GB')));
+
+            return BOM + lines.join('\r\n');
+        }
+
+        function downloadCsvViaBlob(csvContent, fileName) {
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', fileName);
+            link.style.display = 'none';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            setTimeout(() => URL.revokeObjectURL(url), 1500);
+        }
+
+        function exportReportCsv() {
+            // 1. لا يُسمح بالتصدير قبل توليد تقرير فعلي
+            if (!lastReportData || !Array.isArray(lastReportData.rows) || lastReportData.rows.length === 0) {
+                showToast('❌ لا توجد بيانات للتصدير؛ قم بتوليد التقرير أولاً', 'error');
+                return;
+            }
+
+            const { rows, from, to } = lastReportData;
+            const filterLabel = buildFilterLabel();
+            const csvContent = buildReportCsv(rows, from, to, filterLabel);
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const fileName = `sales-report_${from}_${to}_${stamp}.csv`;
+
+            // 2. محاولة تصدير عبر AndroidInterface (يضمن ظهور الملف في مجلد التطبيق + إمكانية المشاركة)
+            if (window.AndroidInterface && typeof AndroidInterface.exportOperationalCsv === 'function') {
+                try {
+                    const result = AndroidInterface.exportOperationalCsv(
+                        'sales_transactions',
+                        JSON.stringify({
+                            from_date: from,
+                            to_date: to,
+                            filter_type: lastReportData.filterType || '',
+                            filter_value: lastReportData.filterValue || ''
+                        })
+                    );
+                    const parsed = typeof result === 'string' ? JSON.parse(result) : result;
+
+                    if (parsed && parsed.success === true && parsed.status === 'processing') {
+                        showToast('⏳ جارٍ إنشاء ملف CSV فعلياً...', 'info');
+                        return;
+                    }
+                    if (parsed && parsed.success === false) {
+                        // إذا فشل الجسر، نرجع إلى التنزيل عبر المتصفح
+                        console.warn('Android CSV export failed:', parsed.error);
+                    }
+                } catch (e) {
+                    console.warn('AndroidInterface.exportOperationalCsv threw:', e);
+                }
+            }
+
+            // 3. تنزيل المتصفح (يعمل داخل WebView عبر Blob)
+            try {
+                downloadCsvViaBlob(csvContent, fileName);
+                showToast('✅ تم تنزيل ملف CSV بنجاح', 'success');
+            } catch (e) {
+                console.error('Blob download failed:', e);
+                showToast('❌ فشل تصدير CSV: ' + e.message, 'error');
+            }
+        }
+
+        // مستقبِل نتيجة التصدير من Android
+        window.onOperationalExportResult = function(result) {
+            try {
+                const value = typeof result === 'string' ? JSON.parse(result) : result;
+                if (value && value.success) {
+                    showToast('✅ تم إنشاء ملف CSV: ' + (value.path || ''), 'success');
+                } else {
+                    // فشل جسر — نرجع للتنزيل عبر المتصفح
+                    if (lastReportData) {
+                        const { rows, from, to } = lastReportData;
+                        const filterLabel = buildFilterLabel();
+                        const csvContent = buildReportCsv(rows, from, to, filterLabel);
+                        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+                        downloadCsvViaBlob(csvContent, `sales-report_${from}_${to}_${stamp}.csv`);
+                        showToast('تم تنزيل CSV عبر المتصفح بدلاً من الجسر', 'success');
+                    } else {
+                        showToast((value && value.error) || 'فشل إنشاء ملف CSV', 'error');
+                    }
+                }
+            } catch (e) {
+                showToast('تعذر قراءة نتيجة تصدير CSV', 'error');
+            }
+        };
+
+        // ============================================================
+        // 11. التنبيهات
+        // ============================================================
+        let currentAlerts = [];
+
+        function generateAlerts() {
+            const alerts = [];
+
+            const pending = allSales.filter(s =>
+                s.payment_status === 'pending' || s.payment_status === 'partial'
+            );
+            if (pending.length > 0) {
+                alerts.push({
+                    type: 'warning', icon: 'fa-clock',
+                    title: '⏳ مبيعات غير مدفوعة',
+                    desc: pending.length + ' عملية بيع معلقة/جزئية',
+                    time: 'الآن'
+                });
+            }
+
+            const highValue = allSales.filter(s =>
+                (parseFloat(s.net_amount ?? s.amount ?? 0) || 0) > 10000
+            );
+            if (highValue.length > 0) {
+                alerts.push({
+                    type: 'info', icon: 'fa-crown',
+                    title: '👑 مبيعات مرتفعة القيمة',
+                    desc: highValue.length + ' عملية بيع > 10,000',
+                    time: 'الآن'
+                });
+            }
+
+            currentAlerts = alerts;
+            renderAlerts(alerts);
+        }
+
+        function renderAlerts(alerts) {
+            const container = document.getElementById('alertsContainer');
+            if (!container) return;
+            if (!alerts || alerts.length === 0) { container.innerHTML = ''; return; }
+            container.innerHTML = alerts.slice(0, 2).map((a, i) => `
+                <div class="alert-item ${a.type}" style="animation-delay:${i*0.1}s;">
+                    <div class="alert-icon ${a.type}"><i class="fas ${a.icon}"></i></div>
+                    <div class="alert-content">
+                        <div class="alert-title">${a.title}</div>
+                        <div class="alert-desc">${a.desc}</div>
+                    </div>
+                    <div class="alert-time">${a.time}</div>
+                </div>
+            `).join('');
+        }
+
+        function showNotifications() {
+            if (currentAlerts.length === 0) { showToast('🔔 لا توجد إشعارات جديدة', 'info'); return; }
+            showToast('🔔 لديك ' + currentAlerts.length + ' إشعارات', 'success');
+            hapticFeedback('light');
+        }
+
+        // ============================================================
+        // 12. AI Advisor
+        // ============================================================
+        function openAIAdvisor() {
+            const modal   = document.getElementById('aiModal');
+            const content = document.getElementById('aiContent');
+            modal.classList.add('show');
+            document.body.style.overflow = 'hidden';
+
+            const totalAmount = allSales.reduce(
+                (sum, s) => sum + (parseFloat(s.net_amount ?? s.amount ?? 0) || 0), 0
+            );
+            const totalLiters = allSales.reduce(
+                (sum, s) => sum + (s.sale_kind === 'fuel' ? (parseFloat(s.liters) || 0) : 0), 0
+            );
+            const count = allSales.length;
+            const avg   = count > 0 ? totalAmount / count : 0;
+
+            let topCustomer = '---', topAmount = 0;
+            const custMap = {};
+            allSales.forEach(s => {
+                const name = s.customer_name || 'عميل عام';
+                const amt  = parseFloat(s.net_amount ?? s.amount ?? 0) || 0;
+                custMap[name] = (custMap[name] || 0) + amt;
+            });
+            for (const [name, amt] of Object.entries(custMap)) {
+                if (amt > topAmount) { topAmount = amt; topCustomer = name; }
+            }
+
+            const html = `
+                <div class="ai-content-inner">
+                    <div style="display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;">
+                        <i class="fas fa-star" style="color:var(--gold-primary);"></i>
+                        <span style="font-weight:800;font-size:0.95rem;color:var(--text-primary);">📊 نظرة عامة</span>
+                    </div>
+                    <div class="ai-stats-grid">
+                        <div class="ai-stat-box">
+                            <div class="label">إجمالي المبيعات</div>
+                            <div class="value">${formatCurrency(totalAmount)}</div>
+                        </div>
+                        <div class="ai-stat-box">
+                            <div class="label">متوسط الفاتورة</div>
+                            <div class="value">${formatCurrency(avg)}</div>
+                        </div>
+                        <div class="ai-stat-box">
+                            <div class="label">إجمالي اللترات</div>
+                            <div class="value">${formatNumber(totalLiters)} L</div>
+                        </div>
+                        <div class="ai-stat-box">
+                            <div class="label">عدد المعاملات</div>
+                            <div class="value">${count}</div>
+                        </div>
+                    </div>
+                </div>
+                <div style="background:var(--bg-glass);border-radius:12px;padding:14px;border:var(--silver-border-strong);text-align:center;box-shadow:var(--silver-shadow);">
+                    <div style="font-weight:800;font-size:0.85rem;color:var(--gold-primary);">🏆 أفضل عميل</div>
+                    <div style="display:flex;justify-content:center;align-items:center;gap:10px;margin-top:6px;flex-wrap:wrap;">
+                        <span style="font-size:0.95rem;font-weight:800;color:var(--text-primary);">${escapeHtml(topCustomer)}</span>
+                        <span style="font-weight:900;color:var(--gold-primary);font-size:1rem;direction:ltr;font-family:'Inter','Arial',sans-serif;">${formatCurrency(topAmount)}</span>
+                    </div>
+                </div>
+                ${count === 0 ? '<div style="text-align:center;color:var(--text-muted);padding:20px;">لا توجد بيانات كافية للتحليل</div>' : ''}
+            `;
+            content.innerHTML = html;
+            hapticFeedback('light');
+        }
+
+        function closeAIModal(e) {
+            if (e && e.target !== e.currentTarget && e.type === 'click') return;
+            document.getElementById('aiModal').classList.remove('show');
+            document.body.style.overflow = '';
+        }
+
+        // ============================================================
+        // 13. عرض تفاصيل البيع
+        // ============================================================
+        function viewSale(id) {
+            const sale = allSales.find(s =>
+                Number(s.id || s.sale_id) === Number(id)
+            );
+            if (!sale) { showToast('❌ البيع غير موجود', 'error'); return; }
+
+            const content      = document.getElementById('detailsContent');
+            const customerName = sale.customer_name || '—';
+            const statusLabel  = getStatusLabel(sale.payment_status || 'paid');
+            const statusClass  = getStatusClass(sale.payment_status || 'paid');
+            const methodLabel  = getPaymentMethodLabel(sale.payment_method || 'cash');
+
+            const items = [{
+                type:  sale.sale_kind === 'fuel' ? 'وقود' : 'منتج',
+                name:  sale.item_name_ar || sale.item_name || 'صنف',
+                qty:   sale.quantity,
+                price: sale.quantity > 0 ? sale.net_amount / sale.quantity : 0,
+                total: sale.net_amount
+            }];
+
+            content.innerHTML = `
+                <div class="details-header">
+                    <h3 class="details-title">📋 تفاصيل البيع</h3>
+                    <button class="details-close" onclick="closeDetails()">
+                        <i class="fas fa-times"></i>
+                    </button>
+                </div>
+
+                <div class="details-profile">
+                    <div class="details-avatar">${(customerName).substring(0,2)}</div>
+                    <div class="details-name">${escapeHtml(customerName)}</div>
+                    <span class="status-badge ${statusClass}" style="font-size:0.75rem;padding:4px 14px;">${statusLabel}</span>
+                </div>
+
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-receipt"></i> معلومات الفاتورة</div>
+                    <div class="details-row"><span class="details-label">كود البيع</span><span class="details-value code-red">${escapeHtml(sale.sale_code || '---')}</span></div>
+                    <div class="details-row"><span class="details-label">رقم الفاتورة</span><span class="details-value">${escapeHtml(sale.invoice_number || '---')}</span></div>
+                    <div class="details-row"><span class="details-label">التاريخ</span><span class="details-value">${sale.created_at ? new Date(sale.created_at).toLocaleString('en-GB') : '---'}</span></div>
+                    <div class="details-row"><span class="details-label">نوع البيع</span><span class="details-value">${sale.sale_kind === 'fuel' ? 'وقود' : 'منتج'}</span></div>
+                    <div class="details-row"><span class="details-label">طريقة الدفع</span><span class="details-value">${methodLabel}</span></div>
+                </div>
+
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-list"></i> عناصر الفاتورة</div>
+                    <table class="details-items-table">
+                        <thead><tr><th>النوع</th><th>الاسم</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
+                        <tbody>
+                            ${items.map(item => `
+                                <tr>
+                                    <td>${item.type}</td>
+                                    <td>${escapeHtml(item.name)}</td>
+                                    <td>${formatNumber(item.qty)}</td>
+                                    <td>${formatCurrency(item.price)}</td>
+                                    <td>${formatCurrency(item.total)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="details-section">
+                    <div class="details-section-title"><i class="fas fa-calculator"></i> الإجماليات</div>
+                    <div class="details-row">
+                        <span class="details-label" style="font-weight:800;font-size:0.9rem;">الصافي</span>
+                        <span class="details-value" style="font-weight:900;font-size:0.95rem;color:var(--gold-primary);">${formatCurrency(sale.net_amount)}</span>
+                    </div>
+                    ${sale.returned_quantity > 0 ? `
+                        <div class="details-row">
+                            <span class="details-label">المرتجع</span>
+                            <span class="details-value" style="color:var(--warning);">${formatNumber(sale.returned_quantity)}</span>
+                        </div>` : ''}
+                    ${sale.damaged_quantity > 0 ? `
+                        <div class="details-row">
+                            <span class="details-label">التالف</span>
+                            <span class="details-value" style="color:var(--danger);">${formatNumber(sale.damaged_quantity)}</span>
+                        </div>` : ''}
+                </div>
+
+                <div style="height:30px;"></div>
+            `;
+
+            document.getElementById('detailsOverlay').classList.add('show');
+            document.body.style.overflow = 'hidden';
+            hapticFeedback('light');
+        }
+
+        function closeDetails() {
+            document.getElementById('detailsOverlay').classList.remove('show');
+            document.body.style.overflow = '';
+        }
+
+        // ============================================================
+        // 14. القائمة الجانبية — معالجة جميع الأزرار بدقة
+        // ============================================================
+        function handleSidebarAction(action) {
+            const sidebar = document.getElementById('sidebar');
+            sidebar.classList.remove('open');
+            document.getElementById('sidebarToggle').classList.remove('hidden');
+
+            switch (action) {
+                case 'export':
+                    // تصدير CSV: يستخدم نفس منطق زر التصدير في التقرير
+                    // لكن عند عدم وجود تقرير جاهز، يُنشئ تقريراً سريعاً من البيانات الحالية
+                    handleSidebarExportCsv();
+                    break;
+
+                case 'pdf':
+                    // PDF غير مدعوم مباشرة؛ نوجه المستخدم للطباعة كبديل فعلي
+                    showToast('ℹ️ لإنشاء PDF: استخدم "طباعة" ثم اختر "حفظ كـ PDF"', 'info');
+                    setTimeout(() => {
+                        Swal.fire({
+                            icon: 'info',
+                            title: 'إنشاء PDF',
+                            text: 'لا يدعم WebView توليد PDF مباشر. سنفتح نافذة الطباعة، ومنها اختر "Save as PDF".',
+                            confirmButtonText: 'متابعة',
+                            cancelButtonText: 'إلغاء',
+                            showCancelButton: true
+                        }).then((result) => {
+                            if (result.isConfirmed) printSalesReport();
+                        });
+                    }, 300);
+                    break;
+
+                case 'print':
+                    printSalesReport();
+                    break;
+
+                case 'refresh':
+                    loadSales()
+                        .then(() => showToast('🔄 تم التحديث بنجاح', 'success'))
+                        .catch((e) => showToast('❌ فشل التحديث: ' + (e.message || ''), 'error'));
+                    break;
+
+                case 'home':
+                    window.location.href = 'file:///android_asset/main.html';
+                    break;
+
+                default:
+                    showToast('❌ إجراء غير معروف', 'error');
+            }
+        }
+
+        function handleSidebarExportCsv() {
+            // أولوية: إن وُجد تقرير مولّد، صدّره
+            if (lastReportData && Array.isArray(lastReportData.rows) && lastReportData.rows.length > 0) {
+                exportReportCsv();
+                return;
+            }
+
+            // وإلا: أنشئ CSV من البيانات الحالية (كل السجلات المحمّلة)
+            if (!Array.isArray(allSales) || allSales.length === 0) {
+                showToast('❌ لا توجد بيانات للتصدير', 'error');
+                return;
+            }
+
+            const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+            const fileName = `sales-log_${stamp}.csv`;
+            const csvContent = buildReportCsv(allSales, '—', '—', 'كل السجلات الحالية');
+
+            try {
+                downloadCsvViaBlob(csvContent, fileName);
+                showToast('✅ تم تنزيل CSV من سجل المبيعات الحالي', 'success');
+            } catch (e) {
+                console.error('CSV export failed:', e);
+                showToast('❌ فشل تصدير CSV: ' + e.message, 'error');
+            }
+        }
+
+        function printSalesReport() {
+            // نطبع التقرير الحالي إن وُجد، وإلا نطبع الواجهة
+            try {
+                // عند وجود تقرير مولّد، نفتح المودال ونطبع منه
+                const reportModal = document.getElementById('reportModal');
+                const isReportOpen = reportModal.classList.contains('show');
+
+                if (!isReportOpen && lastReportData && lastReportData.rows.length > 0) {
+                    // افتح المودال ليُطبع التقرير بدلاً من الواجهة
+                    openReportModal();
+                }
+
+                // إخفاء عناصر الواجهة أثناء الطباعة (يتم عبر media print CSS)
+                setTimeout(() => {
+                    window.print();
+                }, 350);
+
+                showToast('🖨️ تم فتح نافذة الطباعة', 'info');
+            } catch (e) {
+                showToast('❌ فشل بدء الطباعة: ' + e.message, 'error');
+            }
+        }
+
+        function setupSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const toggle = document.getElementById('sidebarToggle');
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                sidebar.classList.toggle('open');
+                toggle.classList.toggle('hidden');
+                hapticFeedback('light');
+            });
+            document.addEventListener('click', (e) => {
+                if (!sidebar.contains(e.target) && e.target !== toggle && !toggle.contains(e.target)) {
+                    sidebar.classList.remove('open');
+                    toggle.classList.remove('hidden');
+                }
+            });
+        }
+
+        // ============================================================
+        // 15. التهيئة النهائية
+        // ============================================================
+        document.addEventListener('DOMContentLoaded', function() {
+            loadSavedTheme();
+            setupSidebar();
+            document.getElementById('themeToggle').addEventListener('click', toggleTheme);
+            updateOnlineStatus();
+            loadSales();
+
+            document.getElementById('aiModal').addEventListener('click', function(e) {
+                if (e.target === this) closeAIModal();
+            });
+            document.getElementById('detailsOverlay').addEventListener('click', function(e) {
+                if (e.target === this) closeDetails();
+            });
+            document.getElementById('reportModal').addEventListener('click', function(e) {
+                if (e.target === this) closeModal(e, 'reportModal');
+            });
+
+            // القائمة السفلية النشطة افتراضياً
+            document.querySelectorAll('.bottom-nav .nav-item').forEach((item, index) => {
+                item.classList.toggle('active', index === 0);
+            });
+
+            setTimeout(() => {
+                if (allSales.length > 0) {
+                    showToast('📊 سجل المبيعات جاهز - ' + allSales.length + ' عملية', 'info');
+                }
+            }, 1500);
+        });
+    </script>
+
+    <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
+
+<script id="sales-log-final-fix">
+(function(){
+  'use strict';
+
+  // ------------------------------------------------------------
+  // Helpers aligned with DatabaseHelper.getSalesLedgerPage()
+  // ------------------------------------------------------------
+  function finalReportParams(from, to){
+    const type=(document.getElementById('reportFilterType')?.value||'').trim();
+    const value=(document.getElementById('reportFilterValue')?.value||'').trim();
+    const p={from_date:from,to_date:to,limit:0,offset:0};
+    if(type==='customer' && value) p.customer_id=Number(value);
+    else if(type==='product' && value){ p.product_id=Number(value); p.sale_type='product'; }
+    else if(type==='fuel' && value){ p.product_id=Number(value); p.sale_type='fuel'; }
+    else if(type==='payment' && value) p.payment_method=value;
+    return p;
+  }
+
+  function reportFilterActive(){
+    const t=document.getElementById('reportFilterType')?.value||'';
+    const v=document.getElementById('reportFilterValue')?.value||'';
+    return !!(t&&v);
+  }
+
+  // ------------------------------------------------------------
+  // Load ALL report pages because DatabaseHelper caps each page at 500.
+  // ------------------------------------------------------------
+  async function loadCompleteReportRows(from,to){
+    const base=finalReportParams(from,to);
+    const params=Object.assign({},base,{limit:0,offset:0});
+    const res=await apiCall('generateSalesTransactionReport',params);
+    const unwrapped=unwrapBridgeResponse(res);
+    if(!unwrapped || !unwrapped.success) throw new Error(res?.message || res?.error || 'فشل جلب بيانات التقرير من SQLite');
+    const pageRows=Array.isArray(unwrapped.rows) ? unwrapped.rows : [];
+    return pageRows.map(normalizeSaleRow).filter(Boolean);
+    return rows;
+  }
+
+  // ------------------------------------------------------------
+  // Filter lists: customer list comes from getParties; products/fuel
+  // come from SQLite-backed sales/fuel data already loaded by the screen.
+  // ------------------------------------------------------------
+  window.onReportFilterTypeChange = async function(){
+    const type=document.getElementById('reportFilterType');
+    const value=document.getElementById('reportFilterValue');
+    if(!type || !value) return;
+    const selected=type.value;
+    value.disabled=true;
+    value.innerHTML='<option value="">— جارٍ تحميل القيم... —</option>';
+    if(!selected){ value.innerHTML='<option value="">— اختر نوع الفلترة أولاً —</option>'; return; }
+
+    try{
+      const options=[]; const seen=new Set();
+      if(selected==='customer'){
+        let customers=Array.isArray(allCustomers)?allCustomers:[];
+        if(customers.length===0){
+          const r=await apiCall('getParties',{type:'customer'});
+          customers=Array.isArray(r)?r:(Array.isArray(r?.data)?r.data:[]);
+        }
+        customers.forEach(c=>{
+          const id=c.party_id ?? c.id;
+          const name=c.commercial_name_ar || c.commercial_name || c.legal_name || c.name || '';
+          if(id && name && !seen.has(String(id))){ seen.add(String(id)); options.push({value:String(id),label:String(name)}); }
+        });
+      }else if(selected==='product'){
+        (Array.isArray(allProducts)?allProducts:[]).forEach(x=>{
+          const id=x.item_id ?? x.product_id ?? x.id;
+          const name=x.item_name_ar || x.item_name || x.product_name_ar || x.product_name || '';
+          if(id && name && !seen.has(String(id))){ seen.add(String(id)); options.push({value:String(id),label:String(name)}); }
+        });
+      }else if(selected==='fuel'){
+        (Array.isArray(allFuelTypes)?allFuelTypes:[]).forEach(x=>{
+          const id=x.fuel_type_id ?? x.id;
+          const name=x.fuel_name_ar || x.fuel_name || x.name || '';
+          if(id && name && !seen.has(String(id))){ seen.add(String(id)); options.push({value:String(id),label:String(name)}); }
+        });
+      }else if(selected==='payment'){
+        [
+          ['cash','نقدي'],['credit','آجل'],['bank_transfer','تحويل بنكي'],
+          ['credit_card','بطاقة ائتمان'],['cheque','شيك'],
+          ['mobile_money','محفظة إلكترونية'],['loyalty_points','نقاط ولاء']
+        ].forEach(([v,l])=>options.push({value:v,label:l}));
+      }
+      value.innerHTML='<option value="">— اختر قيمة —</option>'+options.map(o=>'<option value="'+escapeHtml(o.value)+'">'+escapeHtml(o.label)+'</option>').join('');
+      value.disabled=options.length===0;
+      if(!options.length) value.innerHTML='<option value="">— لا توجد قيم متاحة —</option>';
+    }catch(e){
+      value.innerHTML='<option value="">— تعذر تحميل القيم —</option>';
+      value.disabled=true;
+      showToast('❌ تعذر تحميل قيم الفلترة: '+(e.message||''),'error');
+    }
+  };
+
+  // ------------------------------------------------------------
+  // Complete report generation. Filtering is passed to SQLite, not only
+  // applied visually in JavaScript.
+  // ------------------------------------------------------------
+  window.generateReport = async function(){
+    const from=document.getElementById('reportFrom')?.value||'';
+    const to=document.getElementById('reportTo')?.value||'';
+    if(!from||!to){ showToast('❌ الرجاء تحديد الفترة','error'); return; }
+    if(from>to){ showToast('❌ تاريخ البداية لا يمكن أن يكون بعد تاريخ النهاية','error'); return; }
+
+    const btn=document.getElementById('btnGenerateReport');
+    if(btn) btn.disabled=true;
+    showLoading(true);
+    try{
+      const rows=await loadCompleteReportRows(from,to);
+      if(!rows.length){
+        lastReportData=null;
+        document.getElementById('reportResult').innerHTML='<div class="empty-state"><i class="fas fa-file-alt"></i><p>لا توجد مبيعات في الفترة المحددة'+(reportFilterActive()?' بعد تطبيق الفلترة':'')+'</p></div>';
+        showToast('لا توجد بيانات للتقرير','warning');
+        return;
+      }
+
+      const filterType=document.getElementById('reportFilterType')?.value||'';
+      const filterValue=document.getElementById('reportFilterValue')?.value||'';
+      lastReportData={rows,from,to,filterType,filterValue};
+
+      const total=rows.reduce((sum,s)=>sum+(Number(s.net_amount ?? s.amount ?? 0)||0),0);
+      const liters=rows.reduce((sum,s)=>sum+(s.sale_kind==='fuel'?(Number(s.liters ?? s.quantity ?? 0)||0):0),0);
+      const avg=rows.length?total/rows.length:0;
+      const paid=rows.filter(s=>String(s.payment_status||'').toLowerCase()==='paid').length;
+      const pending=rows.filter(s=>['pending','partial'].includes(String(s.payment_status||'').toLowerCase())).length;
+      const filterLabel=typeof buildFilterLabel==='function'?buildFilterLabel():'';
+
+      document.getElementById('reportResult').innerHTML=`
+        ${filterLabel?`<div style="margin:8px 0;padding:8px 12px;border-radius:10px;background:var(--bg-glass);border:var(--silver-border);font-size:.75rem;font-weight:700;color:var(--text-secondary);"><i class="fas fa-filter" style="color:var(--gold-primary);"></i> ${escapeHtml(filterLabel)}</div>`:''}
+        <div class="report-summary">
+          <div class="report-box"><strong>${rows.length}</strong><span>عدد المعاملات</span></div>
+          <div class="report-box"><strong>${formatCurrency(total)}</strong><span>إجمالي المبيعات</span></div>
+          <div class="report-box"><strong>${formatNumber(liters)}</strong><span>إجمالي اللترات</span></div>
+          <div class="report-box"><strong>${formatCurrency(avg)}</strong><span>متوسط الفاتورة</span></div>
+          <div class="report-box"><strong>${paid}</strong><span>مدفوع</span></div>
+          <div class="report-box"><strong>${pending}</strong><span>معلق/جزئي</span></div>
+        </div>
+        <table>
+          <thead><tr><th>الكود</th><th>العميل</th><th>المبلغ</th><th>اللترات</th><th>طريقة الدفع</th><th>الحالة</th><th>التاريخ</th></tr></thead>
+          <tbody>${rows.map(s=>`<tr>
+            <td>${escapeHtml(s.sale_code||'---')}</td>
+            <td>${escapeHtml(s.customer_name||'عميل عام')}</td>
+            <td>${formatCurrency(s.net_amount ?? s.amount ?? 0)}</td>
+            <td>${formatNumber(s.liters ?? (s.sale_kind==='fuel'?s.quantity:0) ?? 0)}</td>
+            <td>${getPaymentMethodLabel(s.payment_method||'cash')}</td>
+            <td>${getStatusLabel(s.payment_status||((s.payment_method||'cash')==='credit'?'pending':'paid'))}</td>
+            <td>${s.created_at?new Date(s.created_at).toLocaleDateString('en-GB'):'---'}</td>
+          </tr>`).join('')}</tbody>
+        </table>`;
+      showToast('✅ تم توليد التقرير من SQLite بنجاح','success');
+    }catch(e){
+      lastReportData=null;
+      showToast('❌ '+(e.message||'فشل توليد التقرير'),'error');
+    }finally{
+      if(btn) btn.disabled=false;
+      showLoading(false);
+    }
+  };
+
+  // ------------------------------------------------------------
+  // Real Android CSV export: send the exact filters understood by
+  // DatabaseHelper.exportOperationalCsv(). The Kotlin files remain untouched.
+  // ------------------------------------------------------------
+  window.exportReportCsv = function(){
+    if(!lastReportData || !Array.isArray(lastReportData.rows) || !lastReportData.rows.length){
+      showToast('❌ لا توجد بيانات للتصدير؛ قم بتوليد التقرير أولاً','error'); return;
+    }
+    const {from,to,filterType,filterValue}=lastReportData;
+    const params={from_date:from,to_date:to};
+    if(filterType==='customer'&&filterValue) params.customer_id=Number(filterValue);
+    else if(filterType==='product'&&filterValue){ params.product_id=Number(filterValue); params.item_kind='product'; }
+    else if(filterType==='fuel'&&filterValue){ params.fuel_type_id=Number(filterValue); params.item_kind='fuel'; }
+    else if(filterType==='payment'&&filterValue) params.payment_method=filterValue;
+
+    const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+    const fileName=`sales-report_${from}_${to}_${stamp}.csv`;
+
+    if(window.AndroidInterface && typeof AndroidInterface.exportOperationalCsv==='function'){
+      try{
+        const immediate=AndroidInterface.exportOperationalCsv('sales_transactions',JSON.stringify(params));
+        const parsed=typeof immediate==='string'?JSON.parse(immediate):immediate;
+        if(parsed && parsed.success){
+          showToast('⏳ جارٍ إنشاء ملف CSV الحقيقي من قاعدة البيانات...','info');
+          return;
+        }
+      }catch(e){
+        console.error('Android CSV export error',e);
+      }
+    }
+
+    // Fallback only when the Android bridge is unavailable.
+    try{
+      const label=typeof buildFilterLabel==='function'?buildFilterLabel():'';
+      downloadCsvViaBlob(buildReportCsv(lastReportData.rows,from,to,label),fileName);
+      showToast('✅ تم تصدير CSV','success');
+    }catch(e){ showToast('❌ فشل تصدير CSV: '+(e.message||''),'error'); }
+  };
+
+  // Handle asynchronous result emitted by MainActivity.exportOperationalCsv.
+  window.onOperationalExportResult=function(result){
+    try{
+      const r=typeof result==='string'?JSON.parse(result):result;
+      if(r?.success){
+        showToast('✅ تم إنشاء ملف CSV فعلياً'+(r.path?'':'') ,'success');
+      }else{
+        showToast('❌ فشل إنشاء CSV: '+(r?.error||'خطأ غير معروف'),'error');
+      }
+    }catch(e){ showToast('❌ تعذر قراءة نتيجة تصدير CSV','error'); }
+  };
+
+  // Sidebar: keep every action functional and deterministic.
+  window.handleSidebarAction=function(action){
+    const sidebar=document.getElementById('sidebar');
+    if(sidebar) sidebar.classList.remove('open');
+    const toggle=document.getElementById('sidebarToggle');
+    if(toggle) toggle.classList.remove('hidden');
+    switch(action){
+      case 'export': return handleSidebarExportCsv();
+      case 'pdf':
+        if(typeof printSalesReport==='function') return Swal.fire({icon:'info',title:'إنشاء PDF',text:'سيتم فتح الطباعة. اختر «حفظ كـ PDF» من نافذة الطباعة.',confirmButtonText:'متابعة',cancelButtonText:'إلغاء',showCancelButton:true}).then(r=>{if(r.isConfirmed) printSalesReport();});
+        return;
+      case 'print': return typeof printSalesReport==='function'?printSalesReport():showToast('❌ وظيفة الطباعة غير متاحة','error');
+      case 'refresh': return loadSales().then(()=>showToast('🔄 تم تحديث سجل المبيعات','success')).catch(e=>showToast('❌ فشل التحديث: '+(e.message||''),'error'));
+      case 'home': window.location.href='file:///android_asset/main.html'; return;
+      default: showToast('❌ إجراء غير معروف','error');
+    }
+  };
+
+  // Rebuild the sidebar export so it also uses the real Android exporter.
+  window.handleSidebarExportCsv=function(){
+    if(lastReportData?.rows?.length) return exportReportCsv();
+    if(!Array.isArray(allSales)||!allSales.length){ showToast('❌ لا توجد بيانات للتصدير','error'); return; }
+    if(window.AndroidInterface && typeof AndroidInterface.exportOperationalCsv==='function'){
+      try{
+        const immediate=AndroidInterface.exportOperationalCsv('sales_transactions',JSON.stringify({}));
+        const parsed=typeof immediate==='string'?JSON.parse(immediate):immediate;
+        if(parsed?.success){ showToast('⏳ جارٍ إنشاء ملف CSV الحقيقي...','info'); return; }
+      }catch(e){ console.error(e); }
+    }
+    try{
+      const stamp=new Date().toISOString().replace(/[:.]/g,'-');
+      downloadCsvViaBlob(buildReportCsv(allSales,'—','—','كل السجلات الحالية'),`sales-log_${stamp}.csv`);
+      showToast('✅ تم تصدير السجلات الحالية','success');
+    }catch(e){ showToast('❌ فشل تصدير CSV: '+(e.message||''),'error'); }
+  };
+
+  // Force the two date fields to remain side-by-side after every modal open.
+  const forceDateLayout=()=>{
+    const row=document.querySelector('#reportModal .report-date-row');
+    if(row){ row.style.setProperty('display','grid','important'); row.style.setProperty('grid-template-columns','minmax(0,1fr) minmax(0,1fr)','important'); }
+  };
+  document.addEventListener('DOMContentLoaded',forceDateLayout);
+  const oldOpen=window.openReportModal;
+  window.openReportModal=function(){ const r=oldOpen?oldOpen.apply(this,arguments):null; forceDateLayout(); return r; };
+})();
+</script>
+
+
+    <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+</body>
+</html>

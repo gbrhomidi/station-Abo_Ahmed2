@@ -1,0 +1,217 @@
+package com.aistudio.dieselstationsms.kxmpzq
+
+import android.content.ContentValues
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import java.util.UUID
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35], application = DatabaseLifecycleTestApplication::class)
+class MaintenanceScheduleStationIsolationRobolectricTest {
+    private lateinit var context: Context
+    private lateinit var helper: DatabaseHelper
+
+    @Before
+    fun setUp() {
+        context = ApplicationProvider.getApplicationContext()
+        DatabaseHelper.closeInstance(context)
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+        helper = DatabaseHelper.getInstance(context)
+        helper.writableDatabase
+    }
+
+    @After
+    fun tearDown() {
+        DatabaseHelper.closeInstance(context)
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+    }
+
+    @Test
+    fun `maintenance schedules are fail closed outside their authoritative station`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
+            check(cursor.moveToFirst()) { "لا يوجد دور افتراضي للاختبار" }
+            cursor.getLong(0)
+        }
+        insertStation(db, 31, "TEST-MSCH-A", "محطة جدولة أ")
+        insertStation(db, 32, "TEST-MSCH-B", "محطة جدولة ب")
+        val stationAUser = insertUser(db, "schedule-scope-a", roleId, 31)
+        val stationBUser = insertUser(db, "schedule-scope-b", roleId, 32)
+
+        val scheduleId = helper.saveOperationalRecord(
+            "maintenance_schedule",
+            schedulePayload("فحص أسبوعي للمضخة", 31),
+            stationAUser
+        )
+
+        assertEquals(1, helper.getOperationalRows("maintenance_schedule", JSONObject().put("station_id", 31)).length())
+        assertEquals(0, helper.getOperationalRows("maintenance_schedule", JSONObject().put("station_id", 32)).length())
+
+        val rowsUpdatedByB = helper.updateOperationalRecord(
+            "maintenance_schedule",
+            scheduleId,
+            schedulePayload("محاولة تعديل من محطة ب", 32),
+            stationBUser
+        )
+        assertEquals(0, rowsUpdatedByB)
+
+        val rowsUpdatedByA = helper.updateOperationalRecord(
+            "maintenance_schedule",
+            scheduleId,
+            schedulePayload("فحص أسبوعي محدّث", 31),
+            stationAUser
+        )
+        assertEquals(1, rowsUpdatedByA)
+        val stationARows = helper.getOperationalRows("maintenance_schedule", JSONObject().put("station_id", 31))
+        assertEquals("فحص أسبوعي محدّث", stationARows.getJSONObject(0).getString("schedule_name"))
+    }
+
+    @Test
+    fun `v29 migration backfills legacy schedule only from a valid creator station`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
+            check(cursor.moveToFirst()) { "لا يوجد دور افتراضي للاختبار" }
+            cursor.getLong(0)
+        }
+        insertStation(db, 41, "TEST-MSCH-MIG", "محطة ترحيل الجدولة")
+        val userId = insertUser(db, "schedule-migration-user", roleId, 41)
+        val scheduleId = helper.saveOperationalRecord(
+            "maintenance_schedule",
+            schedulePayload("جدولة ترحيل", 41),
+            userId
+        )
+        db.update("maintenance_schedule", ContentValues().apply { put("station_id", 0) }, "id = ?", arrayOf(scheduleId.toString()))
+        db.execSQL("PRAGMA user_version = 28")
+
+        DatabaseHelper.closeInstance(context)
+        helper = DatabaseHelper.getInstance(context)
+        assertEquals(1, helper.getOperationalRows("maintenance_schedule", JSONObject().put("station_id", 41)).length())
+        assertEquals(0, helper.getOperationalRows("maintenance_schedule", JSONObject().put("station_id", 42)).length())
+        assertTrue(helper.writableDatabase.rawQuery("PRAGMA foreign_key_check", null).use { cursor -> !cursor.moveToFirst() })
+    }
+
+    @Test
+    fun `maintenance request filters are applied by SQLite to rows and report counts`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
+            check(cursor.moveToFirst()) { "لا يوجد دور افتراضي للاختبار" }
+            cursor.getLong(0)
+        }
+        // Use an isolated station ID derived from the live fixture database. Fixed IDs
+        // can collide with seeded/legacy station records and make the SQL filter counts
+        // nondeterministic even when the production predicates are correct.
+        val stationId = db.rawQuery("SELECT COALESCE(MAX(id), 0) + 1000 FROM stations", null).use { cursor ->
+            check(cursor.moveToFirst()) { "تعذر تحديد معرف محطة اختبار معزول" }
+            cursor.getInt(0)
+        }
+        insertStation(db, stationId, "TEST-MREQ-FILTER-$stationId", "محطة اختبار فلاتر الصيانة")
+        val userId = insertUser(db, "maintenance-filter-user-$stationId", roleId, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-1-$stationId", "high", "open", userId, null, null, "2026-11-20", 100.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-2-$stationId", "critical", "in_progress", userId, userId, null, "2026-12-05", 0.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-3-$stationId", "medium", "completed", userId, userId, userId, "2026-11-10", 50.0, stationId)
+        insertMaintenanceRequest(db, "MRQ-FILTER-4-$stationId", "high", "open", userId, userId, userId, null, 0.0, stationId)
+        fun assertFilter(filter: JSONObject, expected: Int) {
+            val query = JSONObject(filter.toString()).put("station_id", stationId).put("limit", 100)
+            assertEquals(expected, helper.getOperationalRows("maintenance_requests", JSONObject(query.toString())).length())
+            val report = helper.getOperationalReport("maintenance_requests", JSONObject(query.toString()))
+            assertEquals(expected, report.optInt("total_count"))
+            assertEquals(expected, report.getJSONArray("rows").length())
+        }
+        // Urgent includes both high and critical priorities: rows 1, 2 and 4.
+        assertFilter(JSONObject().put("priority", "urgent"), 3)
+        assertFilter(JSONObject().put("scheduled_before", "2026-11-30"), 1)
+        assertFilter(JSONObject().put("assigned_to", 0), 1)
+        assertFilter(JSONObject().put("approved_by", 0), 2)
+        assertFilter(JSONObject().put("scheduled_only", true), 3)
+        assertFilter(JSONObject().put("has_costs", true), 2)
+
+        val priorityPlan = explainPlan(
+            db,
+            "SELECT id FROM maintenance_requests INDEXED BY idx_mr_active_station_priority_id WHERE station_id = ? AND is_deleted = 0 " +
+                "AND TRIM(LOWER(COALESCE(priority, ''))) IN ('high', 'critical') ORDER BY id DESC",
+            stationId
+        )
+        assertTrue("priority filter must use its station-scoped expression index: $priorityPlan", priorityPlan.contains("idx_mr_active_station_priority_id"))
+        val schedulePlan = explainPlan(
+            db,
+            "SELECT id FROM maintenance_requests INDEXED BY idx_mr_active_station_scheduled_id WHERE station_id = ? AND is_deleted = 0 " +
+                "AND scheduled_date < ? ORDER BY id DESC",
+            stationId, "2026-11-30"
+        )
+        assertTrue("scheduled filter must use its station-scoped index: $schedulePlan", schedulePlan.contains("idx_mr_active_station_scheduled_id"))
+
+        val firstPage = helper.getOperationalRows(
+            "maintenance_requests",
+            JSONObject().put("station_id", stationId).put("limit", 2).put("sort_by", "id").put("sort_dir", "desc")
+        )
+        assertEquals(2, firstPage.length())
+        val afterId = firstPage.getJSONObject(1).getLong("id")
+        val nextPage = helper.getOperationalRows(
+            "maintenance_requests",
+            JSONObject().put("station_id", stationId).put("limit", 2).put("after_id", afterId).put("sort_by", "id").put("sort_dir", "desc")
+        )
+        assertTrue("keyset page must continue strictly before the cursor", nextPage.length() > 0)
+        assertTrue(nextPage.getJSONObject(0).getLong("id") < afterId)
+    }
+
+    private fun explainPlan(db: android.database.sqlite.SQLiteDatabase, sql: String, vararg args: Any): String =
+        db.rawQuery("EXPLAIN QUERY PLAN $sql", args.map { it.toString() }.toTypedArray()).use { cursor ->
+            buildString {
+                while (cursor.moveToNext()) append(cursor.getString(cursor.columnCount - 1)).append(" | ")
+            }
+        }
+
+    private fun schedulePayload(name: String, stationId: Int): JSONObject = JSONObject()
+        .put("schedule_name", name)
+        .put("asset_type", "pump")
+        .put("frequency_type", "weekly")
+        .put("frequency_value", 1)
+        .put("station_id", stationId)
+
+    private fun insertUser(db: android.database.sqlite.SQLiteDatabase, username: String, roleId: Long, stationId: Int): Long =
+        db.insertOrThrow("users", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("username", username)
+            put("password_hash", "test-only")
+            put("full_name", username)
+            put("role_id", roleId)
+            put("station_id", stationId)
+        })
+
+    private fun insertMaintenanceRequest(
+        db: android.database.sqlite.SQLiteDatabase, code: String, priority: String, status: String,
+        reporterId: Long, assignedId: Long?, approvedId: Long?, scheduledDate: String?,
+        laborCost: Double, stationId: Int
+    ) {
+        db.insertOrThrow("maintenance_requests", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("request_code", code); put("asset_type", "pump")
+            put("asset_id", 1); put("request_type", "inspection"); put("priority", priority)
+            put("title", code); put("description", "سجل اختبار"); put("reported_by", reporterId)
+            if (assignedId == null) putNull("assigned_to") else put("assigned_to", assignedId)
+            if (approvedId == null) putNull("approved_by") else put("approved_by", approvedId)
+            if (scheduledDate == null) putNull("scheduled_date") else put("scheduled_date", scheduledDate)
+            put("labor_cost", laborCost); put("parts_cost", 0.0); put("total_cost", laborCost)
+            put("status", status); put("station_id", stationId); put("is_deleted", 0)
+        })
+    }
+
+    private fun insertStation(db: android.database.sqlite.SQLiteDatabase, id: Int, code: String, name: String) {
+        db.insertOrThrow("stations", null, ContentValues().apply {
+            put("id", id)
+            put("uuid", UUID.randomUUID().toString())
+            put("station_code", code)
+            put("station_name", name)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+    }
+}

@@ -1,0 +1,2814 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>نظام إدارة محطة الوقود – التقارير المحاسبية</title>
+<link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
+<link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
+<link rel="stylesheet" href="file:///android_asset/assets-local/css/all.min.css">
+<style>
+/* ═══════════════════════════════════════════════════════════════
+   نظام الألوان الموحّد — بنفسجي / ذهبي
+   ═══════════════════════════════════════════════════════════════ */
+:root{
+  --bg-primary:#f5f3ff; --bg-secondary:#ede9fe;
+  --bg-card:rgba(255,255,255,.92); --bg-glass:rgba(0,0,0,.03); --bg-glass-light:rgba(0,0,0,.06);
+  --text-primary:#1a1025; --text-secondary:#3d2a5c; --text-muted:#6b5b7a;
+  --border-color:#d4c8e8; --border-glow:rgba(168,130,255,.25);
+  --gold-primary:#f5c842; --gold-dark:#c99f1e; --gold-light:#f7d268;
+  --violet-primary:#a882ff; --violet-dark:#7c4dff;
+  --success:#059669; --danger:#dc2626; --warning:#d97706; --info:#2563eb; --cyan:#0891b2;
+  --shadow-card:0 20px 50px rgba(0,0,0,.08);
+  --shadow-glow:0 0 60px rgba(168,130,255,.05);
+  --radius-card:22px; --radius-small:14px;
+  --transition:all .32s cubic-bezier(.4,0,.2,1);
+  --header-bg:rgba(245,243,255,.9); --nav-bg:rgba(245,243,255,.95);
+  --sidebar-bg:rgba(255,255,255,.99); --toast-bg:#fff;
+  --skeleton-bg:#e0d7f5; --skeleton-shine:#f5f3ff;
+  color-scheme:light;
+}
+[data-theme="dark"]{
+  --bg-primary:#0b0719; --bg-secondary:#14102b;
+  --bg-card:rgba(26,20,56,.82); --bg-glass:rgba(255,255,255,.04); --bg-glass-light:rgba(255,255,255,.08);
+  --text-primary:#ede7ff; --text-secondary:#b4a7e6; --text-muted:#7a6da0;
+  --border-color:rgba(168,130,255,.18); --border-glow:rgba(168,130,255,.3);
+  --success:#10b981; --danger:#ef4444; --warning:#f59e0b; --info:#3b82f6; --cyan:#06b6d4;
+  --shadow-card:0 20px 50px rgba(0,0,0,.6);
+  --header-bg:rgba(11,7,25,.88); --nav-bg:rgba(11,7,25,.95);
+  --sidebar-bg:rgba(20,16,43,.99); --toast-bg:#14102b;
+  --skeleton-bg:#1e1a3a; --skeleton-shine:#2d2555;
+  color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html{max-width:100%;overflow-x:hidden;}
+body{
+  font-family:'Cairo','Inter',-apple-system,sans-serif;
+  background:var(--bg-primary); color:var(--text-primary);
+  direction:rtl; overflow-x:hidden; width:100%; max-width:100vw;
+  min-height:100vh; padding:0; padding-bottom:96px; margin:0;
+  background-image:
+    radial-gradient(ellipse at 5% 15%,rgba(168,130,255,.06) 0%,transparent 55%),
+    radial-gradient(ellipse at 95% 85%,rgba(245,200,66,.04) 0%,transparent 55%);
+  -webkit-font-smoothing:antialiased;
+  transition:background .35s ease,color .35s ease; touch-action:pan-y;
+}
+::-webkit-scrollbar{width:5px;height:5px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--violet-primary);border-radius:10px;}
+
+/* Loading */
+.loading-indicator{
+  position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:3000;
+  display:none; justify-content:center; align-items:center;
+  backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px);
+}
+[data-theme="dark"] .loading-indicator{background:rgba(0,0,0,.78);}
+.loading-indicator.show{display:flex;}
+.spinner{
+  width:56px; height:56px; border:5px solid rgba(168,130,255,.15);
+  border-top:5px solid var(--violet-primary); border-radius:50%;
+  animation:spin .9s linear infinite;
+}
+@keyframes spin{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}
+
+/* Skeleton */
+.skeleton-card{
+  background:var(--bg-card); border-radius:var(--radius-card);
+  padding:16px; border:1px solid var(--border-color);
+  position:relative; overflow:hidden; margin-bottom:12px;
+}
+.skeleton-card::after{
+  content:''; position:absolute; inset:0;
+  background:linear-gradient(90deg,transparent 0%,var(--skeleton-shine) 50%,transparent 100%);
+  animation:shimmer 1.5s infinite;
+}
+@keyframes shimmer{0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.skeleton-row{height:12px;background:var(--skeleton-bg);border-radius:6px;margin-bottom:8px;}
+.skeleton-row.w40{width:40%;}
+.skeleton-row.w60{width:60%;}
+.skeleton-row.w80{width:80%;}
+
+/* Offline banner */
+.offline-banner{
+  position:fixed; top:0; left:0; right:0;
+  background:linear-gradient(90deg,var(--warning),#f97316);
+  color:#000; text-align:center; padding:8px;
+  font-size:.78rem; font-weight:800; z-index:2000;
+  transform:translateY(-100%); transition:transform .35s;
+}
+.offline-banner.show{transform:translateY(0);}
+
+/* Top Bar */
+.top-bar{
+  position:sticky; top:0; z-index:120;
+  background:var(--header-bg); backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  border-bottom:1px solid var(--border-color);
+  padding:14px 20px 12px;
+  display:flex; flex-direction:column; gap:12px;
+  box-shadow:0 4px 30px rgba(0,0,0,.12);
+  transition:var(--transition); width:100%; max-width:100vw;
+}
+[data-theme="dark"] .top-bar{box-shadow:0 4px 30px rgba(0,0,0,.4);}
+.header-top{
+  display:flex; justify-content:space-between; align-items:center;
+  flex-wrap:wrap; gap:12px; width:100%;
+}
+.top-title{flex:1; min-width:140px; text-align:center;}
+.top-title h2{
+  margin:0; font-size:1.28rem; font-weight:900;
+  background:linear-gradient(135deg,var(--violet-primary),var(--gold-primary));
+  -webkit-background-clip:text; background-clip:text;
+  -webkit-text-fill-color:transparent;
+  letter-spacing:-.4px;
+  display:flex; align-items:center; justify-content:center;
+  gap:10px; flex-wrap:wrap; cursor:pointer;
+}
+.top-title h2 i{-webkit-text-fill-color:var(--violet-primary);color:var(--violet-primary);}
+.header-actions{display:flex; gap:8px; align-items:center; flex-shrink:0;}
+.icon-btn{
+  width:44px; height:44px; border-radius:14px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-secondary);
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer; transition:var(--transition);
+  font-size:1.25rem; flex-shrink:0; line-height:1; font-family:inherit;
+}
+.icon-btn:hover{
+  background:var(--bg-glass-light); border-color:var(--violet-primary);
+  transform:translateY(-3px); box-shadow:0 8px 25px rgba(168,130,255,.18);
+}
+.icon-btn:active{transform:scale(.92);}
+
+/* Search */
+.search-wrap{position:relative; width:100%;}
+.search-input{
+  width:100%; padding:12px 44px 12px 44px;
+  border-radius:var(--radius-small);
+  border:1px solid var(--border-color);
+  background:var(--bg-glass); color:var(--text-primary);
+  font-family:inherit; font-size:.88rem;
+  outline:none; transition:var(--transition); text-align:center;
+}
+.search-input:focus{border-color:var(--violet-primary);box-shadow:0 0 0 3px var(--border-glow);}
+.search-input::placeholder{color:var(--text-muted);}
+.search-wrap>i{
+  position:absolute; right:16px; top:50%; transform:translateY(-50%);
+  color:var(--text-muted); font-size:.9rem; pointer-events:none;
+}
+.search-clear{
+  position:absolute; left:10px; top:50%; transform:translateY(-50%);
+  width:30px; height:30px; border:0; border-radius:8px;
+  background:transparent; color:var(--text-muted);
+  cursor:pointer; z-index:2;
+  display:flex; align-items:center; justify-content:center;
+  transition:var(--transition);
+}
+.search-clear:hover{color:var(--violet-primary);background:var(--bg-glass-light);}
+
+/* Filter Chips */
+.filter-chips{
+  display:flex; gap:8px; overflow-x:auto; padding:2px 0;
+  scrollbar-width:none; justify-content:center; width:100%;
+}
+.filter-chips::-webkit-scrollbar{display:none;}
+.filter-chip{
+  padding:8px 18px; border-radius:999px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-secondary);
+  font-family:inherit; font-size:.76rem; font-weight:800;
+  cursor:pointer; white-space:nowrap;
+  transition:var(--transition);
+  display:inline-flex; align-items:center; gap:6px;
+  touch-action:manipulation;
+}
+.filter-chip:active{transform:scale(.95);}
+.filter-chip:hover{
+  border-color:var(--violet-primary); color:var(--violet-primary);
+  background:var(--bg-glass-light);
+}
+.filter-chip.active{
+  background:linear-gradient(135deg,var(--violet-primary),var(--violet-dark));
+  color:#fff; border-color:var(--violet-primary);
+  box-shadow:0 4px 20px rgba(168,130,255,.35);
+}
+
+/* Quick Actions */
+.quick-actions{
+  display:flex; gap:8px; flex-wrap:wrap; padding:12px 20px 8px;
+  align-items:center; justify-content:center;
+}
+.qa-btn{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:8px 14px; border-radius:999px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-secondary); font-family:inherit;
+  font-size:.74rem; font-weight:800; cursor:pointer;
+  transition:var(--transition);
+}
+.qa-btn:hover{
+  border-color:var(--violet-primary); color:var(--violet-primary);
+  background:var(--bg-glass-light);
+}
+.qa-btn.active{
+  background:linear-gradient(135deg,var(--violet-primary),var(--violet-dark));
+  color:#fff; border-color:var(--violet-primary);
+}
+.qa-btn i{font-size:.85rem;}
+
+/* Quick Range Pills */
+.quick-range{
+  display:flex; gap:6px; overflow-x:auto; padding:0 20px 10px;
+  scrollbar-width:none; justify-content:center;
+}
+.quick-range::-webkit-scrollbar{display:none;}
+.range-pill{
+  padding:6px 14px; border-radius:999px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-muted); font-family:inherit;
+  font-size:.7rem; font-weight:800; cursor:pointer;
+  white-space:nowrap; transition:var(--transition);
+}
+.range-pill:hover{border-color:var(--violet-primary);color:var(--violet-primary);}
+.range-pill.active{
+  background:var(--violet-primary); color:#fff; border-color:var(--violet-primary);
+}
+
+/* Stats */
+.stats-grid{
+  display:grid; grid-template-columns:repeat(2,1fr);
+  gap:12px; padding:0 20px 16px;
+}
+@media(min-width:768px){.stats-grid{grid-template-columns:repeat(4,1fr);}}
+.stat-card{
+  background:var(--bg-card); backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border-color); border-radius:var(--radius-card);
+  padding:16px 12px; position:relative; overflow:hidden;
+  transition:var(--transition); text-align:center;
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  box-shadow:var(--shadow-card); min-width:0;
+}
+.stat-card::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--violet-primary),var(--gold-primary));
+  opacity:.75;
+}
+.stat-card:hover{
+  transform:translateY(-5px); border-color:var(--violet-primary);
+  box-shadow:var(--shadow-glow),0 20px 50px rgba(168,130,255,.15);
+}
+.stat-icon{
+  width:46px; height:46px; border-radius:15px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:1.25rem; margin-bottom:8px;
+  background:var(--bg-glass-light); color:var(--violet-primary);
+}
+.stat-icon.blue{background:rgba(37,99,235,.12);color:var(--info);}
+.stat-icon.green{background:rgba(5,150,105,.12);color:var(--success);}
+.stat-icon.orange{background:rgba(217,119,6,.12);color:var(--warning);}
+.stat-icon.red{background:rgba(220,38,38,.12);color:var(--danger);}
+.stat-icon.purple{background:rgba(124,58,237,.15);color:var(--violet-primary);}
+.stat-icon.cyan{background:rgba(8,145,178,.12);color:var(--cyan);}
+.stat-icon.gold{background:rgba(245,200,66,.15);color:var(--gold-dark);}
+.stat-value{
+  font-size:1.4rem; font-weight:900; margin:4px 0 2px;
+  color:var(--text-primary); direction:ltr;
+  font-family:'Inter','Arial',sans-serif;
+  letter-spacing:-.5px; line-height:1.1;
+  text-align:center; word-break:break-word;
+}
+.stat-label{font-size:.72rem;color:var(--text-muted);font-weight:700;text-align:center;}
+.stat-sub{font-size:.62rem;color:var(--text-muted);margin-top:4px;font-weight:600;}
+.stat-trend{
+  display:inline-flex; align-items:center; gap:3px;
+  font-size:.66rem; font-weight:800; margin-top:4px;
+  padding:2px 8px; border-radius:20px;
+}
+.stat-trend.up{background:rgba(5,150,105,.12);color:var(--success);}
+.stat-trend.down{background:rgba(220,38,38,.12);color:var(--danger);}
+.stat-trend.flat{background:var(--bg-glass-light);color:var(--text-muted);}
+
+/* Page */
+.page-container{max-width:1280px;margin:0 auto;padding:0 0 96px;width:100%;}
+
+/* KPI Grid */
+.kpi-section{padding:0 20px 16px;}
+.kpi-header{
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:10px; flex-wrap:wrap; gap:8px;
+}
+.kpi-header h3{
+  font-size:.95rem; font-weight:900;
+  color:var(--text-primary);
+  display:flex; align-items:center; gap:8px;
+}
+.kpi-header h3 i{color:var(--gold-primary);}
+.kpi-grid{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:10px;
+}
+.kpi-card{
+  background:var(--bg-card); border:1px solid var(--border-color);
+  border-radius:var(--radius-small); padding:14px;
+  position:relative; overflow:hidden;
+  transition:var(--transition); text-align:center;
+}
+.kpi-card::before{
+  content:''; position:absolute; top:0; right:0; width:4px; height:100%;
+  background:var(--violet-primary); opacity:.6;
+}
+.kpi-card:hover{
+  transform:translateY(-3px); border-color:var(--violet-primary);
+  background:var(--bg-glass-light);
+}
+.kpi-card.warn::before{background:var(--warning);}
+.kpi-card.danger::before{background:var(--danger);opacity:.9;}
+.kpi-card.success::before{background:var(--success);opacity:.9;}
+.kpi-label{font-size:.7rem;color:var(--text-muted);font-weight:800;text-align:center;margin-bottom:4px;}
+.kpi-value{
+  font-size:1.05rem;font-weight:900;color:var(--text-primary);
+  direction:ltr;font-family:'Inter','Arial',sans-serif;
+  text-align:center;word-break:break-word;
+}
+.kpi-hint{font-size:.62rem;color:var(--text-muted);margin-top:4px;font-weight:600;}
+
+/* Analytics Row */
+.analytics-row{
+  display:grid; grid-template-columns:1fr; gap:12px;
+  padding:0 20px 16px;
+}
+@media(min-width:900px){.analytics-row{grid-template-columns:1fr 1fr;}}
+.analytics-card{
+  background:var(--bg-card); backdrop-filter:blur(12px);
+  -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border-color);
+  border-radius:var(--radius-card); padding:16px;
+  box-shadow:var(--shadow-card); position:relative; overflow:hidden;
+}
+.analytics-card::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--cyan),var(--violet-primary));
+  opacity:.7;
+}
+.analytics-card h4{
+  font-size:.9rem; font-weight:900; color:var(--text-primary);
+  margin-bottom:12px;
+  display:flex; align-items:center; gap:8px;
+}
+.analytics-card h4 i{color:var(--cyan);}
+
+/* Ratio Bar */
+.ratio-list{display:flex;flex-direction:column;gap:10px;}
+.ratio-item{
+  display:flex; justify-content:space-between; align-items:center;
+  gap:10px; padding:8px 12px;
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  border-radius:12px; transition:var(--transition);
+}
+.ratio-item:hover{border-color:var(--violet-primary);background:var(--bg-glass-light);}
+.ratio-info{flex:1;min-width:0;}
+.ratio-name{font-size:.76rem;font-weight:800;color:var(--text-primary);}
+.ratio-desc{font-size:.62rem;color:var(--text-muted);margin-top:2px;}
+.ratio-value{
+  font-size:.92rem;font-weight:900;
+  direction:ltr;font-family:'Inter','Arial',sans-serif;
+  padding:4px 12px;border-radius:8px;
+}
+.ratio-value.excellent{color:var(--success);background:rgba(5,150,105,.1);}
+.ratio-value.good{color:var(--info);background:rgba(37,99,235,.1);}
+.ratio-value.warn{color:var(--warning);background:rgba(217,119,6,.1);}
+.ratio-value.danger{color:var(--danger);background:rgba(220,38,38,.1);}
+
+/* Health Check */
+.health-check{
+  display:flex; align-items:center; gap:10px;
+  padding:12px; border-radius:12px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  margin-bottom:12px;
+}
+.health-icon{
+  width:36px;height:36px;border-radius:11px;
+  display:flex;align-items:center;justify-content:center;
+  font-size:1rem; flex-shrink:0;
+}
+.health-icon.ok{background:rgba(5,150,105,.12);color:var(--success);}
+.health-icon.warn{background:rgba(217,119,6,.12);color:var(--warning);}
+.health-icon.bad{background:rgba(220,38,38,.12);color:var(--danger);}
+.health-text{flex:1;min-width:0;}
+.health-title{font-size:.82rem;font-weight:900;color:var(--text-primary);}
+.health-detail{font-size:.68rem;color:var(--text-muted);margin-top:2px;direction:ltr;font-family:'Inter',sans-serif;text-align:right;}
+
+/* Data Panel */
+.data-panel{
+  margin:0 20px; padding:16px;
+  border-radius:var(--radius-card); background:var(--bg-card);
+  backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border-color);
+  box-shadow:var(--shadow-card);
+  position:relative; overflow:hidden;
+}
+.data-panel::before{
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:linear-gradient(90deg,var(--violet-primary),var(--gold-primary));
+  opacity:.7;
+}
+.section-title{
+  display:flex; gap:8px; justify-content:space-between;
+  align-items:center; margin-bottom:14px; flex-wrap:wrap;
+}
+.section-title h3{
+  font-size:1rem; font-weight:900; color:var(--text-primary);
+  display:flex; align-items:center; gap:8px;
+}
+.section-title h3 i{color:var(--violet-primary);}
+.section-title .count-badge{
+  background:linear-gradient(135deg,var(--violet-primary),var(--violet-dark));
+  color:#fff; border-radius:30px; padding:3px 14px;
+  font-size:.74rem; font-weight:900;
+  box-shadow:0 4px 16px rgba(168,130,255,.25);
+  direction:ltr;
+}
+
+/* View Toggle */
+.view-toggle{
+  display:flex; gap:4px; padding:3px;
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  border-radius:10px; margin-bottom:12px;
+}
+.view-toggle button{
+  flex:1; padding:7px 10px;
+  border:none; background:transparent; color:var(--text-muted);
+  font-family:inherit; font-size:.72rem; font-weight:800;
+  cursor:pointer; border-radius:7px; transition:var(--transition);
+  display:inline-flex; align-items:center; justify-content:center; gap:4px;
+}
+.view-toggle button.active{background:var(--violet-primary);color:#fff;}
+
+/* Cards Container */
+.cards-container{
+  display:flex; flex-direction:column; gap:12px; width:100%;
+}
+.data-card{
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  border-radius:var(--radius-small); padding:14px;
+  transition:var(--transition);
+  position:relative; overflow:hidden;
+  box-shadow:var(--shadow-card);
+}
+.data-card::before{
+  content:''; position:absolute; top:0; right:0;
+  width:4px; height:100%; background:var(--violet-primary);
+  opacity:.6; transition:var(--transition);
+}
+.data-card.cat-asset::before{background:var(--info);}
+.data-card.cat-liability::before{background:var(--warning);}
+.data-card.cat-equity::before{background:var(--success);}
+.data-card.cat-revenue::before{background:var(--cyan);}
+.data-card.cat-expense::before{background:var(--danger);}
+.data-card:hover{
+  border-color:var(--violet-primary);
+  box-shadow:var(--shadow-glow),0 8px 28px rgba(168,130,255,.12);
+  transform:translateY(-2px); background:var(--bg-glass-light);
+}
+.data-card-head{
+  display:flex; justify-content:space-between; gap:10px;
+  align-items:flex-start; flex-wrap:wrap;
+}
+.data-card-title-wrap{flex:1;min-width:0;}
+.data-card-title{
+  font-weight:900; color:var(--text-primary);
+  font-size:.9rem; text-align:right;
+  display:flex; align-items:center; gap:6px; flex-wrap:wrap;
+  word-break:break-word;
+}
+.data-card-title i{color:var(--violet-primary);}
+.data-card-subtitle{
+  color:var(--text-muted); font-size:.7rem;
+  margin-top:4px; line-height:1.6; text-align:right;
+  word-break:break-word;
+}
+.data-card-value{
+  color:var(--gold-primary); font-weight:900;
+  white-space:nowrap; direction:ltr;
+  font-family:'Inter','Arial',sans-serif;
+  font-size:.92rem; padding:5px 10px;
+  background:rgba(245,200,66,.1);
+  border-radius:8px; border:1px solid rgba(245,200,66,.2);
+}
+.cat-badge{
+  display:inline-flex; align-items:center; gap:3px;
+  font-size:.6rem; font-weight:900;
+  padding:2px 8px; border-radius:10px;
+  text-transform:uppercase;
+}
+.cat-badge.asset{background:rgba(37,99,235,.12);color:var(--info);}
+.cat-badge.liability{background:rgba(217,119,6,.12);color:var(--warning);}
+.cat-badge.equity{background:rgba(5,150,105,.12);color:var(--success);}
+.cat-badge.revenue{background:rgba(8,145,178,.12);color:var(--cyan);}
+.cat-badge.expense{background:rgba(220,38,38,.12);color:var(--danger);}
+
+.data-fields{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(120px,1fr));
+  gap:6px; margin-top:10px;
+}
+.data-field{
+  padding:7px 9px; border-radius:10px;
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  min-width:0; text-align:center; overflow:hidden;
+}
+.data-field span{
+  display:block; font-size:.62rem; color:var(--text-muted);
+  text-align:center; font-weight:600; word-break:break-word;
+}
+.data-field strong{
+  display:block; margin-top:2px;
+  overflow-wrap:anywhere; color:var(--text-primary);
+  font-size:.75rem; text-align:center; font-weight:800;
+  word-break:break-word;
+}
+.action-row{
+  display:flex; flex-wrap:wrap; gap:6px;
+  margin-top:10px; justify-content:center;
+}
+
+/* Buttons */
+.btn{
+  border:1px solid var(--border-color); border-radius:10px;
+  padding:8px 12px; background:var(--bg-glass);
+  color:var(--text-secondary); font-family:inherit;
+  cursor:pointer; font-size:.74rem; font-weight:800;
+  transition:var(--transition);
+  display:inline-flex; align-items:center; gap:5px;
+}
+.btn:hover{
+  border-color:var(--violet-primary); color:var(--violet-primary);
+  transform:translateY(-1px); background:var(--bg-glass-light);
+}
+.btn.primary{
+  background:linear-gradient(135deg,var(--violet-primary),var(--violet-dark));
+  color:#fff; border-color:var(--violet-primary);
+  box-shadow:0 4px 20px rgba(168,130,255,.25);
+}
+.btn.primary:hover{transform:translateY(-2px);box-shadow:0 8px 30px rgba(168,130,255,.35);color:#fff;}
+.btn.danger{color:var(--danger);}
+.btn.danger:hover{color:var(--danger);border-color:var(--danger);background:rgba(220,38,38,.08);}
+.btn.warning{color:var(--warning);}
+.btn.warning:hover{color:var(--warning);border-color:var(--warning);background:rgba(217,119,6,.08);}
+.btn.success{color:var(--success);}
+.btn.success:hover{color:var(--success);border-color:var(--success);background:rgba(5,150,105,.08);}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+/* Empty State */
+.empty-state{
+  text-align:center; color:var(--text-muted);
+  padding:50px 20px; line-height:1.9;
+}
+.empty-state i{
+  font-size:3.5rem; display:block;
+  color:var(--violet-primary);
+  margin-bottom:14px; opacity:.4;
+}
+
+/* Sidebar Toggle — يُخفى بتحريكه خارج الشاشة عند فتح القائمة */
+.sidebar-toggle{
+  position:fixed; top:50%; right:0;
+  transform:translateY(-50%);
+  background:linear-gradient(145deg,var(--violet-primary),var(--violet-dark));
+  color:#fff; width:44px; height:44px;
+  display:flex; align-items:center; justify-content:center;
+  border-radius:50% 0 0 50%; cursor:pointer; z-index:1001;
+  box-shadow:-3px 0 25px rgba(168,130,255,.32);
+  transition:transform .35s ease,opacity .35s ease,right .35s ease,box-shadow .35s ease;
+  border:1px solid rgba(255,255,255,.15);
+  touch-action:manipulation;
+  font-family:inherit;
+}
+.sidebar-toggle:hover{width:48px;box-shadow:-6px 0 35px rgba(168,130,255,.45);}
+.sidebar-toggle:active{transform:translateY(-50%) scale(.9);}
+.sidebar-toggle.hidden{
+  opacity:0; pointer-events:none;
+  transform:translateY(-50%) translateX(60px);
+  box-shadow:none;
+}
+.sidebar-toggle i{font-size:1.1rem;}
+
+/* Sidebar */
+.sidebar{
+  position:fixed; top:50%; right:0;
+  transform:translateY(-50%) translateX(100%);
+  width:148px;
+  background:var(--sidebar-bg); backdrop-filter:blur(24px);
+  -webkit-backdrop-filter:blur(24px);
+  z-index:999;
+  transition:transform .42s cubic-bezier(.68,-.55,.27,1.55),opacity .35s ease;
+  padding:14px 12px; border-radius:18px 0 0 18px;
+  overflow-y:auto; max-height:80vh;
+  box-shadow:-8px 0 40px rgba(0,0,0,.45);
+  border:1px solid var(--border-color); border-right:none;
+  opacity:0; pointer-events:none;
+}
+.sidebar.open{
+  transform:translateY(-50%) translateX(0);
+  opacity:1; pointer-events:auto;
+}
+.sidebar-content{display:flex;flex-direction:column;gap:8px;}
+.sidebar-btn{
+  position:relative;
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  padding:12px 8px; border-radius:12px;
+  color:var(--text-secondary); font-weight:800;
+  cursor:pointer; transition:var(--transition);
+  display:flex; flex-direction:column;
+  align-items:center; justify-content:center;
+  gap:5px; min-height:70px;
+  text-align:center; font-size:.78rem; font-family:inherit;
+  touch-action:manipulation;
+}
+.sidebar-btn:active{transform:scale(.92);}
+.sidebar-btn:hover{
+  background:var(--bg-glass-light); border-color:var(--violet-primary);
+  color:var(--violet-primary); transform:scale(1.03);
+  box-shadow:0 4px 20px rgba(168,130,255,.2);
+}
+.sidebar-btn i{font-size:1.3rem;}
+.sidebar-btn span{font-size:.68rem;margin-top:2px;font-weight:800;}
+
+/* Bottom Nav */
+.bottom-nav{
+  position:fixed; bottom:0; left:0; right:0;
+  background:var(--nav-bg); backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border-top:1px solid var(--border-color);
+  display:flex; justify-content:space-around;
+  padding:8px 0 calc(8px + env(safe-area-inset-bottom,0px)) 0;
+  z-index:300; overflow-x:auto; scrollbar-width:none;
+  box-shadow:0 -2px 20px rgba(0,0,0,.08);
+}
+.bottom-nav::-webkit-scrollbar{display:none;}
+.bottom-nav .nav-item{
+  display:flex; flex-direction:column;
+  align-items:center; gap:3px;
+  background:none; border:none; color:var(--text-muted);
+  font-family:inherit; font-size:.7rem; font-weight:800;
+  cursor:pointer; transition:var(--transition);
+  padding:6px 8px; position:relative;
+  touch-action:manipulation; flex:1; min-width:64px; text-align:center;
+}
+.bottom-nav .nav-item:active{transform:scale(.9);}
+.bottom-nav .nav-item i{font-size:18px;transition:var(--transition);}
+.bottom-nav .nav-item span{font-weight:800;margin-top:2px;font-size:.64rem;}
+.bottom-nav .nav-item.active{color:var(--violet-primary);}
+.bottom-nav .nav-item.active i{
+  transform:translateY(-3px);
+  text-shadow:0 0 25px rgba(168,130,255,.35);
+}
+.bottom-nav .nav-item.active::after{
+  content:''; position:absolute; top:-1px;
+  left:50%; transform:translateX(-50%);
+  width:24px; height:3px;
+  background:var(--violet-primary); border-radius:10px;
+}
+
+/* Modals */
+.modal-overlay{
+  position:fixed; inset:0; background:rgba(0,0,0,.7);
+  backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+  z-index:800; display:none;
+  align-items:flex-end; justify-content:center;
+  opacity:0; transition:opacity .3s; overflow-y:auto;
+}
+[data-theme="dark"] .modal-overlay{background:rgba(0,0,0,.85);}
+.modal-overlay.show{display:flex;opacity:1;}
+.modal{
+  background:var(--bg-secondary); border-radius:26px 26px 0 0;
+  width:100%; max-width:100%; max-height:92vh;
+  overflow-y:auto; overflow-x:hidden; padding:22px 18px;
+  transform:translateY(100%);
+  transition:transform .45s cubic-bezier(.16,1,.3,1);
+  border:1px solid var(--border-color); border-bottom:none;
+}
+.modal-overlay.show .modal{transform:translateY(0);}
+.modal-header{
+  display:flex; justify-content:space-between; align-items:center;
+  margin-bottom:18px; border-bottom:1px solid var(--border-color);
+  padding-bottom:12px; gap:10px;
+}
+.modal-title{
+  font-size:1.1rem; font-weight:900; color:var(--violet-primary);
+  flex:1; min-width:0; word-break:break-word;
+  display:flex; align-items:center; gap:8px;
+}
+.modal-close{
+  width:38px; height:38px; border-radius:12px;
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-muted); cursor:pointer;
+  display:flex; align-items:center; justify-content:center;
+  transition:var(--transition); font-size:1rem; flex-shrink:0;
+}
+.modal-close:active{transform:scale(.9);}
+.modal-close:hover{background:var(--danger);color:#fff;border-color:var(--danger);}
+.modal-body{padding:4px 0;}
+.modal-footer{
+  display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px;
+  padding:14px 0 0; border-top:1px solid var(--border-color); margin-top:14px;
+}
+
+/* Date rows */
+.date-row{
+  display:grid; grid-template-columns:1fr 1fr;
+  gap:8px; margin-bottom:12px;
+}
+.date-row .form-group{margin-bottom:0;min-width:0;}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.form-group{display:flex;flex-direction:column;gap:5px;margin-bottom:0;min-width:0;}
+.form-group.full{grid-column:1/-1;}
+.form-label{
+  color:var(--text-secondary); font-size:.76rem;
+  font-weight:800; text-align:center;
+}
+.form-input{
+  width:100%; padding:10px 12px;
+  border-radius:var(--radius-small);
+  border:1px solid var(--border-color); background:var(--bg-glass);
+  color:var(--text-primary); font-family:inherit;
+  font-size:.84rem; outline:none; transition:var(--transition);
+  text-align:center; font-weight:700;
+}
+.form-input:focus{border-color:var(--violet-primary);box-shadow:0 0 0 3px var(--border-glow);}
+.form-input::placeholder{color:var(--text-muted);}
+select.form-input option{background:var(--bg-secondary);color:var(--text-primary);}
+
+/* Report Results */
+.report-results{
+  margin-top:14px; max-height:380px;
+  overflow:auto; border:1px solid var(--border-color);
+  border-radius:var(--radius-small); background:var(--bg-glass);
+  padding:4px; width:100%;
+  -webkit-overflow-scrolling:touch;
+}
+.report-results table{
+  width:100%; min-width:520px;
+  border-collapse:collapse; font-size:.76rem;
+}
+.report-results th{
+  background:var(--bg-glass-light); color:var(--violet-primary);
+  padding:9px 10px; text-align:center;
+  position:sticky; top:0; z-index:2;
+  font-weight:900; font-size:.68rem;
+  border-bottom:1px solid var(--border-color);
+  white-space:nowrap;
+}
+.report-results td{
+  padding:8px 10px;
+  border-bottom:1px solid var(--border-color);
+  text-align:center; color:var(--text-secondary);
+  font-size:.74rem; white-space:nowrap;
+  max-width:180px; overflow:hidden; text-overflow:ellipsis;
+}
+.report-results tbody tr:hover{background:var(--bg-glass-light);}
+.report-results tbody tr:last-child td{border-bottom:none;}
+
+/* Detail Grid */
+.detail-grid{
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:8px; margin-bottom:14px;
+}
+.detail-item{
+  padding:9px; border-radius:var(--radius-small);
+  background:var(--bg-glass); border:1px solid var(--border-color);
+  text-align:center; overflow:hidden;
+}
+.detail-item span{
+  display:block; color:var(--text-muted);
+  font-size:.66rem; font-weight:600;
+  word-break:break-word;
+}
+.detail-item strong{
+  display:block; margin-top:3px;
+  overflow-wrap:anywhere; text-align:center;
+  color:var(--text-primary); font-weight:800;
+  font-size:.8rem; word-break:break-word;
+}
+.raw-json{
+  direction:ltr; text-align:left; white-space:pre-wrap;
+  word-break:break-word; background:var(--bg-glass-light);
+  color:var(--text-primary); padding:12px; border-radius:10px;
+  border:1px solid var(--border-color);
+  font:.7rem/1.5 monospace; max-height:280px; overflow:auto;
+}
+
+/* Toast */
+.toast{
+  position:fixed; top:85px; left:50%;
+  transform:translateX(-50%) translateY(-20px);
+  background:var(--toast-bg); border:1px solid var(--border-color);
+  border-radius:16px; padding:12px 18px;
+  display:flex; align-items:center; justify-content:center;
+  gap:10px; z-index:2600; opacity:0;
+  transition:all .4s ease; pointer-events:none;
+  box-shadow:0 15px 50px rgba(0,0,0,.35);
+  min-width:200px; max-width:calc(100vw - 32px);
+  font-size:.84rem; font-weight:800; font-family:inherit;
+  color:var(--text-primary); text-align:center;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:var(--success);}
+.toast.error{border-color:var(--danger);}
+.toast.warning{border-color:var(--warning);}
+.toast.info{border-color:var(--violet-primary);}
+.toast-icon{
+  width:26px; height:26px; border-radius:9px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:.75rem; flex-shrink:0;
+}
+.toast.success .toast-icon{background:rgba(5,150,105,.15);color:var(--success);}
+.toast.error .toast-icon{background:rgba(220,38,38,.15);color:var(--danger);}
+.toast.warning .toast-icon{background:rgba(217,119,6,.15);color:var(--warning);}
+.toast.info .toast-icon{background:rgba(168,130,255,.15);color:var(--violet-primary);}
+
+.hidden{display:none !important;}
+
+/* Responsive */
+@media(max-width:768px){
+  .top-bar{padding:10px 14px;}
+  .top-title h2{font-size:1.05rem;}
+  .filter-chip{font-size:.7rem;padding:6px 12px;}
+  .stats-grid{padding:0 14px 12px;gap:10px;}
+  .stat-card{padding:12px 10px;}
+  .stat-value{font-size:1.2rem;}
+  .stat-icon{width:38px;height:38px;font-size:1rem;}
+  .data-panel{margin:0 14px;padding:12px;}
+  .quick-actions{padding:10px 14px 6px;}
+  .quick-range{padding:0 14px 8px;}
+  .kpi-section{padding:0 14px 12px;}
+  .analytics-row{padding:0 14px 12px;}
+  .sidebar{width:128px;padding:12px 10px;}
+  .sidebar-btn{min-height:62px;font-size:.72rem;}
+  .sidebar-btn i{font-size:1.15rem;}
+  .bottom-nav .nav-item i{font-size:17px;}
+  .bottom-nav .nav-item span{font-size:.62rem;}
+  .modal{padding:18px 14px;}
+  .form-grid{grid-template-columns:1fr;}
+  .form-group.full{grid-column:auto;}
+  .detail-grid{grid-template-columns:1fr 1fr;}
+}
+@media(max-width:480px){
+  .stats-grid{gap:8px;padding:0 12px 10px;}
+  .stat-card{padding:10px 8px;}
+  .stat-value{font-size:1.05rem;}
+  .stat-icon{width:34px;height:34px;font-size:.92rem;}
+  .bottom-nav .nav-item{padding:4px 3px;min-width:56px;}
+  .bottom-nav .nav-item i{font-size:15px;}
+  .bottom-nav .nav-item span{font-size:.58rem;}
+  .sidebar{width:118px;padding:10px 8px;}
+  .sidebar-btn{min-height:56px;font-size:.68rem;}
+  .sidebar-btn i{font-size:1.05rem;}
+  .detail-grid{grid-template-columns:1fr;}
+}
+@media print{
+  .top-bar,.bottom-nav,.sidebar-toggle,.sidebar,
+  .offline-banner,.icon-btn,.action-row,.filter-chips,
+  .quick-actions,.quick-range,.loading-indicator,.view-toggle,
+  .search-wrap,.kpi-section,.analytics-row{display:none !important;}
+  body{background:#fff;color:#111;padding:0;}
+  .data-panel,.data-card,.stat-card{
+    box-shadow:none;color:#111;border:1px solid #aaa;background:#fff;
+  }
+}
+</style>
+<script src="file:///android_asset/assets-local/js/report-context-persistence.js"></script><script src="source-trace-contract.js"></script><script src="file:///android_asset/assets-local/js/report-evidence-runtime.js"></script><script src="file:///android_asset/assets-local/js/finance-integrity-runtime.js"></script>
+    <style>
+    /* حاوية فلاتر قابلة للفتح والطي — تبدأ مطوية في كل مرة تُفتح فيها الشاشة */
+    .report-filter-toggle {
+      width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin:8px 0 0; padding:9px 14px; border:1px solid var(--border-color, rgba(148,163,184,.25));
+      border-radius:12px; background:var(--bg-glass, rgba(255,255,255,.04)); color:var(--text-primary, inherit);
+      font:700 .82rem/1.2 inherit; cursor:pointer; touch-action:manipulation;
+    }
+    .report-filter-toggle:hover { border-color:var(--cobalt-primary, #3b82f6); }
+    .report-filter-toggle .filter-arrow { font-size:1rem; transition:transform .2s ease; }
+    .report-filter-toggle[aria-expanded="true"] .filter-arrow { transform:rotate(180deg); }
+    .report-filter-collapsible { overflow:hidden; max-height:0; opacity:0; visibility:hidden;
+      transition:max-height .25s ease, opacity .2s ease, padding .2s ease; }
+    .report-filter-collapsible.is-open { max-height:1200px; opacity:1; visibility:visible; }
+    </style>
+
+  <script src="file:///android_asset/assets-local/js/business-day.js"></script>
+    <meta name="reports-bridge-methods" content="getKPIDashboard,getEodReport,getBalanceSheet,getChartTrialBalance,getLedgerEntries,getProfitReport,getJournalEntries,getOverdueReport,saveBalanceSheet">
+  <script src="file:///android_asset/assets-local/js/reports-runtime.js" defer></script>
+    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
+</head>
+<body>
+<div id="reportsDataSource" hidden aria-hidden="true"><span>مصدر بيانات التقرير</span></div>
+
+<div class="offline-banner" id="offlineBanner">
+  <i class="fas fa-triangle-exclamation"></i>
+  Android Bridge غير متاح — تعذّر الوصول إلى قاعدة البيانات
+</div>
+
+<div class="loading-indicator" id="loadingIndicator"><div class="spinner"></div></div>
+
+<header class="top-bar">
+  <div class="header-top">
+    <div class="top-title">
+      <h2 id="screenTitle" tabindex="0" title="التقارير المحاسبية">
+        <i class="fas fa-calculator"></i> التقارير المحاسبية
+      </h2>
+    </div>
+    <div class="header-actions">
+      <button type="button" class="icon-btn" id="themeToggle" title="تبديل الوضع" aria-label="تبديل الوضع">
+        <span id="themeIcon">🌙</span>
+      </button>
+      <button type="button" class="icon-btn" id="homeBtn" title="الرئيسية" aria-label="الرئيسية">
+        <span>🏠</span>
+      </button>
+    </div>
+  </div>
+  <div class="search-wrap">
+    <i class="fas fa-search"></i>
+    <input class="search-input" id="searchInput" type="search"
+           placeholder="ابحث في الحسابات والقيم..." autocomplete="off">
+    <button type="button" class="search-clear" id="searchClear" title="مسح" aria-label="مسح">
+      <i class="fas fa-times"></i>
+    </button>
+  </div>
+  <div class="filter-chips" id="filterChips" role="tablist" aria-label="الفلاتر"></div>
+</header>
+
+<div class="quick-range" id="quickRange">
+  <button type="button" class="range-pill active" data-range="today">اليوم</button>
+  <button type="button" class="range-pill" data-range="week">هذا الأسبوع</button>
+  <button type="button" class="range-pill" data-range="month">هذا الشهر</button>
+  <button type="button" class="range-pill" data-range="quarter">هذا الربع</button>
+  <button type="button" class="range-pill" data-range="year">هذه السنة</button>
+</div>
+
+<div class="quick-actions">
+  <button type="button" class="qa-btn" id="refreshBtn" title="تحديث"><i class="fas fa-sync-alt"></i> تحديث</button>
+  <button type="button" class="qa-btn" id="verifyBtn" title="فحص التوازن"><i class="fas fa-scale-balanced"></i> فحص التوازن</button>
+  <button type="button" class="qa-btn" id="snapshotBtn" title="حفظ لقطة"><i class="fas fa-camera"></i> حفظ لقطة</button>
+  <button type="button" class="qa-btn" id="exportBtn" title="تصدير"><i class="fas fa-file-export"></i> تصدير</button>
+  <button type="button" class="qa-btn" id="viewToggle" title="تبديل العرض"><i class="fas fa-table"></i> جدول</button>
+</div>
+
+<main class="page-container">
+  <section class="stats-grid" id="statsGrid">
+    <article class="stat-card">
+      <div class="stat-icon blue"><i class="fas fa-wallet"></i></div>
+      <div class="stat-value" id="statTotalAssets">—</div>
+      <div class="stat-label">إجمالي الأصول</div>
+      <div class="stat-sub" id="statAssetsSub">—</div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon orange"><i class="fas fa-file-invoice-dollar"></i></div>
+      <div class="stat-value" id="statTotalLiabilities">—</div>
+      <div class="stat-label">إجمالي الخصوم</div>
+      <div class="stat-sub" id="statLiabilitiesSub">—</div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon green"><i class="fas fa-piggy-bank"></i></div>
+      <div class="stat-value" id="statTotalEquity">—</div>
+      <div class="stat-label">حقوق الملكية</div>
+      <div class="stat-sub" id="statEquitySub">—</div>
+    </article>
+    <article class="stat-card">
+      <div class="stat-icon cyan"><i class="fas fa-chart-line"></i></div>
+      <div class="stat-value" id="statNetIncome">—</div>
+      <div class="stat-label">صافي الدخل</div>
+      <div class="stat-sub" id="statIncomeSub">—</div>
+    </article>
+  </section>
+
+  <section class="kpi-section">
+    <div class="kpi-header">
+      <h3><i class="fas fa-gauge-high"></i> المؤشرات المالية الحيوية</h3>
+      <span class="count-badge" id="kpiCount">0</span>
+    </div>
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="skeleton-card" style="grid-column:1/-1"><div class="skeleton-row w60"></div><div class="skeleton-row w80"></div></div>
+    </div>
+  </section>
+
+  <section class="analytics-row">
+    <div class="analytics-card">
+      <h4><i class="fas fa-heart-pulse"></i> فحص سلامة الميزانية</h4>
+      <div id="healthCheckWrap">
+        <div class="health-check">
+          <div class="health-icon warn"><i class="fas fa-hourglass-half"></i></div>
+          <div class="health-text">
+            <div class="health-title">جاري الفحص...</div>
+            <div class="health-detail">بانتظار بيانات الميزانية</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="analytics-card">
+      <h4><i class="fas fa-scale-balanced"></i> النسب المالية</h4>
+      <div class="ratio-list" id="ratioList">
+        <div class="empty-state" style="padding:20px"><i class="fas fa-calculator"></i><p>لا توجد بيانات كافية</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="data-panel">
+    <div class="section-title">
+      <h3><i class="fas fa-list"></i> <span id="panelTitle">تفاصيل الميزانية العمومية</span></h3>
+      <span class="count-badge" id="itemCount">0</span>
+    </div>
+    <div class="view-toggle" id="viewToggleBar">
+      <button type="button" class="active" data-view="cards"><i class="fas fa-th-large"></i> بطاقات</button>
+      <button type="button" data-view="table"><i class="fas fa-table"></i> جدول</button>
+    </div>
+    <div class="cards-container" id="cardsContainer"></div>
+    <div class="report-results hidden" id="tableWrap"></div>
+  </section>
+</main>
+
+<button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة" aria-expanded="false">
+  <i class="fas fa-bars"></i>
+</button>
+
+<aside class="sidebar" id="sidebar" aria-hidden="true">
+  <div class="sidebar-content">
+    <button type="button" class="sidebar-btn" data-action="reload"><i class="fas fa-sync-alt"></i><span>تحديث</span></button>
+    <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-export"></i><span>تصدير</span></button>
+    <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
+    <button type="button" class="sidebar-btn" data-action="balance"><i class="fas fa-scale-balanced"></i><span>توازن</span></button>
+    <button type="button" class="sidebar-btn" data-action="home"><span aria-hidden="true">🏠</span><span>رجوع</span></button>
+  </div>
+</aside>
+
+<nav class="bottom-nav" id="bottomNav" aria-label="التقارير"></nav>
+
+<div class="modal-overlay" id="detailsModal" data-close-on-bg="true">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 class="modal-title"><i class="fas fa-circle-info"></i> تفاصيل الحساب</h3>
+      <button type="button" class="modal-close" data-close="detailsModal"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body" id="detailsBody"></div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="reportModal" data-close-on-bg="true">
+  <div class="modal" onclick="event.stopPropagation()">
+    <div class="modal-header">
+      <h3 class="modal-title" id="reportTitle"><i class="fas fa-file-alt"></i> تقرير محاسبي</h3>
+      <button type="button" class="modal-close" data-close="reportModal"><i class="fas fa-times"></i></button>
+    </div>
+    <div class="modal-body">
+      <div class="date-row">
+        <div class="form-group">
+          <label class="form-label" for="reportFrom">من تاريخ</label>
+          <input class="form-input" type="date" id="reportFrom">
+        </div>
+        <div class="form-group">
+          <label class="form-label" for="reportTo">إلى تاريخ</label>
+          <input class="form-input" type="date" id="reportTo">
+        </div>
+      </div>
+      <div class="action-row">
+        <button type="button" class="btn primary" id="generateReportBtn"><i class="fas fa-database"></i> توليد</button>
+        <button type="button" class="btn" id="exportReportBtn"><i class="fas fa-file-excel"></i> Excel</button>
+        <button type="button" class="btn" id="exportJsonBtn"><i class="fas fa-code"></i> JSON</button>
+        <button type="button" class="btn" id="printReportBtn"><i class="fas fa-print"></i> طباعة</button>
+      </div>
+      <div id="reportResults" class="report-results">
+        <div class="empty-state"><i class="fas fa-file-alt"></i><p>حدد الفترة ثم اضغط «توليد».</p></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast">
+  <div class="toast-icon"><i class="fas fa-check"></i></div>
+  <span id="toastMessage"></span>
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════════════════
+   Accounting Reports — Self-Contained Robust Screen v2.0
+   - No external JS dependencies (removed reports-runtime.js)
+   - Lazy bridge resolution (fixes AndroidInterface timing)
+   - Nested balance sheet flattening
+   - Advanced ratios, KPIs, health check
+   - Snapshot support
+   ══════════════════════════════════════════════════════════════════ */
+(function () {
+'use strict';
+
+/* ────────── Config ────────── */
+var CFG = {
+    title: 'التقارير المحاسبية',
+    screens: [
+        { key: 'balanceSheet', label: 'الميزانية العمومية', icon: 'fa-scale-balanced', method: 'getBalanceSheet', title: 'الميزانية العمومية' },
+        { key: 'trialBalance', label: 'ميزان المراجعة',     icon: 'fa-list-check',    method: 'getChartTrialBalance', title: 'ميزان المراجعة' },
+        { key: 'ledger',       label: 'دفتر الأستاذ',        icon: 'fa-book',          method: 'getLedgerEntries',      title: 'دفتر الأستاذ' },
+        { key: 'profit',       label: 'الأرباح والخسائر',    icon: 'fa-chart-line',    method: 'getProfitReport',       title: 'الأرباح والخسائر' },
+        { key: 'journal',      label: 'قيود اليومية',        icon: 'fa-book-journal-whills', method: 'getJournalEntries', title: 'قيود اليومية' },
+        { key: 'kpi',          label: 'مؤشرات الأداء',       icon: 'fa-gauge-high',    method: 'getKPIDashboard',       title: 'مؤشرات الأداء' }
+    ],
+    ratios: [
+        { key: 'current',   name: 'نسبة التداول',     desc: 'الأصول المتداولة ÷ الخصوم المتداولة', good: 2.0 },
+        { key: 'debtEquity',name: 'الدين إلى حقوق',   desc: 'إجمالي الخصوم ÷ حقوق الملكية',       good: 1.0, inverse: true },
+        { key: 'netMargin', name: 'هامش الربح الصافي',desc: 'صافي الدخل ÷ الإيرادات',              good: 0.15 },
+        { key: 'roa',       name: 'العائد على الأصول',desc: 'صافي الدخل ÷ إجمالي الأصول',          good: 0.10 },
+        { key: 'equityRatio',name:'نسبة حقوق الملكية',desc: 'حقوق الملكية ÷ إجمالي الأصول',        good: 0.50 }
+    ]
+};
+
+/* ────────── State ────────── */
+var state = {
+    bridge: null,
+    bridgeReady: false,
+    bootAttempts: 0,
+    maxBootAttempts: 120,
+    // Data
+    balanceSheet: null,
+    trialBalance: [],
+    ledgerEntries: [],
+    profitReport: null,
+    journalEntries: [],
+    kpiData: [],
+    // Views
+    activeScreen: 'balanceSheet',
+    viewMode: 'cards',
+    filter: 'all',
+    searchTerm: '',
+    period: { from: today(), to: today() },
+    loadedAt: null,
+    history: [],
+    selected: {},
+    initialised: false
+};
+
+/* ────────── Helpers ────────── */
+function $(id) { return document.getElementById(id); }
+function $$(sel, root) { return (root || document).querySelectorAll(sel); }
+
+function esc(v) {
+    if (v == null) return '—';
+    return String(v).replace(/[&<>"']/g, function (c) {
+        return { '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c];
+    });
+}
+
+function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function toNum(v) {
+    if (v === null || v === undefined || v === '') return NaN;
+    if (typeof v === 'number') return isFinite(v) ? v : NaN;
+    var s = String(v).replace(/[٬,\s]/g, '');
+    var n = Number(s);
+    return isFinite(n) ? n : NaN;
+}
+
+function num(v, dflt) {
+    var n = toNum(v);
+    return isFinite(n) ? n : (dflt === undefined ? 0 : dflt);
+}
+
+function fmtCurrency(v, decimals) {
+    var n = toNum(v);
+    if (!isFinite(n)) return '—';
+    if (decimals === undefined) decimals = 2;
+    return n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+}
+
+function fmtPct(v) {
+    var n = toNum(v);
+    if (!isFinite(n)) return '—';
+    return (n * 100).toFixed(2) + '%';
+}
+
+function fmtRatio(v) {
+    var n = toNum(v);
+    if (!isFinite(n)) return '—';
+    return n.toFixed(2);
+}
+
+function normalizeText(v) {
+    return String(v == null ? '' : v)
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[\u064B-\u065F\u0670]/g, '')
+        .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
+        .replace(/[٠-٩]/g, function (d) { return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)); })
+        .replace(/\s+/g, ' ').trim();
+}
+
+function showToast(message, bad) {
+    var node = $('toast');
+    if (!node) return;
+    var msgEl = $('toastMessage');
+    if (msgEl) msgEl.textContent = message;
+    var icon = node.querySelector('.toast-icon i');
+    if (icon) icon.className = bad ? 'fas fa-triangle-exclamation' : 'fas fa-check';
+    node.className = 'toast show ' + (bad ? 'error' : 'success');
+    clearTimeout(node._timer);
+    node._timer = setTimeout(function () { node.classList.remove('show'); }, 3600);
+}
+
+function setLoading(v) {
+    var el = $('loadingIndicator');
+    if (el) el.classList.toggle('show', !!v);
+}
+
+function setOffline(show) {
+    var ob = $('offlineBanner');
+    if (ob) ob.classList.toggle('show', !!show);
+}
+
+/* ────────── Bridge — LAZY resolution ────────── */
+function getBridge() {
+    return window.AndroidInterface || window.Android || null;
+}
+
+function hasMethod(name) {
+    var b = getBridge();
+    return !!(b && typeof b[name] === 'function');
+}
+
+function waitForBridge(cb) {
+    state.bootAttempts = 0;
+    (function check() {
+        var b = getBridge();
+        if (b && typeof b.getBalanceSheet === 'function') {
+            state.bridge = b;
+            state.bridgeReady = true;
+            return cb(true);
+        }
+        if (b && state.bootAttempts > 15) {
+            // Bridge exists but our target method is missing
+            state.bridge = b;
+            state.bridgeReady = true;
+            return cb(true);
+        }
+        if (state.bootAttempts++ >= state.maxBootAttempts) {
+            state.bridgeReady = false;
+            return cb(false);
+        }
+        setTimeout(check, 100);
+    })();
+}
+
+function invoke(method, args) {
+    var b = getBridge();
+    if (!b || typeof b[method] !== 'function') {
+        return Promise.reject(new Error('الطريقة ' + method + ' غير متاحة في Android Bridge'));
+    }
+    return new Promise(function (resolve, reject) {
+        try {
+            var raw = b[method].apply(b, args || []);
+            var value = raw;
+            if (typeof raw === 'string') {
+                try { value = JSON.parse(raw); }
+                catch (e) { return reject(new Error('استجابة غير صالحة من ' + method)); }
+            }
+            if (value && value.success === false) {
+                return reject(new Error(value.error || value.message || 'فشلت العملية'));
+            }
+            resolve(value);
+        } catch (err) { reject(err); }
+    });
+}
+
+/* ────────── Data Flattening ────────── */
+// Convert bridge response (may be array, nested object, etc.) into flat rows
+function flattenRows(value) {
+    if (!value) return [];
+    if (Array.isArray(value)) return value.slice();
+
+    // Handle {success:true, data:...}
+    if (value.data !== undefined && typeof value === 'object') {
+        if (Array.isArray(value.data)) return value.data.slice();
+        if (value.data && Array.isArray(value.data.rows)) return value.data.rows.slice();
+        // balance-sheet-like object: keep as single row
+        return [value.data];
+    }
+
+    // Handle {success:true, rows:[...]}
+    if (Array.isArray(value.rows)) return value.rows.slice();
+
+    // Fallback: object → single row
+    return [value];
+}
+
+// Compute balance sheet accounting category for an account object
+function classifyAccount(account) {
+    var t = String((account && account.account_type) || '').toLowerCase();
+    if (t === 'asset' || t === 'liability' || t === 'equity' || t === 'revenue' || t === 'expense') return t;
+    return 'other';
+}
+
+// Build summary rows from balance sheet object (assets + liabilities + equity)
+function buildBalanceSheetRows(bal) {
+    var rows = [];
+    if (!bal) return rows;
+
+    var cats = [
+        { key: 'assets', label: 'الأصول', type: 'asset' },
+        { key: 'liabilities', label: 'الخصوم', type: 'liability' },
+        { key: 'equity', label: 'حقوق الملكية', type: 'equity' }
+    ];
+
+    cats.forEach(function (cat) {
+        var list = bal[cat.key];
+        if (!Array.isArray(list)) return;
+        list.forEach(function (acc) {
+            rows.push({
+                account_id: acc.id,
+                account_code: acc.account_code,
+                account_name: acc.account_name,
+                account_name_ar: acc.account_name_ar,
+                account_type: cat.type,
+                level: acc.level,
+                opening_balance: acc.opening_balance,
+                debit_total: acc.debit_total,
+                credit_total: acc.credit_total,
+                balance: acc.balance,
+                currency_id: acc.currency_id
+            });
+        });
+    });
+
+    return rows;
+}
+
+/* ────────── Main Data Loader ────────── */
+function loadBalanceSheet() {
+    if (!hasMethod('getBalanceSheet')) {
+        return Promise.reject(new Error('getBalanceSheet غير متاح'));
+    }
+    var currency = 0;
+    return invoke('getBalanceSheet', [state.period.to, currency]).then(function (result) {
+        state.balanceSheet = result;
+        state.loadedAt = new Date();
+        setOffline(false);
+        return result;
+    });
+}
+
+function loadTrialBalance() {
+    if (!hasMethod('getChartTrialBalance')) return Promise.resolve(null);
+    return invoke('getChartTrialBalance', [state.period.from, state.period.to]).then(function (result) {
+        state.trialBalance = flattenRows(result);
+        return result;
+    }).catch(function () { state.trialBalance = []; return null; });
+}
+
+function loadLedgerEntries() {
+    if (!hasMethod('getLedgerEntries')) return Promise.resolve(null);
+    var params = { from_date: state.period.from, to_date: state.period.to, limit: 0 };
+    return invoke('getLedgerEntries', [JSON.stringify(params)]).then(function (result) {
+        state.ledgerEntries = flattenRows(result);
+        return result;
+    }).catch(function () { state.ledgerEntries = []; return null; });
+}
+
+function loadProfitReport() {
+    if (!hasMethod('getProfitReport')) return Promise.resolve(null);
+    return invoke('getProfitReport', [state.period.from, state.period.to]).then(function (result) {
+        state.profitReport = result;
+        return result;
+    }).catch(function () { state.profitReport = null; return null; });
+}
+
+function loadJournalEntries() {
+    if (!hasMethod('getJournalEntries')) return Promise.resolve(null);
+    var params = { from_date: state.period.from, to_date: state.period.to, limit: 0 };
+    return invoke('getJournalEntries', [JSON.stringify(params)]).then(function (result) {
+        var page = result && (result.data || result);
+        state.journalEntries = Array.isArray(page) ? page : (page && Array.isArray(page.entries) ? page.entries : []);
+        return result;
+    }).catch(function () { state.journalEntries = []; return null; });
+}
+
+function loadKPIDashboard() {
+    if (!hasMethod('getKPIDashboard')) return Promise.resolve(null);
+    var params = { start_date: state.period.from, end_date: state.period.to };
+    return invoke('getKPIDashboard', [JSON.stringify(params)]).then(function (result) {
+        state.kpiData = flattenRows(result);
+        return result;
+    }).catch(function () { state.kpiData = []; return null; });
+}
+
+/* ────────── Compute Financial Ratios ────────── */
+function computeRatios() {
+    var bal = state.balanceSheet;
+    if (!bal) return [];
+
+    var assets = num(bal.total_assets, num(bal.assets_total, 0));
+    var liabilities = num(bal.total_liabilities, num(bal.liabilities_total, 0));
+    var equity = num(bal.total_equity, num(bal.equity_total, 0));
+    var netIncome = num(bal.net_income, 0);
+
+    // Sum revenue and expense from category lists if available
+    var revenue = 0, expense = 0, currentAssets = 0, currentLiabilities = 0;
+    if (Array.isArray(bal.assets)) {
+        bal.assets.forEach(function (a) {
+            var level = num(a.level, 0);
+            var balance = num(a.balance, 0);
+            if (level <= 2 && (a.account_type === 'asset')) {
+                var code = String(a.account_code || '');
+                if (code.indexOf('11') === 0 || code.indexOf('1.1') === 0) currentAssets += balance;
+            }
+        });
+    }
+    if (Array.isArray(bal.liabilities)) {
+        bal.liabilities.forEach(function (a) {
+            var balance = num(a.balance, 0);
+            var code = String(a.account_code || '');
+            if (code.indexOf('21') === 0 || code.indexOf('2.1') === 0) currentLiabilities += balance;
+        });
+    }
+    if (state.profitReport) {
+        revenue = num(state.profitReport.revenue, num(state.profitReport.total_sales, 0));
+        expense = num(state.profitReport.cost, num(state.profitReport.total_payments, 0));
+        netIncome = num(state.profitReport.profit, netIncome);
+    }
+
+    var ratios = [];
+
+    if (currentLiabilities > 0) {
+        var cr = currentAssets / currentLiabilities;
+        ratios.push({
+            name: 'نسبة التداول',
+            desc: 'الأصول المتداولة ÷ الخصوم المتداولة',
+            value: cr,
+            display: fmtRatio(cr),
+            tier: cr >= 2 ? 'excellent' : cr >= 1.5 ? 'good' : cr >= 1 ? 'warn' : 'danger'
+        });
+    }
+
+    if (equity > 0) {
+        var de = liabilities / equity;
+        ratios.push({
+            name: 'الدين إلى حقوق الملكية',
+            desc: 'إجمالي الخصوم ÷ حقوق الملكية',
+            value: de,
+            display: fmtRatio(de),
+            tier: de <= 0.5 ? 'excellent' : de <= 1 ? 'good' : de <= 2 ? 'warn' : 'danger'
+        });
+    }
+
+    if (revenue > 0) {
+        var nm = netIncome / revenue;
+        ratios.push({
+            name: 'هامش الربح الصافي',
+            desc: 'صافي الدخل ÷ الإيرادات',
+            value: nm,
+            display: fmtPct(nm),
+            tier: nm >= 0.20 ? 'excellent' : nm >= 0.10 ? 'good' : nm >= 0 ? 'warn' : 'danger'
+        });
+    }
+
+    if (assets > 0) {
+        var roa = netIncome / assets;
+        ratios.push({
+            name: 'العائد على الأصول',
+            desc: 'صافي الدخل ÷ إجمالي الأصول',
+            value: roa,
+            display: fmtPct(roa),
+            tier: roa >= 0.15 ? 'excellent' : roa >= 0.08 ? 'good' : roa >= 0 ? 'warn' : 'danger'
+        });
+    }
+
+    if (assets > 0) {
+        var er = equity / assets;
+        ratios.push({
+            name: 'نسبة حقوق الملكية',
+            desc: 'حقوق الملكية ÷ إجمالي الأصول',
+            value: er,
+            display: fmtPct(er),
+            tier: er >= 0.5 ? 'excellent' : er >= 0.3 ? 'good' : er >= 0.15 ? 'warn' : 'danger'
+        });
+    }
+
+    return ratios;
+}
+
+/* ────────── Renderers ────────── */
+
+function renderStats() {
+    var bal = state.balanceSheet;
+    if (!bal) {
+        ['statTotalAssets','statTotalLiabilities','statTotalEquity','statNetIncome'].forEach(function(id){
+            var el = $(id);
+            if (el) el.textContent = '—';
+        });
+        return;
+    }
+    var assets = num(bal.total_assets, num(bal.assets_total, 0));
+    var liabilities = num(bal.total_liabilities, num(bal.liabilities_total, 0));
+    var equity = num(bal.total_equity, num(bal.equity_total, 0));
+    var netIncome = num(bal.net_income, 0);
+
+    var aEl = $('statTotalAssets'); if (aEl) aEl.textContent = fmtCurrency(assets);
+    var lEl = $('statTotalLiabilities'); if (lEl) lEl.textContent = fmtCurrency(liabilities);
+    var eEl = $('statTotalEquity'); if (eEl) eEl.textContent = fmtCurrency(equity);
+    var nEl = $('statNetIncome');
+    if (nEl) {
+        nEl.textContent = fmtCurrency(netIncome);
+        nEl.style.color = netIncome >= 0 ? 'var(--success)' : 'var(--danger)';
+    }
+
+    var assetsCount = Array.isArray(bal.assets) ? bal.assets.length : 0;
+    var liabCount = Array.isArray(bal.liabilities) ? bal.liabilities.length : 0;
+    var eqCount = Array.isArray(bal.equity) ? bal.equity.length : 0;
+
+    var as = $('statAssetsSub'); if (as) as.textContent = assetsCount + ' حساب';
+    var ls = $('statLiabilitiesSub'); if (ls) ls.textContent = liabCount + ' حساب';
+    var es = $('statEquitySub'); if (es) es.textContent = eqCount + ' حساب';
+    var is = $('statIncomeSub'); if (is) is.textContent = state.period.to || '—';
+}
+
+function renderKPIs() {
+    var grid = $('kpiGrid');
+    if (!grid) return;
+    var bal = state.balanceSheet;
+    var kpiCount = $('kpiCount');
+
+    var kpis = [];
+
+    if (bal) {
+        var assets = num(bal.total_assets, 0);
+        var liabilities = num(bal.total_liabilities, 0);
+        var equity = num(bal.total_equity, 0);
+        var netIncome = num(bal.net_income, 0);
+        var diff = num(bal.difference, 0);
+
+        // Cash equivalents (level 3 accounts containing "cash" or code 1101)
+        var cash = 0;
+        if (Array.isArray(bal.assets)) {
+            bal.assets.forEach(function (a) {
+                var code = String(a.account_code || '');
+                var nameAr = String(a.account_name_ar || '');
+                var nameEn = String(a.account_name || '').toLowerCase();
+                if (code.indexOf('1101') === 0 || nameAr.indexOf('نقدية') !== -1 ||
+                    nameEn.indexOf('cash') !== -1) {
+                    cash += num(a.balance, 0);
+                }
+            });
+        }
+
+        // Accounts receivable (1103)
+        var ar = 0;
+        if (Array.isArray(bal.assets)) {
+            bal.assets.forEach(function (a) {
+                var code = String(a.account_code || '');
+                var nameAr = String(a.account_name_ar || '');
+                var nameEn = String(a.account_name || '').toLowerCase();
+                if (code.indexOf('1103') === 0 || nameAr.indexOf('مدين') !== -1 ||
+                    nameEn.indexOf('receivable') !== -1) {
+                    ar += num(a.balance, 0);
+                }
+            });
+        }
+
+        // Accounts payable (2101)
+        var ap = 0;
+        if (Array.isArray(bal.liabilities)) {
+            bal.liabilities.forEach(function (a) {
+                var code = String(a.account_code || '');
+                var nameAr = String(a.account_name_ar || '');
+                var nameEn = String(a.account_name || '').toLowerCase();
+                if (code.indexOf('2101') === 0 || nameAr.indexOf('دائن') !== -1 ||
+                    nameEn.indexOf('payable') !== -1) {
+                    ap += num(a.balance, 0);
+                }
+            });
+        }
+
+        kpis.push({
+            label: 'الأصول',
+            value: fmtCurrency(assets),
+            hint: 'إجمالي الأصول',
+            icon: 'fa-wallet',
+            tier: ''
+        });
+        kpis.push({
+            label: 'الخصوم',
+            value: fmtCurrency(liabilities),
+            hint: 'إجمالي الالتزامات',
+            icon: 'fa-file-invoice-dollar',
+            tier: liabilities > assets ? 'danger' : ''
+        });
+        kpis.push({
+            label: 'حقوق الملكية',
+            value: fmtCurrency(equity),
+            hint: 'صافي الأصول',
+            icon: 'fa-piggy-bank',
+            tier: ''
+        });
+        kpis.push({
+            label: 'النقدية',
+            value: fmtCurrency(cash),
+            hint: 'النقد وما يعادله',
+            icon: 'fa-coins',
+            tier: ''
+        });
+        kpis.push({
+            label: 'الذمم المدينة',
+            value: fmtCurrency(ar),
+            hint: 'مستحقات العملاء',
+            icon: 'fa-hand-holding-dollar',
+            tier: ar > 0 ? 'warn' : ''
+        });
+        kpis.push({
+            label: 'الذمم الدائنة',
+            value: fmtCurrency(ap),
+            hint: 'مستحقات الموردين',
+            icon: 'fa-money-bill-transfer',
+            tier: ap > 0 ? 'warn' : ''
+        });
+
+        var balanced = Math.abs(diff) <= 0.01;
+        kpis.push({
+            label: 'الفرق',
+            value: fmtCurrency(diff),
+            hint: balanced ? 'الميزانية متوازنة' : 'يحتاج مراجعة',
+            icon: balanced ? 'fa-check-circle' : 'fa-exclamation-triangle',
+            tier: balanced ? 'success' : 'danger'
+        });
+    }
+
+    if (!kpis.length) {
+        grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1;padding:20px"><i class="fas fa-gauge-high"></i><p>لا توجد مؤشرات لعرضها</p></div>';
+        if (kpiCount) kpiCount.textContent = '0';
+        return;
+    }
+
+    grid.innerHTML = kpis.map(function (k) {
+        return '<div class="kpi-card ' + esc(k.tier || '') + '">' +
+            '<div class="kpi-label"><i class="fas ' + esc(k.icon) + '"></i> ' + esc(k.label) + '</div>' +
+            '<div class="kpi-value">' + esc(k.value) + '</div>' +
+            '<div class="kpi-hint">' + esc(k.hint) + '</div>' +
+        '</div>';
+    }).join('');
+
+    if (kpiCount) kpiCount.textContent = String(kpis.length);
+}
+
+function renderHealthCheck() {
+    var wrap = $('healthCheckWrap');
+    if (!wrap) return;
+    var bal = state.balanceSheet;
+    if (!bal) {
+        wrap.innerHTML = '<div class="health-check">' +
+            '<div class="health-icon warn"><i class="fas fa-hourglass-half"></i></div>' +
+            '<div class="health-text"><div class="health-title">لا توجد بيانات</div>' +
+            '<div class="health-detail">—</div></div></div>';
+        return;
+    }
+    var diff = num(bal.difference, 0);
+    var balanced = Math.abs(diff) <= 0.01;
+    var assets = num(bal.total_assets, 0);
+    var liabilities = num(bal.total_liabilities, 0);
+    var equity = num(bal.total_equity, 0);
+
+    var iconCls = balanced ? 'ok' : (Math.abs(diff) < Math.abs(assets) * 0.05 ? 'warn' : 'bad');
+    var icon = balanced ? 'fa-check-circle' : (iconCls === 'warn' ? 'fa-exclamation-circle' : 'fa-times-circle');
+    var title = balanced ? 'الميزانية متوازنة' : 'الميزانية غير متوازنة';
+    var detail = 'أصول ' + fmtCurrency(assets) + ' = خصوم ' + fmtCurrency(liabilities) + ' + حقوق ' + fmtCurrency(equity) + ' | فرق ' + fmtCurrency(diff);
+
+    wrap.innerHTML = '<div class="health-check">' +
+        '<div class="health-icon ' + iconCls + '"><i class="fas ' + icon + '"></i></div>' +
+        '<div class="health-text">' +
+            '<div class="health-title">' + esc(title) + '</div>' +
+            '<div class="health-detail">' + esc(detail) + '</div>' +
+        '</div></div>';
+}
+
+function renderRatios() {
+    var list = $('ratioList');
+    if (!list) return;
+    var ratios = computeRatios();
+    if (!ratios.length) {
+        list.innerHTML = '<div class="empty-state" style="padding:20px"><i class="fas fa-calculator"></i><p>لا توجد بيانات كافية للنسب</p></div>';
+        return;
+    }
+    list.innerHTML = ratios.map(function (r) {
+        return '<div class="ratio-item">' +
+            '<div class="ratio-info">' +
+                '<div class="ratio-name">' + esc(r.name) + '</div>' +
+                '<div class="ratio-desc">' + esc(r.desc) + '</div>' +
+            '</div>' +
+            '<div class="ratio-value ' + esc(r.tier) + '">' + esc(r.display) + '</div>' +
+        '</div>';
+    }).join('');
+}
+
+/* ────────── Screen Data Resolution ────────── */
+function currentScreenRows() {
+    switch (state.activeScreen) {
+        case 'balanceSheet':
+            return buildBalanceSheetRows(state.balanceSheet);
+        case 'trialBalance':
+            return state.trialBalance.slice();
+        case 'ledger':
+            return state.ledgerEntries.slice();
+        case 'profit':
+            return state.profitReport ? flattenRows(state.profitReport) : [];
+        case 'journal':
+            return state.journalEntries.slice();
+        case 'kpi':
+            return state.kpiData.slice();
+        default:
+            return [];
+    }
+}
+
+function screenSubtitle() {
+    var screen = CFG.screens.find(function (s) { return s.key === state.activeScreen; });
+    if (!screen) return '';
+    return screen.title;
+}
+
+/* ────────── Filter + Render ────────── */
+function applyFilter() {
+    var rows = currentScreenRows();
+    var q = normalizeText(state.searchTerm);
+
+    if (q) {
+        var terms = q.split(' ').filter(Boolean);
+        rows = rows.filter(function (row) {
+            var text = normalizeText(JSON.stringify(row || {}));
+            return terms.every(function (t) { return text.indexOf(t) !== -1; });
+        });
+    }
+
+    if (state.filter !== 'all') {
+        rows = rows.filter(function (row) {
+            var t = String(row.account_type || '').toLowerCase();
+            return t === state.filter;
+        });
+    }
+
+    state.filteredRows = rows;
+    renderDataCards(rows);
+    renderDataTable(rows);
+    updateBadges(rows.length);
+}
+
+function updateBadges(count) {
+    var ic = $('itemCount'); if (ic) ic.textContent = String(count);
+    var pt = $('panelTitle'); if (pt) pt.textContent = screenSubtitle();
+}
+
+function classifyRow(row) {
+    var t = String(row.account_type || '').toLowerCase();
+    if (t === 'asset' || t === 'liability' || t === 'equity' || t === 'revenue' || t === 'expense') return t;
+    if (row.status === 'posted') return 'equity';
+    return '';
+}
+
+function renderDataCards(rows) {
+    var box = $('cardsContainer');
+    if (!box) return;
+    box.classList.toggle('hidden', state.viewMode !== 'cards');
+    if (state.viewMode !== 'cards') return;
+
+    if (!rows.length) {
+        box.innerHTML = '<div class="empty-state"><i class="fas fa-inbox"></i><p>لا توجد بيانات مطابقة. اضغط «تحديث» للمحاولة مرة أخرى.</p></div>';
+        return;
+    }
+
+    box.innerHTML = rows.map(function (row, index) {
+        var cat = classifyRow(row);
+        var cardCls = 'data-card' + (cat ? ' cat-' + cat : '');
+
+        var title = row.account_name_ar || row.account_name || row.entry_number || row.kpi_name_ar || row.kpi_name || row.description_ar || row.description || ('سجل #' + (index + 1));
+        var code = row.account_code || row.entry_number || row.kpi_code || '';
+        var balance = num(row.balance, num(row.closing_balance, num(row.actual_value, num(row.net_amount, NaN))));
+        var balanceDisplay = isFinite(balance) ? fmtCurrency(balance) : '';
+
+        var subtitleParts = [];
+        if (code) subtitleParts.push('كود: ' + code);
+        if (row.account_type) subtitleParts.push('النوع: ' + row.account_type);
+        if (row.level) subtitleParts.push('المستوى: ' + row.level);
+
+        var fields = [];
+        if (row.opening_balance !== undefined) fields.push({ l: 'الرصيد الافتتاحي', v: fmtCurrency(row.opening_balance) });
+        if (row.debit_total !== undefined) fields.push({ l: 'إجمالي المدين', v: fmtCurrency(row.debit_total) });
+        if (row.credit_total !== undefined) fields.push({ l: 'إجمالي الدائن', v: fmtCurrency(row.credit_total) });
+        if (row.debit !== undefined) fields.push({ l: 'مدين', v: fmtCurrency(row.debit) });
+        if (row.credit !== undefined) fields.push({ l: 'دائن', v: fmtCurrency(row.credit) });
+        if (row.entry_date) fields.push({ l: 'التاريخ', v: row.entry_date });
+        if (row.status) fields.push({ l: 'الحالة', v: row.status });
+        if (row.target_value !== undefined) fields.push({ l: 'الهدف', v: fmtCurrency(row.target_value) });
+        if (row.actual_value !== undefined) fields.push({ l: 'الفعلي', v: fmtCurrency(row.actual_value) });
+
+        var catBadge = cat ? '<span class="cat-badge ' + esc(cat) + '">' + esc(cat) + '</span>' : '';
+
+        return '<article class="' + cardCls + '">' +
+            '<div class="data-card-head">' +
+                '<div class="data-card-title-wrap">' +
+                    '<div class="data-card-title">' +
+                        '<i class="fas fa-circle-dot"></i> ' + esc(title) + ' ' + catBadge +
+                    '</div>' +
+                    '<div class="data-card-subtitle">' + esc(subtitleParts.join(' • ')) + '</div>' +
+                '</div>' +
+                (balanceDisplay ? '<div class="data-card-value">' + esc(balanceDisplay) + '</div>' : '') +
+            '</div>' +
+            (fields.length ?
+                '<div class="data-fields">' +
+                    fields.slice(0, 6).map(function (f) {
+                        return '<div class="data-field"><span>' + esc(f.l) + '</span><strong>' + esc(f.v) + '</strong></div>';
+                    }).join('') +
+                '</div>' : '') +
+            '<div class="action-row">' +
+                '<button class="btn" type="button" data-view="' + index + '"><i class="fas fa-eye"></i> تفاصيل</button>' +
+            '</div>' +
+        '</article>';
+    }).join('');
+
+    $$('[data-view]', box).forEach(function (b) {
+        b.onclick = function () { openDetails(Number(b.getAttribute('data-view'))); };
+    });
+}
+
+function renderDataTable(rows) {
+    var wrap = $('tableWrap');
+    if (!wrap) return;
+    wrap.classList.toggle('hidden', state.viewMode !== 'table');
+    if (state.viewMode !== 'table') return;
+
+    if (!rows.length) {
+        wrap.innerHTML = '<div class="empty-state">لا توجد بيانات</div>';
+        return;
+    }
+
+    // Collect all keys from all rows
+    var keys = [];
+    var seen = {};
+    rows.forEach(function (r) {
+        Object.keys(r || {}).forEach(function (k) {
+            if (!seen[k]) { seen[k] = 1; keys.push(k); }
+        });
+    });
+
+    // Prioritize common keys
+    var priority = ['account_code','account_name_ar','account_name','account_type','level','debit','credit','balance','opening_balance','debit_total','credit_total','entry_number','entry_date','description','status','kpi_code','kpi_name_ar','actual_value','target_value'];
+    keys.sort(function (a, b) {
+        var ia = priority.indexOf(a), ib = priority.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+    });
+
+    var header = '<thead><tr>' + keys.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead>';
+    var body = '<tbody>' + rows.map(function (r) {
+        return '<tr>' + keys.map(function (k) {
+            var v = r[k];
+            if (v === null || v === undefined) return '<td>—</td>';
+            if (typeof v === 'object') return '<td title="' + esc(JSON.stringify(v)) + '">' + esc(Array.isArray(v) ? '[' + v.length + ']' : '{...}') + '</td>';
+            var sv = String(v);
+            return '<td title="' + esc(sv) + '">' + esc(sv.length > 60 ? sv.slice(0, 57) + '...' : sv) + '</td>';
+        }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+
+    wrap.innerHTML = '<table>' + header + body + '</table>';
+}
+
+/* ────────── Details Modal ────────── */
+function openDetails(index) {
+    var rows = state.filteredRows || [];
+    var row = rows[index];
+    if (!row) { showToast('السجل غير موجود', true); return; }
+
+    var title = row.account_name_ar || row.account_name || row.entry_number || row.kpi_name_ar || ('سجل #' + index);
+    var entries = Object.keys(row).map(function (k) {
+        var v = row[k];
+        var display;
+        if (v === null || v === undefined) display = '—';
+        else if (typeof v === 'object') display = Array.isArray(v) ? '[' + v.length + ']' : JSON.stringify(v);
+        else display = String(v);
+        return '<div class="detail-item"><span>' + esc(k) + '</span><strong>' + esc(display) + '</strong></div>';
+    }).join('');
+
+    var body = $('detailsBody');
+    if (body) {
+        body.innerHTML =
+            '<div class="detail-grid">' + entries + '</div>' +
+            '<details style="margin-top:14px">' +
+                '<summary style="cursor:pointer;color:var(--violet-primary);font-weight:800;padding:6px"><i class="fas fa-code"></i> JSON الخام</summary>' +
+                '<pre class="raw-json">' + esc(JSON.stringify(row, null, 2)) + '</pre>' +
+            '</details>';
+    }
+    openModal('detailsModal');
+}
+
+/* ────────── Modals ────────── */
+function openModal(id) {
+    var el = $(id);
+    if (el) el.classList.add('show');
+}
+function closeModal(id) {
+    if (!id) {
+        $$('.modal-overlay').forEach(function (el) { el.classList.remove('show'); });
+        return;
+    }
+    var el = $(id);
+    if (el) el.classList.remove('show');
+}
+
+/* ────────── Reports ────────── */
+function openReport(specKey) {
+    specKey = specKey || 'balanceSheet';
+    state.activeReportKey = specKey;
+
+    var spec = reportSpecs[specKey];
+    if (!spec) return;
+
+    var titleEl = $('reportTitle');
+    if (titleEl) titleEl.innerHTML = '<i class="fas ' + esc(spec.icon || 'fa-file-alt') + '"></i> ' + esc(spec.title);
+
+    if ($('reportFrom')) $('reportFrom').value = state.period.from;
+    if ($('reportTo')) $('reportTo').value = state.period.to;
+
+    var res = $('reportResults');
+    if (res) res.innerHTML = '<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط «توليد» لعرض ' + esc(spec.title) + ' من قاعدة البيانات.</p></div>';
+
+    openModal('reportModal');
+}
+
+var reportSpecs = {
+    balanceSheet: { title: 'الميزانية العمومية', icon: 'fa-scale-balanced', method: 'getBalanceSheet', args: function () { return [state.period.to, 0]; } },
+    trialBalance: { title: 'ميزان المراجعة', icon: 'fa-list-check', method: 'getChartTrialBalance', args: function () { return [state.period.from, state.period.to]; } },
+    ledger: { title: 'دفتر الأستاذ', icon: 'fa-book', method: 'getLedgerEntries', args: function () { return [JSON.stringify({ from_date: state.period.from, to_date: state.period.to, limit: 0 })]; } },
+    profit: { title: 'الأرباح والخسائر', icon: 'fa-chart-line', method: 'getProfitReport', args: function () { return [state.period.from, state.period.to]; } },
+    journal: { title: 'قيود اليومية', icon: 'fa-book-journal-whills', method: 'getJournalEntries', args: function () { return [JSON.stringify({ from_date: state.period.from, to_date: state.period.to, limit: 0 })]; } },
+    kpi: { title: 'مؤشرات الأداء', icon: 'fa-gauge-high', method: 'getKPIDashboard', args: function () { return [JSON.stringify({ start_date: state.period.from, end_date: state.period.to })]; } },
+    eod: { title: 'الإقفال اليومي', icon: 'fa-calendar-check', method: 'getEodReport', args: function () { return []; } },
+    overdue: { title: 'المدفوعات المتأخرة', icon: 'fa-clock', method: 'getOverdueReport', args: function () { return []; } }
+};
+
+function generateReport() {
+    var spec = reportSpecs[state.activeReportKey] || reportSpecs.balanceSheet;
+
+    // Sync dates
+    if ($('reportFrom')) state.period.from = $('reportFrom').value || today();
+    if ($('reportTo')) state.period.to = $('reportTo').value || today();
+
+    if (state.period.from > state.period.to) {
+        showToast('تاريخ البداية يجب أن يسبق النهاية', true);
+        return;
+    }
+
+    setLoading(true);
+    var res = $('reportResults');
+    if (res) res.innerHTML = '<div class="skeleton-card"><div class="skeleton-row w60"></div><div class="skeleton-row w80"></div><div class="skeleton-row w40"></div></div>';
+
+    invoke(spec.method, spec.args()).then(function (result) {
+        var rows = flattenRows(result);
+        state.reportRows = rows;
+        state.reportGeneratedAt = new Date();
+        renderReportRows(rows, res);
+        showToast('تم توليد ' + spec.title + ' من المصدر (' + rows.length + ' سجل)');
+        setLoading(false);
+    }).catch(function (e) {
+        if (res) res.innerHTML = '<div class="empty-state"><i class="fas fa-file-circle-xmark"></i><p>تعذر توليد التقرير</p></div>';
+        showToast(e.message || 'فشل التقرير', true);
+        setLoading(false);
+    });
+}
+
+function renderReportRows(rows, container) {
+    if (!container) return;
+    if (!rows.length) {
+        container.innerHTML = '<div class="empty-state"><i class="fas fa-file-circle-xmark"></i><p>لا توجد بيانات للتقرير المحدد.</p></div>';
+        return;
+    }
+
+    // Collect all keys
+    var keys = [];
+    var seen = {};
+    rows.forEach(function (r) {
+        Object.keys(r || {}).forEach(function (k) {
+            if (!seen[k]) { seen[k] = 1; keys.push(k); }
+        });
+    });
+
+    // Priorities
+    var priority = ['account_code','account_name_ar','account_name','account_type','level','opening_balance','debit','credit','debit_total','credit_total','balance','entry_number','entry_date','description','description_ar','status','kpi_code','kpi_name_ar','actual_value','target_value','total_assets','total_liabilities','total_equity','net_income'];
+    keys.sort(function (a, b) {
+        var ia = priority.indexOf(a), ib = priority.indexOf(b);
+        if (ia === -1 && ib === -1) return a.localeCompare(b);
+        if (ia === -1) return 1;
+        if (ib === -1) return -1;
+        return ia - ib;
+    });
+
+    // For balance sheet, do NOT hide side content; show all keys
+    var header = '<thead><tr>' + keys.map(function (k) { return '<th>' + esc(k) + '</th>'; }).join('') + '</tr></thead>';
+    var body = '<tbody>' + rows.map(function (r) {
+        return '<tr>' + keys.map(function (k) {
+            var v = r[k];
+            if (v === null || v === undefined) return '<td>—</td>';
+            if (typeof v === 'object') {
+                if (Array.isArray(v)) return '<td>[' + v.length + ' عنصر]</td>';
+                return '<td>{كائن}</td>';
+            }
+            var sv = String(v);
+            return '<td title="' + esc(sv) + '">' + esc(sv.length > 80 ? sv.slice(0, 77) + '...' : sv) + '</td>';
+        }).join('') + '</tr>';
+    }).join('') + '</tbody>';
+
+    container.innerHTML = '<table>' + header + body + '</table>';
+}
+
+/* ────────── Export ────────── */
+function exportData(rows) {
+    rows = rows || state.reportRows || state.filteredRows || currentScreenRows();
+    if (!rows.length) {
+        showToast('لا توجد بيانات للتصدير', true);
+        return;
+    }
+    var keys = [];
+    var seen = {};
+    rows.forEach(function (r) {
+        Object.keys(r || {}).forEach(function (k) {
+            if (!seen[k]) { seen[k] = 1; keys.push(k); }
+        });
+    });
+    var lines = [keys.map(function (k) { return '"' + k + '"'; }).join(',')];
+    rows.forEach(function (r) {
+        lines.push(keys.map(function (k) {
+            var v = r[k];
+            if (v == null) return '""';
+            if (typeof v === 'object') return '"' + JSON.stringify(v).replace(/"/g, '""') + '"';
+            return '"' + String(v).replace(/"/g, '""') + '"';
+        }).join(','));
+    });
+    var evidence = window.ReportEvidenceRuntime && window.ReportEvidenceRuntime.get('accounting', state.period.from || '', state.period.to || '');
+    if (evidence && window.ReportEvidenceRuntime) lines = lines.concat(window.ReportEvidenceRuntime.csvLines(evidence));
+    var csv = '\ufeff' + lines.join('\n');
+    var blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'accounting-' + state.activeScreen + '-' + today() + '.csv';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    showToast('تم تصدير ' + rows.length + ' سجل إلى CSV');
+}
+
+function exportJSON(rows) {
+    rows = rows || state.reportRows || state.filteredRows || currentScreenRows();
+    if (!rows.length) { showToast('لا توجد بيانات للتصدير', true); return; }
+    var content = JSON.stringify(rows, null, 2);
+    var blob = new Blob([content], { type: 'application/json;charset=utf-8' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'accounting-' + state.activeScreen + '-' + today() + '.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    showToast('تم تصدير JSON');
+}
+
+/* ────────── Filters ────────── */
+function setFilter(key) {
+    state.filter = key;
+    var chips = $('filterChips');
+    if (chips) {
+        $$('.filter-chip', chips).forEach(function (c) {
+            c.classList.toggle('active', c.getAttribute('data-filter') === key);
+        });
+    }
+    var nav = $('bottomNav');
+    if (nav) {
+        $$('.nav-item', nav).forEach(function (n) {
+            n.classList.toggle('active', n.getAttribute('data-filter') === key);
+        });
+    }
+    applyFilter();
+}
+
+function renderFilters() {
+    var chips = $('filterChips');
+    if (chips) {
+        chips.innerHTML = CFG.screens.map(function (s, i) {
+            var active = state.activeScreen === s.key ? ' active' : '';
+            return '<button type="button" class="filter-chip' + active + '" data-screen="' + esc(s.key) + '" role="tab">' +
+                '<i class="fas ' + esc(s.icon) + '"></i> ' + esc(s.label) +
+            '</button>';
+        }).join('');
+        chips.onclick = function (e) {
+            var btn = e.target.closest('[data-screen]');
+            if (!btn) return;
+            selectScreen(btn.getAttribute('data-screen'));
+        };
+    }
+
+    var nav = $('bottomNav');
+    if (nav) {
+        nav.innerHTML = CFG.screens.map(function (s) {
+            var active = state.activeScreen === s.key ? ' active' : '';
+            return '<button type="button" class="nav-item' + active + '" data-screen="' + esc(s.key) + '">' +
+                '<i class="fas ' + esc(s.icon) + '"></i><span>' + esc(s.label) + '</span>' +
+            '</button>';
+        }).join('');
+        nav.onclick = function (e) {
+            var btn = e.target.closest('[data-screen]');
+            if (!btn) return;
+            selectScreen(btn.getAttribute('data-screen'));
+        };
+    }
+}
+
+function selectScreen(key) {
+    if (!CFG.screens.find(function (s) { return s.key === key; })) return;
+    state.activeScreen = key;
+    renderFilters();
+    applyFilter();
+    var pt = $('panelTitle');
+    if (pt) pt.textContent = screenSubtitle();
+}
+
+/* ────────── Sidebar ────────── */
+function openSidebar() {
+    var side = $('sidebar');
+    var toggle = $('sidebarToggle');
+    if (!side || !toggle) return;
+    side.classList.add('open');
+    side.setAttribute('aria-hidden', 'false');
+    toggle.classList.add('hidden');
+    toggle.setAttribute('aria-expanded', 'true');
+}
+
+function closeSidebar() {
+    var side = $('sidebar');
+    var toggle = $('sidebarToggle');
+    if (!side || !toggle) return;
+    side.classList.remove('open');
+    side.setAttribute('aria-hidden', 'true');
+    toggle.classList.remove('hidden');
+    toggle.setAttribute('aria-expanded', 'false');
+}
+
+function isSidebarOpen() {
+    var side = $('sidebar');
+    return !!(side && side.classList.contains('open'));
+}
+
+/* ────────── Theme ────────── */
+function applyTheme() {
+    var saved = 'light';
+    try { saved = localStorage.getItem('acct_theme') || 'light'; } catch (e) {}
+    if (saved === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    var icon = $('themeIcon');
+    if (icon) icon.textContent = saved === 'dark' ? '🌞' : '🌙';
+}
+
+function toggleTheme() {
+    var isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+    var next = isDark ? 'light' : 'dark';
+    if (next === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
+    else document.documentElement.removeAttribute('data-theme');
+    try { localStorage.setItem('acct_theme', next); } catch (e) {}
+    var icon = $('themeIcon');
+    if (icon) icon.textContent = next === 'dark' ? '🌞' : '🌙';
+}
+
+/* ────────── Period ────────── */
+function applyQuickRange(range) {
+    var now = new Date();
+    var from, to = today();
+    switch (range) {
+        case 'today':
+            from = today();
+            break;
+        case 'week': {
+            var day = now.getDay(); // 0=Sun
+            var offset = day === 0 ? 6 : day - 1;
+            var w = new Date(now);
+            w.setDate(now.getDate() - offset);
+            from = businessDayDate(w);
+            break;
+        }
+        case 'month':
+            from = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0') + '-01';
+            break;
+        case 'quarter': {
+            var q = Math.floor(now.getMonth() / 3);
+            var qm = q * 3 + 1;
+            from = now.getFullYear() + '-' + String(qm).padStart(2, '0') + '-01';
+            break;
+        }
+        case 'year':
+            from = now.getFullYear() + '-01-01';
+            break;
+        default:
+            from = today();
+    }
+    state.period.from = from;
+    state.period.to = to;
+
+    $$('.range-pill').forEach(function (p) {
+        p.classList.toggle('active', p.getAttribute('data-range') === range);
+    });
+
+    if ($('reportFrom')) $('reportFrom').value = from;
+    if ($('reportTo')) $('reportTo').value = to;
+
+    reloadAll();
+}
+
+/* ────────── Navigation ────────── */
+function goHome() {
+    try { window.location.href = '../main.html'; }
+    catch (e) { showToast('تعذر العودة للرئيسية', true); }
+}
+
+/* ────────── Reload All Data ────────── */
+function reloadAll() {
+    if (!state.bridgeReady) {
+        setOffline(true);
+        showToast('Android Bridge غير متاح', true);
+        return;
+    }
+
+    setLoading(true);
+    var box = $('cardsContainer');
+    if (box) {
+        box.innerHTML = '<div class="skeleton-card"><div class="skeleton-row w60"></div><div class="skeleton-row w80"></div><div class="skeleton-row w40"></div></div>' +
+            '<div class="skeleton-card"><div class="skeleton-row w60"></div><div class="skeleton-row w80"></div><div class="skeleton-row w40"></div></div>';
+    }
+
+    Promise.all([
+        loadBalanceSheet().catch(function () { return null; }),
+        loadTrialBalance(),
+        loadLedgerEntries(),
+        loadProfitReport(),
+        loadJournalEntries(),
+        loadKPIDashboard()
+    ]).then(function () {
+        setOffline(false);
+        renderStats();
+        renderKPIs();
+        renderHealthCheck();
+        renderRatios();
+        applyFilter();
+        state.loadedAt = new Date();
+        var balanced = state.balanceSheet && Math.abs(num(state.balanceSheet.difference, 0)) <= 0.01;
+        showToast(balanced === false ? 'تم التحميل، لكن الميزانية غير متوازنة' : 'تم تحديث البيانات بنجاح');
+    }).catch(function (e) {
+        setOffline(true);
+        showToast(e.message || 'فشل التحميل', true);
+    }).then(function () {
+        setLoading(false);
+    });
+}
+
+/* ────────── Snapshot ────────── */
+function saveSnapshot() {
+    if (!hasMethod('saveBalanceSheet')) {
+        showToast('عقد حفظ اللقطة غير متاح', true);
+        return;
+    }
+    setLoading(true);
+    invoke('saveBalanceSheet', [state.period.to, 0]).then(function (result) {
+        showToast((result && result.message) || 'تم حفظ لقطة الميزانية');
+    }).catch(function (e) {
+        showToast(e.message || 'فشل حفظ اللقطة', true);
+    }).then(function () {
+        setLoading(false);
+    });
+}
+
+/* ────────── Verify Balance ────────── */
+function verifyBalance() {
+    var bal = state.balanceSheet;
+    if (!bal) {
+        showToast('لم تُحمَّل الميزانية بعد', true);
+        return;
+    }
+    var diff = num(bal.difference, 0);
+    var balanced = Math.abs(diff) <= 0.01;
+    if (balanced) {
+        showToast('الميزانية متوازنة تماماً ✓');
+    } else {
+        showToast('فرق في الميزانية: ' + fmtCurrency(diff), true);
+    }
+    // Reopen the health modal view
+    renderHealthCheck();
+}
+
+/* ────────── Event Wiring ────────── */
+function wireEvents() {
+    // Search
+    var si = $('searchInput');
+    if (si) {
+        var debounce;
+        si.oninput = function () {
+            state.searchTerm = si.value;
+            clearTimeout(debounce);
+            debounce = setTimeout(applyFilter, 180);
+        };
+    }
+    var sc = $('searchClear');
+    if (sc) sc.onclick = function () {
+        var inp = $('searchInput');
+        if (inp) { inp.value = ''; state.searchTerm = ''; applyFilter(); inp.focus(); }
+    };
+
+    // Theme
+    var tt = $('themeToggle');
+    if (tt) tt.onclick = toggleTheme;
+
+    // Home
+    var hb = $('homeBtn');
+    if (hb) hb.onclick = goHome;
+
+    // Top actions
+    var rb = $('refreshBtn');
+    if (rb) rb.onclick = reloadAll;
+    var vb = $('verifyBtn');
+    if (vb) vb.onclick = verifyBalance;
+    var sb = $('snapshotBtn');
+    if (sb) sb.onclick = saveSnapshot;
+    var eb = $('exportBtn');
+    if (eb) eb.onclick = function () { exportData(); };
+    var vt = $('viewToggle');
+    if (vt) vt.onclick = function () {
+        state.viewMode = state.viewMode === 'cards' ? 'table' : 'cards';
+        vt.innerHTML = state.viewMode === 'cards'
+            ? '<i class="fas fa-table"></i> جدول'
+            : '<i class="fas fa-th-large"></i> بطاقات';
+        $$('#viewToggleBar button').forEach(function (b) {
+            b.classList.toggle('active', b.getAttribute('data-view') === state.viewMode);
+        });
+        applyFilter();
+    };
+
+    // View toggle bar
+    var vtb = $('viewToggleBar');
+    if (vtb) {
+        vtb.onclick = function (e) {
+            var btn = e.target.closest('[data-view]');
+            if (!btn) return;
+            state.viewMode = btn.getAttribute('data-view');
+            $$('#viewToggleBar button').forEach(function (b) {
+                b.classList.toggle('active', b === btn);
+            });
+            var vt2 = $('viewToggle');
+            if (vt2) {
+                vt2.innerHTML = state.viewMode === 'cards'
+                    ? '<i class="fas fa-table"></i> جدول'
+                    : '<i class="fas fa-th-large"></i> بطاقات';
+            }
+            applyFilter();
+        };
+    }
+
+    // Quick ranges
+    var qr = $('quickRange');
+    if (qr) {
+        qr.onclick = function (e) {
+            var btn = e.target.closest('[data-range]');
+            if (!btn) return;
+            applyQuickRange(btn.getAttribute('data-range'));
+        };
+    }
+
+    // Sidebar toggle
+    var toggle = $('sidebarToggle');
+    if (toggle) {
+        toggle.onclick = function (e) {
+            e.stopPropagation();
+            if (isSidebarOpen()) closeSidebar();
+            else openSidebar();
+        };
+    }
+
+    // Sidebar buttons — CLOSE FIRST, then act
+    var side = $('sidebar');
+    if (side) {
+        side.onclick = function (e) {
+            var btn = e.target.closest('.sidebar-btn');
+            if (!btn) return;
+            e.stopPropagation();
+            var action = btn.getAttribute('data-action');
+            closeSidebar();
+            setTimeout(function () {
+                if (action === 'reload') reloadAll();
+                else if (action === 'export') exportData();
+                else if (action === 'print') window.print();
+                else if (action === 'balance') verifyBalance();
+                else if (action === 'home') goHome();
+            }, 200);
+        };
+    }
+
+    // Close sidebar on outside click (capture)
+    document.addEventListener('click', function (e) {
+        if (!isSidebarOpen()) return;
+        var s = $('sidebar');
+        var t = $('sidebarToggle');
+        if (s && s.contains(e.target)) return;
+        if (t && t.contains(e.target)) return;
+        closeSidebar();
+    }, true);
+
+    // Escape key
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            $$('.modal-overlay.show').forEach(function (m) { m.classList.remove('show'); });
+            if (isSidebarOpen()) closeSidebar();
+        }
+    });
+
+    // Modal close
+    $$('[data-close]').forEach(function (b) {
+        b.onclick = function () { closeModal(b.getAttribute('data-close')); };
+    });
+
+    // Modal background close
+    $$('.modal-overlay[data-close-on-bg="true"]').forEach(function (ov) {
+        ov.onclick = function (e) {
+            if (e.target === ov) ov.classList.remove('show');
+        };
+    });
+
+    // Report actions
+    var gr = $('generateReportBtn');
+    if (gr) gr.onclick = generateReport;
+    var erb = $('exportReportBtn');
+    if (erb) erb.onclick = function () { exportData(state.reportRows || []); };
+    var ejb = $('exportJsonBtn');
+    if (ejb) ejb.onclick = function () { exportJSON(state.reportRows || []); };
+    var prb = $('printReportBtn');
+    if (prb) prb.onclick = function () {
+        if (!state.reportRows || !state.reportRows.length) {
+            showToast('ولّد التقرير أولاً', true);
+            return;
+        }
+        window.print();
+    };
+
+    // Screen title tooltip
+    var st = $('screenTitle');
+    if (st) {
+        st.onclick = function () {
+            showToast('اختر تقريراً من الشريط السفلي أو العلوي. جميع البيانات من SQLite مباشرة.');
+        };
+    }
+}
+
+/* ────────── Expose Globals for Legacy Compatibility ────────── */
+function exposeGlobals() {
+    window.goHome = goHome;
+    window.reloadData = reloadAll;
+    window.openReport = openReport;
+    window.generateReport = generateReport;
+    window.exportData = exportData;
+    window.printCurrentReport = function () { window.print(); };
+    window.openDetails = openDetails;
+    window.openModal = openModal;
+    window.closeModal = closeModal;
+}
+
+/* ────────── Bootstrap ────────── */
+function boot() {
+    if (state.initialised) return;
+    state.initialised = true;
+
+    try { applyTheme(); } catch (e) { console.error('theme:', e); }
+    try { renderFilters(); } catch (e) { console.error('filters:', e); }
+    try { wireEvents(); } catch (e) { console.error('wireEvents:', e); }
+    try { exposeGlobals(); } catch (e) { console.error('exposeGlobals:', e); }
+
+    // Defaults for date inputs
+    if ($('reportFrom')) $('reportFrom').value = state.period.from;
+    if ($('reportTo')) $('reportTo').value = state.period.to;
+
+    // Init stats skeleton
+    renderStats();
+    renderKPIs();
+    renderHealthCheck();
+    renderRatios();
+
+    // Wait for bridge then load
+    waitForBridge(function (ready) {
+        if (!ready) {
+            setOffline(true);
+            var box = $('cardsContainer');
+            if (box) {
+                box.innerHTML = '<div class="empty-state"><i class="fas fa-plug-circle-xmark"></i>' +
+                    '<p>Android Bridge غير متاح — تعذّر تحميل البيانات.<br>أعد فتح الشاشة أو تحقق من التطبيق.</p></div>';
+            }
+            return;
+        }
+        reloadAll();
+    });
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+} else {
+    boot();
+}
+window.addEventListener('load', boot);
+
+})();
+</script>
+
+<script>
+(function initReportFilterCollapse(){
+  function setup(){
+    document.querySelectorAll('.filter-bar, .filter-chips').forEach(function(container, index){
+      if (!container || container.dataset.filterCollapseReady === '1') return;
+      container.dataset.filterCollapseReady = '1';
+      container.classList.add('report-filter-collapsible');
+      var id = 'reportFilterPanel_' + index;
+      container.id = container.id || id;
+      var toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'report-filter-toggle';
+      toggle.setAttribute('aria-expanded','false');
+      toggle.setAttribute('aria-controls',container.id);
+      toggle.innerHTML = '<span>عناصر الفلترة</span><span class="filter-arrow" aria-hidden="true">▼</span>';
+      container.parentNode.insertBefore(toggle, container);
+      toggle.addEventListener('click', function(){
+        var open = container.classList.toggle('is-open');
+        toggle.setAttribute('aria-expanded', String(open));
+      });
+    });
+  }
+  setup();
+})();
+</script>
+
+
+<style id="expandedAccountingStyles">
+.eac{margin:20px auto;padding:0 16px 20px;max-width:1400px;color:var(--text-primary,#1f2937);font-family:inherit}
+.eac *{box-sizing:border-box}.eac-card{background:var(--bg-card,#fff);border:1px solid var(--border-color,#dce5e0);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 5px 20px rgba(15,23,42,.05)}
+.eac-title{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}.eac-title h2{font-size:1.08rem;margin:0}
+.eac-note{font-size:.86rem;line-height:1.8;padding:10px 12px;border-radius:10px;background:rgba(184,139,69,.11);border:1px solid rgba(184,139,69,.28);margin:10px 0}
+.eac-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.eac-field{display:flex;flex-direction:column;gap:5px;min-width:0}.eac-field label{font-size:.8rem;font-weight:800}.eac-field input,.eac-field select,.eac-field textarea{width:100%;min-height:40px;padding:9px 10px;border:1px solid var(--border-color,#d1d5db);border-radius:9px;background:var(--bg-primary,#fff);color:inherit;font:inherit;font-size:.88rem}.eac-field textarea{min-height:95px;resize:vertical}
+.eac-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.eac-btn{font:inherit;font-size:.84rem;font-weight:800;cursor:pointer;border:1px solid var(--border-color,#d1d5db);border-radius:10px;padding:9px 13px;background:var(--bg-secondary,#f3f4f6);color:inherit}.eac-btn.primary{background:#176b53;color:#fff;border-color:#176b53}.eac-btn.gold{background:#946c25;color:#fff;border-color:#946c25}.eac-btn:disabled{opacity:.5;cursor:wait}
+.eac-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0}.eac-metric{padding:10px;border:1px solid var(--border-color,#dce5e0);border-radius:11px;min-width:0}.eac-metric small{display:block;color:var(--text-muted,#667085);font-size:.75rem;line-height:1.5}.eac-metric b{display:block;margin-top:4px;overflow-wrap:anywhere}
+.eac-table-wrap{overflow:auto;border:1px solid var(--border-color,#dce5e0);border-radius:10px;margin-top:10px}.eac-table{border-collapse:collapse;width:100%;font-size:.82rem;min-width:650px}.eac-table th,.eac-table td{padding:9px 10px;text-align:right;border-bottom:1px solid var(--border-color,#e5e7eb);vertical-align:top}.eac-table th{background:var(--bg-secondary,#f5f7f6);position:sticky;top:0}.eac-table tr:last-child td{border-bottom:0}.eac-status{padding:3px 8px;border-radius:99px;font-weight:800;display:inline-block;background:rgba(100,116,139,.12)}
+.eac-message{padding:10px 12px;margin:10px 0;border-radius:10px;border:1px solid var(--border-color,#dce5e0);white-space:pre-wrap;overflow-wrap:anywhere;font-size:.85rem;line-height:1.7}.eac-message.error{background:#fee2e2;color:#991b1b;border-color:#fecaca}.eac-empty{padding:14px;text-align:center;color:var(--text-muted,#667085);line-height:1.8}.eac-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.eac-columns>.eac-card{min-width:0}
+@media(max-width:900px){.eac-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.eac-columns{grid-template-columns:1fr}.eac-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:480px){.eac{padding:0 9px 16px}.eac-card{padding:12px}.eac-grid{grid-template-columns:1fr}.eac-title h2{font-size:1rem}}
+</style>
+<section class="eac" id="expandedAccountingWorkspace" aria-label="وظائف المحاسبة الموسعة">
+  <article class="eac-card">
+    <div class="eac-title"><h2>وظائف المحاسبة الموسعة</h2><span class="eac-status">SQLite · حسب المحطة المسجّلة</span></div>
+    <div class="eac-note">هذه الواجهات تستدعي خدمات المحاسبة الفعلية. لا يعلن النظام اكتمال الإقرار الضريبي أو المطابقة البنكية إلا إذا أعادت الخدمة أن شروط المراجعة مكتملة؛ تقرير VAT هنا ورقة عمل وليس إقراراً قانونياً جاهزاً للتقديم.</div>
+    <div class="eac-grid">
+      <div class="eac-field"><label for="eacAction">التقرير / الوظيفة</label><select id="eacAction">
+        <option value="profit_loss">قائمة الدخل / الأرباح والخسائر</option>
+        <option value="supplier_aging">أعمار ديون الموردين</option>
+        <option value="supplier_statement">كشف حساب مورد</option>
+        <option value="purchase_invoice_list">فواتير المشتريات العامة</option>
+        <option value="purchase_return_list">مرتجعات المشتريات</option>
+        <option value="cash_flow_statement">قائمة التدفقات النقدية</option>
+        <option value="equity_changes">التغيرات في حقوق الملكية</option>
+        <option value="vat_return">ورقة عمل VAT</option>
+        <option value="bank_statement_batches">كشوف البنوك المستوردة</option>
+      </select></div>
+      <div class="eac-field" id="eacSupplierField"><label for="eacSupplierId">المورد</label><select id="eacSupplierId"><option value="">جاري تحميل الموردين…</option></select></div>
+      <div class="eac-field"><label for="eacFrom">من تاريخ</label><input type="date" id="eacFrom"></div>
+      <div class="eac-field"><label for="eacTo">إلى تاريخ</label><input type="date" id="eacTo"></div>
+      <div class="eac-field" id="eacAsOfField"><label for="eacAsOf">تاريخ أعمار الموردين</label><input type="date" id="eacAsOf"></div>
+    </div>
+    <div class="eac-actions">
+      <button type="button" class="eac-btn primary" id="eacRun">تشغيل من SQLite</button>
+      <button type="button" class="eac-btn" id="eacReloadRefs">تحديث القوائم المرجعية</button>
+      <button type="button" class="eac-btn" id="eacExport">تصدير النتيجة JSON</button>
+    </div>
+    <div id="eacReportMessage" class="eac-message" hidden></div>
+    <div id="eacSummary" class="eac-metrics"></div>
+    <div id="eacRows"><div class="eac-empty">اختر وظيفة ثم اضغط «تشغيل من SQLite».</div></div>
+    <details class="eac-card" style="margin-top:12px"><summary>الاستجابة الخام للتدقيق والتتبع</summary><pre id="eacRaw" style="white-space:pre-wrap;overflow-wrap:anywhere;direction:ltr;text-align:left;font-size:.76rem"></pre></details>
+  </article>
+
+  <div class="eac-columns">
+    <article class="eac-card">
+      <div class="eac-title"><h2>إعداد ملف VAT للمحطة</h2></div>
+      <div class="eac-note">لا تؤكد الملف إلا بعد مراجعة الاختصاص الضريبي ورقم التسجيل وتواتر الإقرار وإصدار مخطط الإقرار الوطني. تأكيد الملف لا يحوّل ورقة العمل إلى إقرار قابل للتقديم.</div>
+      <div class="eac-grid">
+        <div class="eac-field"><label for="eacJurisdiction">رمز الدولة / الولاية</label><input id="eacJurisdiction" maxlength="30" placeholder="مثال: YE أو SA"></div>
+        <div class="eac-field"><label for="eacTaxNumber">رقم التسجيل الضريبي</label><input id="eacTaxNumber" maxlength="120"></div>
+        <div class="eac-field"><label for="eacFrequency">دورية الإقرار</label><select id="eacFrequency"><option value="monthly">شهري</option><option value="quarterly">ربع سنوي</option><option value="annually">سنوي</option></select></div>
+        <div class="eac-field"><label for="eacTaxCurrency">معرف عملة التقرير</label><input id="eacTaxCurrency" type="number" min="1" value="1"></div>
+        <div class="eac-field" style="grid-column:1/-1"><label for="eacTaxSchema">إصدار مخطط الإقرار / التصنيف الوطني</label><input id="eacTaxSchema" maxlength="80" placeholder="رقم إصدار مخطط معتمد"></div>
+      </div>
+      <label style="display:flex;gap:8px;align-items:flex-start;margin-top:12px;font-size:.85rem;line-height:1.7"><input id="eacTaxConfirm" type="checkbox" style="margin-top:5px"> أؤكد أن بيانات الملف الضريبي ومخطط التصنيف تمت مراجعتها من المسؤول المختص.</label>
+      <div class="eac-actions"><button type="button" class="eac-btn gold" id="eacSaveTax">حفظ ملف VAT</button></div>
+      <div id="eacTaxMessage" class="eac-message" hidden></div>
+    </article>
+
+    <article class="eac-card">
+      <div class="eac-title"><h2>تصنيف الحسابات للتقارير</h2></div>
+      <div class="eac-note">تتطلب قائمة التدفقات النقدية تصنيف الحسابات المقابلة إلى تشغيلي أو استثماري أو تمويلي. الحسابات غير المصنفة تظهر كفجوة ولا تُخفى من التقرير.</div>
+      <div class="eac-grid">
+        <div class="eac-field" style="grid-column:1/-1"><label for="eacAccount">الحساب الورقي</label><select id="eacAccount"><option value="">جاري تحميل الحسابات…</option></select></div>
+        <div class="eac-field"><label for="eacClassType">نوع التصنيف</label><select id="eacClassType"><option value="cash_flow">التدفق النقدي</option><option value="equity">حقوق الملكية</option></select></div>
+        <div class="eac-field"><label for="eacClassCode">التصنيف</label><select id="eacClassCode"><option value="operating">تشغيلي</option><option value="investing">استثماري</option><option value="financing">تمويلي</option></select></div>
+      </div>
+      <div class="eac-actions"><button type="button" class="eac-btn primary" id="eacSaveClass">حفظ التصنيف</button></div>
+      <div id="eacClassMessage" class="eac-message" hidden></div>
+    </article>
+  </div>
+
+  <article class="eac-card">
+    <div class="eac-title"><h2>دورة فاتورة المشتريات العامة</h2><span class="eac-status">مسودة ← ترحيل واعتماد</span></div>
+    <div class="eac-note">هذا المسار مخصص لفواتير المشتريات العامة غير المرتبطة بحركات مخزون الوقود تلقائياً. يتم حفظ الفاتورة أولاً كمسودة، ثم إنشاء القيد عبر مسار الاعتماد. لا يُعدّل رصيد المورد قبل ترحيل القيد النهائي.</div>
+    <div class="eac-grid">
+      <div class="eac-field"><label for="eacInvoiceSupplier">المورد</label><select id="eacInvoiceSupplier"><option value="">اختر المورد</option></select></div>
+      <div class="eac-field"><label for="eacInvoiceNumber">رقم فاتورة المورد</label><input id="eacInvoiceNumber" maxlength="100"></div>
+      <div class="eac-field"><label for="eacInvoiceDate">تاريخ الفاتورة</label><input type="date" id="eacInvoiceDate"></div>
+      <div class="eac-field"><label for="eacDueDate">تاريخ الاستحقاق</label><input type="date" id="eacDueDate"></div>
+      <div class="eac-field" style="grid-column:1/-1"><label for="eacLineDescription">وصف بند المشتريات</label><input id="eacLineDescription" maxlength="500"></div>
+      <div class="eac-field"><label for="eacLineQty">الكمية</label><input id="eacLineQty" type="number" min="0.001" step="0.001" value="1"></div>
+      <div class="eac-field"><label for="eacLinePrice">سعر الوحدة</label><input id="eacLinePrice" type="number" min="0" step="0.01" value="0"></div>
+      <div class="eac-field"><label for="eacLineVat">VAT %</label><input id="eacLineVat" type="number" min="0" max="100" step="0.01" value="0"></div>
+      <div class="eac-field"><label for="eacLineAccount">حساب التكلفة / المصروف / الأصل</label><select id="eacLineAccount"><option value="">اختر الحساب</option></select></div>
+      <div class="eac-field"><label for="eacPayableAccount">حساب الذمم الدائنة</label><select id="eacPayableAccount"><option value="">اختر الحساب</option></select></div>
+      <div class="eac-field"><label for="eacInputVatAccount">حساب ضريبة المدخلات (عند وجود VAT)</label><select id="eacInputVatAccount"><option value="">اختر الحساب</option></select></div>
+      <div class="eac-field"><label for="eacInvoiceCurrency">معرف العملة</label><input id="eacInvoiceCurrency" type="number" min="1" value="1"></div>
+      <div class="eac-field"><label for="eacInvoiceId">معرف المسودة للترحيل</label><input id="eacInvoiceId" type="number" min="1" placeholder="يُملأ بعد الحفظ"></div>
+      <div class="eac-field" style="grid-column:1/-1"><label for="eacInvoiceNotes">ملاحظات</label><textarea id="eacInvoiceNotes"></textarea></div>
+    </div>
+    <div class="eac-actions">
+      <button type="button" class="eac-btn" id="eacCreateInvoice">حفظ مسودة فاتورة</button>
+      <button type="button" class="eac-btn primary" id="eacPostInvoice">ترحيل / طلب اعتماد الفاتورة المحددة</button>
+      <button type="button" class="eac-btn" id="eacListInvoices">عرض الفواتير</button>
+    </div>
+    <div id="eacInvoiceMessage" class="eac-message" hidden></div>
+    <div id="eacInvoiceRows"></div>
+  </article>
+
+  <article class="eac-card">
+    <div class="eac-title"><h2>مرتجعات المشتريات</h2></div>
+    <div class="eac-grid">
+      <div class="eac-field" style="grid-column:1/-1"><label for="eacReturnInvoice">الفاتورة الأصلية المرحّلة</label><select id="eacReturnInvoice"><option value="">حمّل الفواتير ثم اختر</option></select></div>
+      <div class="eac-field"><label for="eacReturnLine">بند الفاتورة</label><select id="eacReturnLine"><option value="">اختر الفاتورة أولاً</option></select></div>
+      <div class="eac-field"><label for="eacReturnQty">الكمية المرتجعة</label><input id="eacReturnQty" type="number" min="0.001" step="0.001" value="1"></div>
+      <div class="eac-field"><label for="eacReturnDate">تاريخ المرتجع</label><input id="eacReturnDate" type="date"></div>
+      <div class="eac-field"><label for="eacReturnNumber">رقم المرتجع</label><input id="eacReturnNumber" maxlength="100"></div>
+      <div class="eac-field" style="grid-column:1/-1"><label for="eacReturnReason">سبب المرتجع</label><input id="eacReturnReason" maxlength="1000"></div>
+      <div class="eac-field"><label for="eacReturnId">معرف مسودة المرتجع للترحيل</label><input id="eacReturnId" type="number" min="1" placeholder="يُملأ بعد الحفظ"></div>
+    </div>
+    <div class="eac-actions"><button type="button" class="eac-btn" id="eacLoadInvoiceLines">تحميل بنود الفاتورة</button><button type="button" class="eac-btn" id="eacCreateReturn">حفظ مسودة مرتجع</button><button type="button" class="eac-btn primary" id="eacPostReturn">ترحيل / طلب اعتماد المرتجع</button><button type="button" class="eac-btn" id="eacListReturns">عرض المرتجعات</button></div>
+    <div id="eacReturnMessage" class="eac-message" hidden></div><div id="eacReturnRows"></div>
+  </article>
+
+  <article class="eac-card" id="eacFiscalPeriodWorkspace">
+    <div class="eac-title"><h2>إقفال وفتح الفترات المالية</h2><span class="eac-status">بفحوص سلامة قبل الإقفال</span></div>
+    <div class="eac-note">لا يتم الإقفال إلا بعد التحقق من توازن القيود المرحلة وبنودها وروابط العكس وعدم بقاء قيود مسودة. إعادة الفتح تتطلب سبباً مسجلاً. إقفال الفترة لا يُنشئ قيود إقفال الأرباح أو الضرائب؛ إنه يمنع الترحيل إلى الفترة المغلقة عبر مسارات التحقق القائمة.</div>
+    <div class="eac-grid">
+      <div class="eac-field"><label for="eacFiscalYear">السنة المالية</label><input id="eacFiscalYear" type="number" min="2000" max="2200"></div>
+    </div>
+    <div class="eac-actions"><button type="button" class="eac-btn primary" id="eacLoadFiscalPeriods">تحميل الفترات</button></div>
+    <div id="eacFiscalPeriodMessage" class="eac-message" hidden></div>
+    <div id="eacFiscalPeriodRows"></div>
+  </article>
+</section>
+
+<script id="expandedAccountingWorkspaceScript">
+(function(){
+'use strict';
+const $=id=>document.getElementById(id);
+const today=new Date().toISOString().slice(0,10);
+const formatNumber=v=>{const n=Number(v);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):String(v??'—')};
+const esc=v=>String(v===null||v===undefined?'—':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let lastReport=null, suppliers=[], accounts=[], purchaseInvoices=[], purchaseInvoiceLines=[];
+function parse(raw){let v=typeof raw==='string'?JSON.parse(raw):raw;if(v&&v.success===false)throw new Error(v.error||v.message||'فشلت العملية');if(!v||typeof v!=='object')throw new Error('استجابة غير صالحة من SQLite');return v}
+function dataOf(v){return v&&Object.prototype.hasOwnProperty.call(v,'data')?v.data:v}
+function callExpanded(action,p={}){const b=window.AndroidInterface;if(!b||typeof b.runExpandedAccounting!=='function')throw new Error('جسر المحاسبة الموسعة غير متاح في هذه الشاشة');return parse(b.runExpandedAccounting(action,JSON.stringify(p)))}
+function reportMessage(id,msg,error=false){const el=$(id);if(!el)return;el.hidden=!msg;el.classList.toggle('error',!!error);el.textContent=msg||''}
+function callResult(id,fn){try{const r=fn();reportMessage(id,r.message||'تمت العملية بنجاح',false);return r}catch(e){reportMessage(id,e.message||String(e),true);throw e}}
+function table(rows){if(!Array.isArray(rows)||!rows.length)return '<div class="eac-empty">لا توجد سجلات في النطاق المحدد.</div>';const cols=[...new Set(rows.slice(0,40).flatMap(r=>Object.keys(r||{})))].slice(0,14);return '<div class="eac-table-wrap"><table class="eac-table"><thead><tr>'+cols.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(k=>{const v=r[k];const text=v&&typeof v==='object'?JSON.stringify(v):typeof v==='number'?formatNumber(v):v;return '<td>'+esc(text)+'</td>'}).join('')+'</tr>').join('')+'</tbody></table></div>'}
+function summary(obj){const skip=new Set(['success','data','entries','lines','details','undated_entries','schema_gaps','classification_details','match_candidates','message','filing_block_reason','approval_block_reason','statement_basis','allocation_policy']);const pairs=Object.entries(obj||{}).filter(([k,v])=>!skip.has(k)&&v!==null&&typeof v!=='object').slice(0,20);return pairs.map(([k,v])=>'<div class="eac-metric"><small>'+esc(k)+'</small><b>'+esc(typeof v==='number'?formatNumber(v):String(v))+'</b></div>').join('')}
+function renderResult(targetId,obj){const target=$(targetId);const rows=Array.isArray(obj.data)?obj.data:Array.isArray(obj.entries)?obj.entries:Array.isArray(obj.lines)?obj.lines:Array.isArray(obj.returns)?obj.returns:null;const blocks=[];if(Array.isArray(obj.schema_gaps)&&obj.schema_gaps.length)blocks.push('<div class="eac-message error">فجوات المصدر:<br>'+obj.schema_gaps.map(esc).join('<br>')+'</div>');if(obj.message)blocks.push('<div class="eac-message">'+esc(obj.message)+'</div>');if(rows)blocks.push(table(rows));if(Array.isArray(obj.undated_entries)&&obj.undated_entries.length)blocks.push('<details><summary>سجلات بلا تاريخ موثوق</summary>'+table(obj.undated_entries)+'</details>');if(Array.isArray(obj.classification_details)&&obj.classification_details.length)blocks.push('<details><summary>تفاصيل تصنيف التدفقات</summary>'+table(obj.classification_details)+'</details>');target.innerHTML=blocks.join('')||'<div class="eac-empty">تم استلام الاستجابة؛ راجع حقول الملخص والتفاصيل الخام أدناه.</div>'}
+function normalizedRows(raw){const p=parse(raw);const d=dataOf(p);if(Array.isArray(d))return d;if(d&&Array.isArray(d.data))return d.data;if(d&&Array.isArray(d.items))return d.items;return []}
+async function loadReferences(){const b=window.AndroidInterface;if(!b)throw new Error('جسر Android غير متاح');const aging=callExpanded('supplier_aging',{as_of_date:$('eacAsOf').value||today});suppliers=Array.isArray(aging.data)?aging.data:[];const opts='<option value="">اختر المورد</option>'+suppliers.map(s=>'<option value="'+esc(s.supplier_id)+'">'+esc(s.supplier_name||('مورد #'+s.supplier_id))+' — '+esc(s.supplier_id)+'</option>').join('');$('eacSupplierId').innerHTML=opts;$('eacInvoiceSupplier').innerHTML=opts;
+  if(typeof b.getFinancialPostingAccounts==='function')accounts=normalizedRows(b.getFinancialPostingAccounts()).filter(a=>a&&a.id!=null);
+  const option=(a)=>'<option value="'+esc(a.id)+'">'+esc([a.account_code,a.account_name_ar||a.account_name,a.account_type].filter(Boolean).join(' · '))+'</option>';
+  $('eacAccount').innerHTML='<option value="">اختر الحساب</option>'+accounts.map(option).join('');
+  $('eacLineAccount').innerHTML='<option value="">اختر الحساب</option>'+accounts.filter(a=>['asset','expense','cost','inventory'].includes(String(a.account_type||'').toLowerCase())).map(option).join('');
+  $('eacPayableAccount').innerHTML='<option value="">اختر حساب الذمم</option>'+accounts.filter(a=>String(a.account_type||'').toLowerCase()==='liability').map(option).join('');
+  $('eacInputVatAccount').innerHTML='<option value="">اختر حساب VAT</option>'+accounts.filter(a=>String(a.account_type||'').toLowerCase()==='asset').map(option).join('');
+  reportMessage('eacReportMessage','تم تحديث الموردين والحسابات الورقية من SQLite.',false)}
+function selectedDates(){const f=$('eacFrom').value,t=$('eacTo').value;if(f&&t&&f>t)throw new Error('تاريخ البداية يجب ألا يتجاوز تاريخ النهاية');return {from_date:f||today,to_date:t||today}}
+function runReport(){const action=$('eacAction').value;let result;switch(action){case 'profit_loss':{const b=window.AndroidInterface;if(!b||typeof b.getProfitReport!=='function')throw new Error('واجهة قائمة الدخل غير متاحة');const d=selectedDates();result=parse(b.getProfitReport(d.from_date,d.to_date));break}
+case 'supplier_aging':result=callExpanded(action,{as_of_date:$('eacAsOf').value||today});break;
+case 'supplier_statement':{const id=Number($('eacSupplierId').value);if(!id)throw new Error('حدد المورد أولاً');const d=selectedDates();result=callExpanded(action,{supplier_id:id,...d});break}
+case 'purchase_invoice_list':case 'purchase_return_list':case 'bank_statement_batches':result=callExpanded(action,selectedDates());break;
+case 'cash_flow_statement':case 'equity_changes':case 'vat_return':result=callExpanded(action,selectedDates());break;
+default:throw new Error('وظيفة التقرير غير معروفة')}
+lastReport=result;$('eacSummary').innerHTML=summary(result);renderResult('eacRows',result);$('eacRaw').textContent=JSON.stringify(result,null,2);reportMessage('eacReportMessage',result.message||'تم تحميل البيانات من SQLite.',false);return result}
+function runSafely(fn){try{fn()}catch(e){reportMessage('eacReportMessage',e.message||String(e),true)}}
+function setDateDefaults(){['eacFrom','eacTo','eacAsOf','eacInvoiceDate','eacDueDate','eacReturnDate'].forEach(id=>{if($(id)&&!$(id).value)$(id).value=today})}
+function updateClassOptions(){const equity=$('eacClassType').value==='equity';$('eacClassCode').innerHTML=(equity?[['capital_contribution','مساهمات رأس المال'],['owner_distribution','توزيعات المالك'],['retained_earnings','الأرباح المبقاة'],['other','أخرى']]:[['operating','تشغيلي'],['investing','استثماري'],['financing','تمويلي']]).map(x=>'<option value="'+x[0]+'">'+x[1]+'</option>').join('')}
+function saveTax(){const p={jurisdiction_code:$('eacJurisdiction').value.trim(),tax_registration_number:$('eacTaxNumber').value.trim(),filing_frequency:$('eacFrequency').value,tax_reporting_currency_id:Number($('eacTaxCurrency').value||1),tax_schema_version:$('eacTaxSchema').value.trim(),confirm_tax_profile:$('eacTaxConfirm').checked};const r=callExpanded('tax_profile_save',p);reportMessage('eacTaxMessage',r.message||'تم حفظ ملف VAT',false)}
+function saveClassification(){const p={account_id:Number($('eacAccount').value),classification_type:$('eacClassType').value,classification_code:$('eacClassCode').value};if(!p.account_id)throw new Error('حدد الحساب');const r=callExpanded('account_classification_save',p);reportMessage('eacClassMessage',r.message||'تم حفظ تصنيف الحساب',false)}
+function createInvoice(){const p={supplier_id:Number($('eacInvoiceSupplier').value),invoice_number:$('eacInvoiceNumber').value.trim(),invoice_date:$('eacInvoiceDate').value,due_date:$('eacDueDate').value,currency_id:Number($('eacInvoiceCurrency').value||1),notes:$('eacInvoiceNotes').value,lines:[{description:$('eacLineDescription').value.trim(),quantity:Number($('eacLineQty').value),unit_price:Number($('eacLinePrice').value),vat_rate:Number($('eacLineVat').value),account_id:Number($('eacLineAccount').value)}]};if(!p.supplier_id||!p.invoice_number||!p.lines[0].description||!p.lines[0].account_id)throw new Error('أكمل المورد ورقم الفاتورة ووصف البند وحساب البند');const r=callExpanded('purchase_invoice_create',p);$('eacInvoiceId').value=r.invoice_id||'';reportMessage('eacInvoiceMessage',r.message||('حُفظت المسودة #'+r.invoice_id),false);listInvoices()}
+function postInvoice(){const id=Number($('eacInvoiceId').value),pay=Number($('eacPayableAccount').value),vat=Number($('eacInputVatAccount').value);if(!id||!pay)throw new Error('أدخل معرف المسودة واختر حساب الذمم الدائنة');const r=callExpanded('purchase_invoice_post',{invoice_id:id,payable_account_id:pay,input_vat_account_id:vat||0});reportMessage('eacInvoiceMessage',r.message||('حالة الفاتورة: '+r.status),false);listInvoices()}
+function listInvoices(){const r=callExpanded('purchase_invoice_list',selectedDates());purchaseInvoices=Array.isArray(r.data)?r.data:[];$('eacInvoiceRows').innerHTML=table(purchaseInvoices);$('eacReturnInvoice').innerHTML='<option value="">اختر فاتورة مرحّلة</option>'+purchaseInvoices.filter(x=>String(x.status).toLowerCase()==='posted').map(x=>'<option value="'+esc(x.invoice_id)+'">'+esc(x.invoice_number)+' · '+esc(x.total_amount)+' · '+esc(x.invoice_id)+'</option>').join('')}
+function loadInvoiceLines(){const id=Number($('eacReturnInvoice').value);if(!id)throw new Error('حدد الفاتورة الأصلية');const r=callExpanded('purchase_invoice_detail',{invoice_id:id});purchaseInvoiceLines=Array.isArray(r.lines)?r.lines:[];$('eacReturnLine').innerHTML='<option value="">اختر البند</option>'+purchaseInvoiceLines.map(x=>'<option value="'+esc(x.invoice_line_id)+'">'+esc(x.description)+' · الكمية '+esc(x.quantity)+' · معرّف '+esc(x.invoice_line_id)+'</option>').join('');reportMessage('eacReturnMessage','تم تحميل بنود الفاتورة الأصلية.',false)}
+function createReturn(){const invoiceId=Number($('eacReturnInvoice').value),lineId=Number($('eacReturnLine').value),qty=Number($('eacReturnQty').value);if(!invoiceId||!lineId||!(qty>0))throw new Error('حدد فاتورة وبنداً وكمية صحيحة');const r=callExpanded('purchase_return_create',{invoice_id:invoiceId,return_date:$('eacReturnDate').value,return_number:$('eacReturnNumber').value.trim(),reason:$('eacReturnReason').value.trim(),lines:[{invoice_line_id:lineId,quantity:qty}]});$('eacReturnId').value=r.return_id||'';reportMessage('eacReturnMessage',r.message||('حُفظت مسودة المرتجع #'+r.return_id),false);listReturns()}
+function postReturn(){const id=Number($('eacReturnId').value);if(!id)throw new Error('أدخل معرف مسودة المرتجع');const r=callExpanded('purchase_return_post',{return_id:id});reportMessage('eacReturnMessage',r.message||('حالة المرتجع: '+r.status),false);listReturns()}
+function listReturns(){const r=callExpanded('purchase_return_list',{});const rows=Array.isArray(r.data)?r.data:[];$('eacReturnRows').innerHTML=table(rows)}
+
+function fiscalBridge(){const b=window.AndroidInterface;if(!b)throw new Error('جسر Android غير متاح');return b}
+function fiscalRows(){
+  const year=Number($('eacFiscalYear').value);
+  if(!Number.isInteger(year)||year<2000||year>2200)throw new Error('أدخل سنة مالية بين 2000 و2200');
+  const b=fiscalBridge();if(typeof b.getFiscalPeriods!=='function')throw new Error('واجهة الفترات المالية غير متاحة');
+  const res=parse(b.getFiscalPeriods(year));
+  const existing=Array.isArray(res.data)?res.data:[];
+  const map=new Map(existing.map(x=>[Number(x.fiscal_month),x]));
+  const months=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const rows=[];
+  for(let m=1;m<=12;m++){
+    const r=map.get(m)||{};
+    const last=new Date(year,m,0).getDate();
+    rows.push({
+      id:r.id||0,year,month:m,label:months[m-1],status:r.status||'open',
+      period_start:r.period_start||year+'-'+String(m).padStart(2,'0')+'-01',
+      period_end:r.period_end||year+'-'+String(m).padStart(2,'0')+'-'+String(last).padStart(2,'0'),
+      closed_at:r.closed_at||'',reopened_at:r.reopened_at||'',reopen_reason:r.reopen_reason||'',audit_count:r.audit_count||0
+    });
+  }
+  return rows;
+}
+function renderFiscalPeriods(){
+  const rows=fiscalRows();
+  $('eacFiscalPeriodRows').innerHTML='<div class="eac-table-wrap"><table class="eac-table"><thead><tr><th>الشهر</th><th>بداية الفترة</th><th>نهاية الفترة</th><th>الحالة</th><th>آخر إقفال</th><th>سبب إعادة الفتح</th><th>أحداث التدقيق</th><th>الإجراء</th></tr></thead><tbody>'+
+    rows.map(r=>{
+      const statusLabel=({open:'مفتوحة',reopened:'أُعيد فتحها',closed:'مغلقة',closing:'قيد الإقفال'})[r.status]||r.status;
+      const action=r.status==='closed'
+        ? '<button type="button" class="eac-btn" data-reopen-period="'+esc(r.id)+'">إعادة فتح</button>'
+        : (r.status==='open'||r.status==='reopened')
+          ? '<button type="button" class="eac-btn gold" data-close-period="'+esc(r.month)+'">إقفال الشهر</button>'
+          : '<span class="eac-status">قيد المعالجة</span>';
+      return '<tr><td>'+esc(r.label)+' '+esc(r.year)+'</td><td>'+esc(r.period_start)+'</td><td>'+esc(r.period_end)+'</td><td><span class="eac-status">'+esc(statusLabel)+'</span></td><td>'+esc(r.closed_at||'—')+'</td><td>'+esc(r.reopen_reason||'—')+'</td><td>'+esc(r.audit_count)+'</td><td>'+action+'</td></tr>';
+    }).join('')+'</tbody></table></div>';
+  $('eacFiscalPeriodRows').querySelectorAll('[data-close-period]').forEach(btn=>btn.addEventListener('click',()=>{
+    try{
+      const month=Number(btn.dataset.closePeriod);
+      const reason=prompt('اكتب سبب إقفال '+rows[month-1].label+' '+rows[month-1].year+' بعد مراجعة نتائج القيود.');
+      if(!reason||reason.trim().length<3)throw new Error('سبب الإقفال مطلوب (3 أحرف على الأقل)');
+      const b=fiscalBridge();if(typeof b.closeFiscalPeriod!=='function')throw new Error('واجهة إقفال الفترة غير متاحة');
+      const res=parse(b.closeFiscalPeriod(rows[month-1].year,month,reason.trim()));
+      reportMessage('eacFiscalPeriodMessage',res.message||'تم إقفال الفترة بعد اجتياز فحوص السلامة.',false);
+      renderFiscalPeriods();
+    }catch(e){reportMessage('eacFiscalPeriodMessage',e.message||String(e),true)}
+  }));
+  $('eacFiscalPeriodRows').querySelectorAll('[data-reopen-period]').forEach(btn=>btn.addEventListener('click',()=>{
+    try{
+      const periodId=Number(btn.dataset.reopenPeriod);if(!periodId)throw new Error('معرف الفترة المغلقة غير صالح');
+      const reason=prompt('اكتب سبب إعادة فتح الفترة المغلقة.');
+      if(!reason||reason.trim().length<3)throw new Error('سبب إعادة الفتح مطلوب (3 أحرف على الأقل)');
+      const b=fiscalBridge();if(typeof b.reopenFiscalPeriod!=='function')throw new Error('واجهة إعادة فتح الفترة غير متاحة');
+      const res=parse(b.reopenFiscalPeriod(periodId,reason.trim()));
+      reportMessage('eacFiscalPeriodMessage',res.message||'تمت إعادة فتح الفترة مع حفظ سبب التدقيق.',false);
+      renderFiscalPeriods();
+    }catch(e){reportMessage('eacFiscalPeriodMessage',e.message||String(e),true)}
+  }));
+}
+
+$('eacRun').addEventListener('click',()=>runSafely(runReport));
+$('eacReloadRefs').addEventListener('click',()=>runSafely(loadReferences));
+$('eacExport').addEventListener('click',()=>{if(!lastReport){reportMessage('eacReportMessage','شغّل تقريراً أولاً قبل التصدير.',true);return}const blob=new Blob([JSON.stringify(lastReport,null,2)],{type:'application/json;charset=utf-8'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='finance-report-'+$('eacAction').value+'-'+today+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)});
+$('eacSaveTax').addEventListener('click',()=>{try{saveTax()}catch(e){reportMessage('eacTaxMessage',e.message||String(e),true)}});
+$('eacSaveClass').addEventListener('click',()=>{try{saveClassification()}catch(e){reportMessage('eacClassMessage',e.message||String(e),true)}});
+$('eacClassType').addEventListener('change',updateClassOptions);
+$('eacCreateInvoice').addEventListener('click',()=>{try{createInvoice()}catch(e){reportMessage('eacInvoiceMessage',e.message||String(e),true)}});
+$('eacPostInvoice').addEventListener('click',()=>{try{postInvoice()}catch(e){reportMessage('eacInvoiceMessage',e.message||String(e),true)}});
+$('eacListInvoices').addEventListener('click',()=>{try{listInvoices()}catch(e){reportMessage('eacInvoiceMessage',e.message||String(e),true)}});
+$('eacLoadInvoiceLines').addEventListener('click',()=>{try{loadInvoiceLines()}catch(e){reportMessage('eacReturnMessage',e.message||String(e),true)}});
+$('eacCreateReturn').addEventListener('click',()=>{try{createReturn()}catch(e){reportMessage('eacReturnMessage',e.message||String(e),true)}});
+$('eacPostReturn').addEventListener('click',()=>{try{postReturn()}catch(e){reportMessage('eacReturnMessage',e.message||String(e),true)}});
+$('eacListReturns').addEventListener('click',()=>{try{listReturns()}catch(e){reportMessage('eacReturnMessage',e.message||String(e),true)}});
+$('eacAction').addEventListener('change',()=>{const a=$('eacAction').value;$('eacSupplierField').style.display=a==='supplier_statement'?'':'none';$('eacAsOfField').style.display=a==='supplier_aging'?'':'none'});
+setDateDefaults();updateClassOptions();$('eacSupplierField').style.display='none';$('eacAsOfField').style.display='none';
+$('eacFiscalYear').value=String(new Date().getFullYear());
+$('eacLoadFiscalPeriods').addEventListener('click',()=>{try{renderFiscalPeriods();reportMessage('eacFiscalPeriodMessage','تم تحميل الفترات من SQLite.',false)}catch(e){reportMessage('eacFiscalPeriodMessage',e.message||String(e),true)}});
+try{loadReferences()}catch(e){reportMessage('eacReportMessage','تعذر تحميل القوائم المرجعية: '+(e.message||e),true)}
+try{renderFiscalPeriods()}catch(e){reportMessage('eacFiscalPeriodMessage',e.message||String(e),true)}
+})();
+</script>
+
+    <script src="file:///android_asset/assets-local/js/report-drilldown.js"></script>
+    <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
+
+    <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+</body>
+</html>

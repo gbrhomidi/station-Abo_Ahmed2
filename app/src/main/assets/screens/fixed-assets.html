@@ -1,0 +1,2787 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>نظام إدارة محطة الوقود – الأصول الثابتة</title>
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/theme.css" />
+    <link href="file:///android_asset/assets-local/css/css2" rel="stylesheet">
+    <link rel="stylesheet" href="file:///android_asset/assets-local/css/all.min.css">
+    <style>
+/* ============================================================
+   نظام Ivory Sage — مطابق لشاشة إدارة الصناديق
+   عاجي دافئ + أخضر مريمي + برونزي
+   ============================================================ */
+:root {
+    --ivory-50:#FDFCF8;--ivory-100:#F8F6EF;--ivory-200:#F1EEE3;--ivory-300:#E8E4D6;--ivory-400:#DDD7C4;
+    --sage-900:#1F2D24;--sage-800:#2E4034;--sage-700:#3D5A4C;--sage-600:#4E7060;--sage-500:#6B8E7F;
+    --sage-400:#93AFA3;--sage-300:#B8CBC1;--sage-200:#D5E0DA;--sage-100:#E8EFEB;--sage-50:#F2F7F4;
+    --bronze-800:#6B5230;--bronze-700:#8C6D3F;--bronze-600:#A67C45;--bronze-500:#B8935A;--bronze-400:#C9A976;
+    --bronze-300:#DBC29A;--bronze-200:#EAD9BD;--bronze-100:#F5EBD9;--bronze-50:#FAF4E8;
+    --charcoal-900:#26241F;--charcoal-800:#3A362E;--charcoal-700:#4F4A40;--charcoal-600:#686156;--charcoal-500:#827A6E;
+    --charcoal-400:#9E968A;--charcoal-300:#BEB7AC;--charcoal-200:#D9D3C9;--charcoal-100:#EDE9E1;--charcoal-50:#F6F4EF;
+    --moss-700:#3A6B4A;--moss-600:#4A7C59;--moss-500:#6B9979;--moss-100:#E5F0E8;--moss-50:#F2F8F3;
+    --brick-700:#8B3D3D;--brick-600:#A54E4E;--brick-500:#C06A6A;--brick-100:#F3E0E0;--brick-50:#FAF0F0;
+    --clay-700:#8C6034;--clay-600:#A87444;--clay-500:#C08F5E;--clay-100:#F2E4D2;--clay-50:#FBF4E9;
+    --sky-700:#3A6072;--sky-600:#4A7488;--sky-500:#6B8DA0;--sky-100:#E0EBF0;
+    --primary:var(--sage-700);--primary-dark:var(--sage-800);--primary-deep:var(--sage-900);
+    --primary-light:var(--sage-500);--primary-soft:var(--sage-100);--primary-ultra:var(--sage-50);--primary-border:var(--sage-300);
+    --accent:var(--bronze-600);--accent-dark:var(--bronze-700);--accent-soft:var(--bronze-100);--accent-border:var(--bronze-300);
+    --success:var(--moss-600);--success-dark:var(--moss-700);--success-soft:var(--moss-100);--success-ultra:var(--moss-50);
+    --danger:var(--brick-600);--danger-dark:var(--brick-700);--danger-soft:var(--brick-100);--danger-ultra:var(--brick-50);
+    --warning:var(--clay-600);--warning-dark:var(--clay-700);--warning-soft:var(--clay-100);--warning-ultra:var(--clay-50);
+    --info:var(--sky-600);--info-dark:var(--sky-700);--info-soft:var(--sky-100);
+    --bg-primary:var(--ivory-100);--bg-secondary:var(--ivory-50);--bg-card:#FFFFFF;--bg-elevated:#FFFFFF;--bg-paper:var(--ivory-50);
+    --text-primary:var(--charcoal-900);--text-secondary:var(--charcoal-600);--text-muted:var(--charcoal-500);
+    --text-subtle:var(--charcoal-400);--text-inverse:#FFFFFF;--text-accent:var(--bronze-700);
+    --border-color:var(--ivory-300);--border-strong:var(--charcoal-200);--border-primary:var(--sage-300);--border-accent:var(--bronze-300);
+    --shadow-xs:0 1px 2px rgba(58,54,46,.03);
+    --shadow-sm:0 2px 4px rgba(58,54,46,.05),0 1px 2px rgba(58,54,46,.03);
+    --shadow-md:0 4px 12px rgba(58,54,46,.06),0 2px 4px rgba(58,54,46,.03);
+    --shadow-lg:0 10px 28px rgba(58,54,46,.08),0 4px 8px rgba(58,54,46,.04);
+    --shadow-xl:0 20px 44px rgba(58,54,46,.1);
+    --shadow-sage:0 6px 18px rgba(74,106,87,.15);--shadow-bronze:0 4px 12px rgba(166,124,69,.15);
+    --glow-title:0 0 14px rgba(107,142,127,.12),0 1px 0 rgba(255,255,255,.6);
+    --glow-value:0 0 12px rgba(107,142,127,.1),0 1px 0 rgba(255,255,255,.5);
+    --glow-data:0 0 10px rgba(74,106,87,.06);--glow-badge:0 0 8px rgba(74,106,87,.08);
+    --radius-card:14px;--radius-small:10px;--radius-tiny:8px;--radius-xs:6px;--radius-pill:999px;
+    --transition:all .22s cubic-bezier(.4,0,.2,1);--transition-fast:all .15s cubic-bezier(.4,0,.2,1);
+    color-scheme:light;
+}
+[data-theme="dark"]{
+    --bg-primary:#1C1A15;--bg-secondary:#24211C;--bg-card:#2B2822;--bg-elevated:#2B2822;--bg-paper:#24211C;
+    --text-primary:#EDE9E1;--text-secondary:#BEB7AC;--text-muted:#9E968A;--text-subtle:#827A6E;--text-accent:var(--bronze-400);
+    --border-color:rgba(190,183,172,.16);--border-strong:rgba(190,183,172,.28);
+    --border-primary:rgba(147,175,163,.32);--border-accent:rgba(201,169,118,.32);
+    --primary-soft:rgba(107,142,127,.14);--primary-ultra:rgba(107,142,127,.06);
+    --accent-soft:rgba(184,147,90,.14);--success-soft:rgba(74,124,89,.14);
+    --danger-soft:rgba(165,78,78,.16);--warning-soft:rgba(168,116,68,.16);
+    --shadow-xs:0 1px 2px rgba(0,0,0,.25);--shadow-sm:0 2px 4px rgba(0,0,0,.3);
+    --shadow-md:0 4px 14px rgba(0,0,0,.35);--shadow-lg:0 10px 28px rgba(0,0,0,.42);
+    --shadow-xl:0 20px 44px rgba(0,0,0,.5);
+    --shadow-sage:0 6px 18px rgba(74,106,87,.28);--shadow-bronze:0 4px 12px rgba(166,124,69,.25);
+    --glow-title:0 0 20px rgba(184,147,90,.45),0 0 40px rgba(184,147,90,.2);
+    --glow-value:0 0 18px rgba(184,147,90,.4),0 0 36px rgba(184,147,90,.15);
+    --glow-data:0 0 12px rgba(201,169,118,.3);--glow-badge:0 0 10px rgba(184,147,90,.28);
+    color-scheme:dark;
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;}
+body{
+    font-family:'Cairo','Inter',system-ui,-apple-system,sans-serif;
+    background-color:var(--bg-primary);color:var(--text-primary);direction:rtl;
+    overflow-x:hidden;margin:0;padding:0 0 96px;
+    background-image:radial-gradient(circle at 15% 10%,rgba(107,142,127,.05) 0%,transparent 40%),
+                     radial-gradient(circle at 85% 90%,rgba(184,147,90,.04) 0%,transparent 40%);
+    background-attachment:fixed;transition:background .3s ease,color .3s ease;
+    touch-action:pan-y;-webkit-font-smoothing:antialiased;text-align:center;line-height:1.5;
+}
+[data-theme="dark"] body{
+    background-image:radial-gradient(circle at 15% 10%,rgba(107,142,127,.08) 0%,transparent 40%),
+                     radial-gradient(circle at 85% 90%,rgba(184,147,90,.06) 0%,transparent 40%);
+}
+::-webkit-scrollbar{width:6px;height:6px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:var(--sage-300);border-radius:3px;}
+[data-theme="dark"] ::-webkit-scrollbar-thumb{background:var(--sage-600);}
+
+.loading-indicator{
+    position:fixed;inset:0;background:rgba(38,36,31,.4);z-index:3000;
+    display:none;justify-content:center;align-items:center;
+    backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);
+}
+[data-theme="dark"] .loading-indicator{background:rgba(0,0,0,.65);}
+.loading-indicator.show,.loading-indicator[style*="display: flex"]{display:flex!important;}
+.spinner{width:46px;height:46px;border:3px solid rgba(74,106,87,.15);border-top-color:var(--sage-600);border-radius:50%;animation:spin .9s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+.offline-banner{
+    position:fixed;top:0;left:0;right:0;background:var(--clay-600);color:#FFF;
+    text-align:center;padding:10px;font-size:.78rem;font-weight:700;
+    z-index:2000;transform:translateY(-100%);transition:transform .3s;
+}
+.offline-banner.show{transform:translateY(0);}
+
+/* ============== الشريط العلوي ============== */
+.top-bar{
+    position:sticky;top:0;z-index:120;
+    background:rgba(253,252,248,.92);
+    backdrop-filter:blur(20px) saturate(1.4);-webkit-backdrop-filter:blur(20px) saturate(1.4);
+    border-bottom:1px solid var(--border-color);
+    padding:14px 18px;display:flex;flex-direction:column;gap:12px;
+    transition:var(--transition);
+}
+[data-theme="dark"] .top-bar{background:rgba(36,33,28,.92);}
+.header-top{display:flex;justify-content:space-between;align-items:center;gap:12px;}
+.top-title h2{
+    font-size:1.28rem;font-weight:800;margin:0;color:var(--charcoal-900);
+    letter-spacing:-.4px;display:flex;align-items:center;gap:10px;
+    text-shadow:var(--glow-title);
+}
+[data-theme="dark"] .top-title h2{color:var(--ivory-100);}
+.top-title h2 i{
+    color:var(--sage-700);font-size:1.1rem;background:var(--sage-100);
+    padding:8px;border-radius:var(--radius-tiny);
+    display:inline-flex;align-items:center;justify-content:center;
+}
+[data-theme="dark"] .top-title h2 i{background:var(--sage-800);color:var(--sage-300);}
+.header-actions{display:flex;gap:8px;align-items:center;}
+.icon-btn{
+    width:40px;height:40px;border-radius:var(--radius-small);
+    border:1px solid var(--border-color);background:var(--bg-secondary);
+    color:var(--charcoal-600);display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:var(--transition);font-size:1rem;position:relative;
+}
+[data-theme="dark"] .icon-btn{background:var(--bg-card);border-color:var(--border-color);color:var(--text-secondary);}
+.icon-btn:hover,.icon-btn:active{background:var(--sage-100);border-color:var(--sage-400);color:var(--sage-700);transform:translateY(-1px);}
+[data-theme="dark"] .icon-btn:hover{background:var(--sage-800);color:var(--sage-300);}
+.icon-btn:active{transform:scale(.95);}
+
+.search-wrap{position:relative;}
+.search-input{
+    width:100%;padding:12px 44px 12px 18px;border-radius:var(--radius-small);
+    border:1px solid var(--border-strong);background:var(--bg-card);
+    color:var(--text-primary);font-family:inherit;font-size:.88rem;outline:none;
+    transition:var(--transition);text-align:center;font-weight:600;
+    text-shadow:var(--glow-data);
+}
+.search-input:focus{border-color:var(--sage-600);box-shadow:0 0 0 3px var(--sage-100);}
+[data-theme="dark"] .search-input:focus{box-shadow:0 0 0 3px rgba(107,142,127,.2);}
+.search-input::placeholder{color:var(--text-subtle);text-shadow:none;font-weight:500;}
+.search-wrap i{position:absolute;right:16px;top:50%;transform:translateY(-50%);color:var(--charcoal-400);font-size:.9rem;pointer-events:none;}
+
+.filter-chips-wrap{
+    background:var(--ivory-200);border:1px solid var(--border-color);
+    border-radius:var(--radius-pill);padding:4px;display:flex;gap:2px;
+    overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+    box-shadow:inset 0 1px 2px rgba(58,54,46,.04);position:relative;
+}
+[data-theme="dark"] .filter-chips-wrap{background:rgba(232,228,214,.06);border-color:var(--border-color);box-shadow:inset 0 1px 2px rgba(0,0,0,.2);}
+.filter-chips-wrap::-webkit-scrollbar{display:none;}
+.filter-chips{display:flex;gap:2px;justify-content:flex-start;scrollbar-width:none;-webkit-overflow-scrolling:touch;flex:1;}
+.filter-chips::-webkit-scrollbar{display:none;}
+.filter-chip{
+    padding:9px 15px;border:1px solid transparent;background:transparent;
+    color:var(--charcoal-500);font-family:inherit;font-size:.8rem;font-weight:600;
+    cursor:pointer;white-space:nowrap;transition:var(--transition);
+    display:inline-flex;align-items:center;gap:6px;touch-action:manipulation;
+    flex-shrink:0;border-radius:var(--radius-pill);letter-spacing:.1px;
+    text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .filter-chip{color:var(--text-muted);}
+.filter-chip i{font-size:.74rem;opacity:.85;}
+.filter-chip:active{transform:scale(.97);}
+.filter-chip:hover{color:var(--sage-700);background:rgba(255,255,255,.6);}
+[data-theme="dark"] .filter-chip:hover{color:var(--sage-400);background:rgba(232,228,214,.06);}
+.filter-chip.active{
+    background:var(--bg-card);color:var(--sage-800);font-weight:800;
+    border:1.5px solid var(--sage-500);
+    box-shadow:0 0 0 2px rgba(107,142,127,.18),0 2px 6px rgba(58,54,46,.1),var(--glow-badge);
+    text-shadow:0 0 8px rgba(61,90,76,.15);
+}
+[data-theme="dark"] .filter-chip.active{
+    background:var(--bg-card);color:var(--bronze-400);border-color:var(--bronze-500);
+    box-shadow:0 0 0 2px rgba(184,147,90,.25),0 2px 6px rgba(0,0,0,.3),var(--glow-badge);
+    text-shadow:var(--glow-badge);
+}
+
+/* ============== بطاقات الإحصائيات ============== */
+.stats-grid{
+    display:grid;grid-template-columns:repeat(2,1fr);gap:12px;
+    padding:18px 16px 6px;
+}
+.stat-card{
+    position:relative;padding:18px 14px;background:var(--bg-card);
+    border:1px solid var(--border-strong);border-radius:var(--radius-card);
+    box-shadow:var(--shadow-sm);transition:var(--transition);
+    text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    cursor:pointer;overflow:hidden;
+}
+[data-theme="dark"] .stat-card{border-color:var(--border-color);}
+.stat-card::before{
+    content:'';position:absolute;inset:5px;border:1px dashed var(--sage-300);
+    border-radius:calc(var(--radius-card) - 5px);opacity:.55;pointer-events:none;transition:var(--transition);
+}
+[data-theme="dark"] .stat-card::before{border-color:rgba(147,175,163,.35);}
+.stat-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md);border-color:var(--sage-400);}
+.stat-card:active{transform:scale(.98);}
+.stat-icon{
+    width:36px;height:36px;border-radius:var(--radius-tiny);
+    display:flex;align-items:center;justify-content:center;font-size:.95rem;
+    background:var(--sage-100);color:var(--sage-700);margin-bottom:9px;
+    border:1px solid var(--sage-200);position:relative;z-index:1;
+}
+[data-theme="dark"] .stat-icon{background:var(--sage-800);color:var(--sage-300);border-color:var(--sage-600);}
+.stat-icon.blue{color:var(--sky-700);background:var(--sky-100);border-color:rgba(74,116,136,.2);}
+.stat-icon.green{color:var(--moss-700);background:var(--moss-100);border-color:rgba(74,124,89,.2);}
+.stat-icon.orange{color:var(--bronze-700);background:var(--bronze-100);border-color:var(--bronze-300);}
+.stat-icon.purple{color:var(--sage-800);background:var(--sage-100);border-color:var(--sage-300);}
+.stat-icon.red{color:var(--brick-700);background:var(--brick-100);border-color:rgba(165,78,78,.25);}
+.stat-value{
+    font-size:1.4rem;font-weight:800;font-family:'Inter','Cairo',sans-serif;
+    letter-spacing:-.4px;line-height:1.15;color:var(--charcoal-900);
+    margin:2px 0 4px;direction:ltr;text-align:center;
+    font-variant-numeric:tabular-nums;position:relative;z-index:1;
+    text-shadow:var(--glow-value);
+}
+[data-theme="dark"] .stat-value{color:var(--ivory-100);}
+.stat-label{font-size:.7rem;color:var(--text-muted);font-weight:600;text-align:center;letter-spacing:.2px;position:relative;z-index:1;}
+
+/* ============== لوحة البيانات ============== */
+.page-container{max-width:1280px;margin:0 auto;padding:0 0 96px;}
+.data-panel{
+    margin:16px;padding:18px 16px;border-radius:var(--radius-card);
+    background:var(--bg-card);border:1px solid var(--border-color);box-shadow:var(--shadow-xs);
+}
+.section-title{
+    display:flex;gap:10px;justify-content:space-between;align-items:center;
+    margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border-color);
+    flex-wrap:wrap;
+}
+.section-title h3{
+    font-size:1rem;font-weight:800;color:var(--charcoal-900);
+    display:flex;align-items:center;gap:8px;margin:0;letter-spacing:-.2px;
+    text-shadow:var(--glow-title);
+}
+[data-theme="dark"] .section-title h3{color:var(--ivory-100);}
+.section-title h3 i{color:var(--sage-700);}
+.count-badge{
+    background:var(--sage-100);color:var(--sage-800);border:1px solid var(--sage-300);
+    border-radius:var(--radius-pill);padding:3px 12px;font-size:.72rem;font-weight:800;
+    letter-spacing:.2px;font-variant-numeric:tabular-nums;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .count-badge{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);text-shadow:var(--glow-badge);}
+.view-toggle{
+    display:inline-flex;background:var(--ivory-200);border:1px solid var(--border-color);
+    border-radius:var(--radius-small);padding:3px;gap:2px;
+}
+[data-theme="dark"] .view-toggle{background:rgba(232,228,214,.08);border-color:var(--border-color);}
+.view-toggle button{
+    padding:6px 12px;border-radius:var(--radius-xs);border:none;background:transparent;
+    color:var(--charcoal-500);font-size:.74rem;font-weight:600;cursor:pointer;
+    transition:var(--transition);display:inline-flex;align-items:center;gap:6px;
+    font-family:inherit;white-space:nowrap;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .view-toggle button{color:var(--text-muted);}
+.view-toggle button i{font-size:.76rem;}
+.view-toggle button:active{transform:scale(.96);}
+.view-toggle button.active{background:var(--bg-card);color:var(--sage-800);font-weight:800;box-shadow:var(--shadow-xs);}
+[data-theme="dark"] .view-toggle button.active{background:var(--bg-card);color:var(--bronze-400);}
+
+.cards-container{padding:0;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;}
+
+/* ============== بطاقة الأصل ============== */
+.data-card{
+    background:var(--bg-card);border:1px solid var(--border-color);
+    border-radius:var(--radius-card);padding:0;margin-bottom:0;
+    transition:var(--transition);position:relative;overflow:hidden;
+    text-align:center;box-shadow:var(--shadow-xs);
+    display:flex;flex-direction:column;
+}
+.data-card:hover{border-color:var(--sage-400);box-shadow:var(--shadow-md);transform:translateY(-1px);}
+[data-theme="dark"] .data-card:hover{border-color:var(--sage-600);}
+.card-body{display:flex;gap:12px;align-items:flex-start;padding:14px 14px 10px;}
+.card-method-icon{
+    width:44px;height:44px;border-radius:var(--radius-small);
+    display:flex;align-items:center;justify-content:center;font-size:1.05rem;flex-shrink:0;
+    background:var(--sage-100);color:var(--sage-700);border:1px solid var(--sage-200);
+}
+[data-theme="dark"] .card-method-icon{background:var(--sage-800);color:var(--sage-300);border-color:var(--sage-600);}
+.card-method-icon.tank{background:var(--sky-100);color:var(--sky-700);border-color:rgba(74,116,136,.25);}
+.card-method-icon.pump{background:var(--bronze-100);color:var(--bronze-700);border-color:var(--bronze-300);}
+.card-method-icon.nozzle{background:var(--moss-100);color:var(--moss-700);border-color:rgba(74,124,89,.25);}
+.card-method-icon.generator{background:var(--clay-100);color:var(--clay-700);border-color:rgba(168,116,68,.25);}
+.card-method-icon.building{background:var(--sage-100);color:var(--sage-700);border-color:var(--sage-200);}
+.card-method-icon.other{background:var(--ivory-200);color:var(--charcoal-600);border-color:var(--border-strong);}
+.card-main{flex:1;min-width:0;text-align:center;}
+.card-title{
+    font-weight:800;color:var(--charcoal-900);font-size:.92rem;
+    text-align:center;letter-spacing:-.2px;margin-bottom:3px;text-shadow:var(--glow-title);
+}
+[data-theme="dark"] .card-title{color:var(--ivory-100);}
+.card-subtitle{color:var(--text-muted);font-size:.72rem;text-align:center;font-weight:500;line-height:1.5;word-break:break-word;text-shadow:var(--glow-data);}
+.card-amount{
+    color:var(--charcoal-900);font-weight:800;white-space:nowrap;direction:ltr;
+    font-family:'Inter','Cairo',sans-serif;font-size:.98rem;padding:6px 12px;
+    border-radius:var(--radius-tiny);background:var(--ivory-200);
+    border:1px solid var(--border-color);font-variant-numeric:tabular-nums;
+    flex-shrink:0;text-shadow:var(--glow-value);
+}
+[data-theme="dark"] .card-amount{background:rgba(232,228,214,.08);color:var(--bronze-400);border-color:var(--border-color);}
+.card-badges{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 14px 12px;align-items:center;}
+.card-date{font-size:.7rem;color:var(--text-muted);font-weight:600;font-variant-numeric:tabular-nums;direction:ltr;text-shadow:var(--glow-data);}
+.card-extra-fields{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));
+    gap:8px;padding:0 14px 12px;
+}
+.card-extra-field{
+    padding:8px 10px;border-radius:var(--radius-xs);background:var(--ivory-100);
+    border:1px solid var(--border-color);text-align:center;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+}
+[data-theme="dark"] .card-extra-field{background:rgba(232,228,214,.05);}
+.card-extra-field .label{font-size:.62rem;color:var(--text-muted);font-weight:600;margin-bottom:2px;letter-spacing:.2px;}
+.card-extra-field .value{color:var(--charcoal-800);font-size:.78rem;font-weight:700;direction:ltr;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+[data-theme="dark"] .card-extra-field .value{color:var(--ivory-200);}
+.card-actions{display:flex;gap:0;border-top:1px solid var(--border-color);}
+.card-actions .btn{
+    flex:1;border:none;border-radius:0;background:transparent;padding:11px 8px;
+    font-size:.74rem;font-weight:600;color:var(--charcoal-600);transition:var(--transition);
+}
+[data-theme="dark"] .card-actions .btn{color:var(--text-secondary);}
+.card-actions .btn + .btn{border-right:1px solid var(--border-color);}
+.card-actions .btn:hover{background:var(--sage-50);color:var(--sage-700);transform:none;}
+[data-theme="dark"] .card-actions .btn:hover{background:rgba(107,142,127,.1);color:var(--sage-300);}
+.card-actions .btn.danger:hover{background:var(--brick-50);color:var(--brick-700);}
+[data-theme="dark"] .card-actions .btn.danger:hover{background:rgba(165,78,78,.12);color:var(--brick-500);}
+.card-actions .btn.warning:hover{background:var(--clay-50);color:var(--clay-700);}
+
+/* ============== الشارات ============== */
+.payment-status{
+    display:inline-flex;align-items:center;gap:4px;padding:3px 10px;
+    border-radius:var(--radius-pill);font-size:.65rem;font-weight:700;
+    border:1px solid transparent;letter-spacing:.2px;text-shadow:var(--glow-badge);
+}
+.payment-status.completed{background:var(--moss-100);color:var(--moss-700);border-color:rgba(74,124,89,.28);}
+[data-theme="dark"] .payment-status.completed{background:rgba(74,124,89,.14);color:#A0CEAE;border-color:rgba(74,124,89,.45);text-shadow:0 0 10px rgba(74,124,89,.5);}
+.payment-status.pending{background:var(--clay-100);color:var(--clay-700);border-color:rgba(168,116,68,.28);}
+[data-theme="dark"] .payment-status.pending{background:rgba(168,116,68,.18);color:#E5B888;border-color:rgba(168,116,68,.45);text-shadow:0 0 10px rgba(168,116,68,.4);}
+.payment-status.failed{background:var(--brick-100);color:var(--brick-700);border-color:rgba(165,78,78,.28);}
+[data-theme="dark"] .payment-status.failed{background:rgba(165,78,78,.18);color:#E5A0A0;border-color:rgba(165,78,78,.45);text-shadow:0 0 10px rgba(165,78,78,.4);}
+.payment-status.cancelled{background:var(--ivory-200);color:var(--charcoal-500);border-color:var(--border-strong);}
+[data-theme="dark"] .payment-status.cancelled{background:rgba(232,228,214,.08);color:var(--text-muted);}
+
+.method-badge{
+    display:inline-flex;align-items:center;gap:4px;padding:3px 10px;
+    border-radius:var(--radius-pill);font-size:.65rem;font-weight:700;
+    border:1px solid;background:transparent;letter-spacing:.2px;text-shadow:var(--glow-badge);
+}
+.method-badge.main{color:var(--sage-700);border-color:var(--sage-300);}
+.method-badge.auxiliary{color:var(--sky-700);border-color:rgba(74,116,136,.3);}
+.method-badge.mobile{color:var(--bronze-700);border-color:var(--bronze-300);}
+.method-badge.safe{color:var(--moss-700);border-color:rgba(74,124,89,.3);}
+[data-theme="dark"] .method-badge.main{color:var(--sage-200);border-color:var(--sage-600);}
+[data-theme="dark"] .method-badge.auxiliary{color:#A0C5D6;border-color:rgba(74,116,136,.5);}
+[data-theme="dark"] .method-badge.mobile{color:var(--bronze-300);border-color:var(--bronze-500);}
+[data-theme="dark"] .method-badge.safe{color:#A0CEAE;border-color:rgba(74,124,89,.5);}
+
+/* ============== الجدول ============== */
+.assets-table-wrap{
+    display:none;overflow-x:auto;border-radius:var(--radius-small);
+    border:1px solid var(--border-color);background:var(--bg-card);
+    box-shadow:var(--shadow-xs);-webkit-overflow-scrolling:touch;
+}
+.data-panel[data-view="table"] .assets-table-wrap{display:block;}
+.data-panel[data-view="table"] .cards-container{display:none;}
+.data-panel[data-view="table"] .tree-container{display:none;}
+.data-panel[data-view="cards"] .assets-table-wrap{display:none;}
+.data-panel[data-view="cards"] .tree-container{display:none;}
+.data-panel[data-view="cards"] .cards-container{display:flex;}
+.data-panel[data-view="tree"] .assets-table-wrap{display:none;}
+.data-panel[data-view="tree"] .cards-container{display:none;}
+.data-panel[data-view="tree"] .tree-container{display:flex;}
+.assets-table{
+    width:100%;min-width:760px;border-collapse:collapse;font-size:.78rem;font-family:inherit;
+}
+.assets-table thead th{
+    background:var(--ivory-100);color:var(--charcoal-600);padding:12px;
+    font-weight:700;font-size:.68rem;letter-spacing:.6px;white-space:nowrap;
+    text-align:center;border-bottom:1px solid var(--border-strong);
+    position:sticky;top:0;z-index:5;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .assets-table thead th{background:rgba(232,228,214,.05);color:var(--text-secondary);border-bottom-color:var(--border-strong);}
+.assets-table tbody td{
+    padding:12px;text-align:center;border-bottom:1px solid var(--border-color);
+    vertical-align:middle;color:var(--text-secondary);font-weight:500;white-space:nowrap;
+}
+.assets-table tbody tr{transition:var(--transition-fast);}
+.assets-table tbody tr:hover{background:var(--sage-50);}
+[data-theme="dark"] .assets-table tbody tr:hover{background:rgba(107,142,127,.06);}
+.assets-table tbody tr:last-child td{border-bottom:none;}
+.assets-table .col-code{font-family:'Inter',monospace;font-weight:700;color:var(--sage-800);direction:ltr;font-size:.72rem;letter-spacing:.3px;text-shadow:var(--glow-value);}
+[data-theme="dark"] .assets-table .col-code{color:var(--sage-300);}
+.assets-table .col-amount{font-family:'Inter',sans-serif;font-weight:800;color:var(--charcoal-900);direction:ltr;font-variant-numeric:tabular-nums;font-size:.84rem;text-shadow:var(--glow-value);}
+[data-theme="dark"] .assets-table .col-amount{color:var(--ivory-100);}
+.assets-table .col-actions{white-space:nowrap;}
+.assets-table .col-actions .btn{padding:5px 9px;font-size:.68rem;margin:0 1px;border-radius:var(--radius-xs);}
+.assets-table .col-actions .btn i{font-size:.7rem;}
+.table-empty{padding:60px 20px;text-align:center;color:var(--text-muted);}
+
+/* ============== الشجرة ============== */
+.tree-container{display:none;flex-direction:column;gap:10px;width:100%;}
+.tree-group{
+    background:var(--bg-card);border:1px solid var(--border-color);
+    border-radius:var(--radius-card);overflow:hidden;box-shadow:var(--shadow-xs);
+}
+.tree-group-header{
+    display:flex;align-items:center;gap:10px;padding:14px 16px;
+    background:var(--ivory-100);border-bottom:1px solid var(--border-color);
+    cursor:pointer;user-select:none;font-weight:800;color:var(--charcoal-800);
+    transition:var(--transition);text-shadow:var(--glow-title);
+}
+[data-theme="dark"] .tree-group-header{background:rgba(232,228,214,.06);color:var(--ivory-200);}
+.tree-group-header:hover{background:var(--sage-50);}
+[data-theme="dark"] .tree-group-header:hover{background:rgba(107,142,127,.1);}
+.tree-group-header i.chevron{transition:transform .25s;color:var(--sage-700);font-size:.8rem;}
+.tree-group.collapsed .tree-group-header i.chevron{transform:rotate(-90deg);}
+.tree-group-header i.type-icon{color:var(--sage-600);}
+.tree-count{
+    margin-right:auto;background:var(--sage-100);color:var(--sage-800);
+    padding:2px 10px;border-radius:var(--radius-pill);font-size:.68rem;font-weight:800;
+    border:1px solid var(--sage-300);text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .tree-count{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);}
+.tree-group-body{padding:6px 8px;display:flex;flex-direction:column;gap:4px;}
+.tree-group.collapsed .tree-group-body{display:none;}
+.tree-asset{
+    display:flex;align-items:center;gap:10px;padding:10px 12px;
+    border-radius:var(--radius-small);cursor:pointer;transition:var(--transition);
+    border:1px solid transparent;text-align:right;
+}
+.tree-asset:hover{background:var(--sage-50);border-color:var(--sage-300);}
+[data-theme="dark"] .tree-asset:hover{background:rgba(107,142,127,.08);border-color:var(--sage-600);}
+.tree-asset i.file-icon{color:var(--sage-600);font-size:.85rem;}
+.tree-asset .tree-asset-name{flex:1;font-weight:600;color:var(--charcoal-800);font-size:.82rem;text-shadow:var(--glow-data);text-align:right;}
+[data-theme="dark"] .tree-asset .tree-asset-name{color:var(--ivory-200);}
+.tree-asset .tree-asset-code{color:var(--text-muted);font-size:.7rem;font-family:'Inter',monospace;direction:ltr;}
+.tree-asset .tree-asset-value{color:var(--accent-dark);font-weight:800;font-size:.78rem;direction:ltr;font-variant-numeric:tabular-nums;}
+
+/* ============== الأزرار ============== */
+.btn{
+    border:1px solid var(--border-strong);border-radius:var(--radius-tiny);
+    padding:8px 14px;background:var(--bg-card);color:var(--charcoal-700);
+    font-family:inherit;cursor:pointer;font-size:.78rem;font-weight:600;
+    transition:var(--transition);display:inline-flex;align-items:center;
+    justify-content:center;gap:6px;touch-action:manipulation;
+    letter-spacing:.1px;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .btn{background:var(--bg-card);color:var(--text-secondary);border-color:var(--border-strong);}
+.btn:hover,.btn:active{background:var(--sage-100);color:var(--sage-800);border-color:var(--sage-400);transform:translateY(-1px);}
+[data-theme="dark"] .btn:hover{background:var(--sage-800);color:var(--sage-200);border-color:var(--sage-600);}
+.btn:active{transform:scale(.98);}
+.btn.primary{background:var(--sage-700);color:#FFF;border-color:var(--sage-800);}
+.btn.primary:hover{background:var(--sage-800);color:#FFF;border-color:var(--sage-900);box-shadow:var(--shadow-sage);}
+[data-theme="dark"] .btn.primary{background:var(--bronze-600);color:var(--ivory-50);border-color:var(--bronze-700);}
+[data-theme="dark"] .btn.primary:hover{background:var(--bronze-500);}
+.btn.danger{color:var(--brick-700);border-color:rgba(165,78,78,.35);background:var(--bg-card);}
+.btn.danger:hover{background:var(--brick-600);color:#FFF;border-color:var(--brick-600);}
+.btn.warning{color:var(--clay-700);border-color:rgba(168,116,68,.35);}
+.btn.warning:hover{background:var(--clay-600);color:#FFF;border-color:var(--clay-600);}
+.btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+
+.empty-state{text-align:center;color:var(--text-muted);padding:60px 20px;line-height:1.8;}
+.empty-state i{font-size:3rem;display:block;color:var(--sage-300);margin-bottom:14px;}
+[data-theme="dark"] .empty-state i{color:var(--sage-600);}
+.empty-state p{font-size:.88rem;font-weight:500;}
+
+/* ============== القائمة الجانبية ============== */
+.sidebar-toggle{
+    position:fixed;top:50%;right:0;transform:translateY(-50%);
+    background:var(--sage-700);color:#FFF;width:32px;height:40px;
+    display:flex;align-items:center;justify-content:center;
+    border-radius:var(--radius-small) 0 0 var(--radius-small);
+    cursor:pointer;z-index:1001;box-shadow:-4px 0 14px rgba(74,106,87,.25);
+    transition:all .3s cubic-bezier(.4,0,.2,1);border:none;touch-action:manipulation;
+}
+.sidebar-toggle:active{transform:translateY(-50%) scale(.94);}
+.sidebar-toggle.hidden{opacity:0;pointer-events:none;transform:translateY(-50%) translateX(20px);}
+[data-theme="dark"] .sidebar-toggle{background:var(--bronze-600);color:var(--ivory-50);}
+.sidebar{
+    position:fixed;top:50%;right:-140px;transform:translateY(-50%);
+    width:118px;background:var(--bg-secondary);z-index:999;
+    transition:all .4s cubic-bezier(.34,1.2,.64,1);padding:10px 8px;
+    border-radius:var(--radius-card) 0 0 var(--radius-card);overflow-y:auto;
+    box-shadow:-12px 0 40px rgba(58,54,46,.12);
+    border:1px solid var(--border-strong);border-right:none;opacity:0;
+}
+[data-theme="dark"] .sidebar{background:var(--bg-secondary);}
+.sidebar.open{right:0;opacity:1;}
+.sidebar-content{display:flex;flex-direction:column;gap:6px;}
+.sidebar-btn{
+    position:relative;background:var(--bg-card);border:1px solid var(--border-color);
+    padding:10px 5px;border-radius:var(--radius-small);color:var(--charcoal-700);
+    font-weight:600;cursor:pointer;transition:var(--transition);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:3px;min-height:56px;text-align:center;font-size:.72rem;font-family:inherit;
+    touch-action:manipulation;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .sidebar-btn{background:var(--bg-card);border-color:var(--border-color);color:var(--text-secondary);}
+.sidebar-btn:active{transform:scale(.96);}
+.sidebar-btn:hover{background:var(--sage-50);border-color:var(--sage-400);color:var(--sage-800);transform:translateX(-2px);}
+[data-theme="dark"] .sidebar-btn:hover{background:rgba(107,142,127,.08);color:var(--sage-300);}
+.sidebar-btn i{font-size:1.15rem;color:var(--sage-700);transition:var(--transition);text-shadow:var(--glow-badge);}
+[data-theme="dark"] .sidebar-btn i{color:var(--bronze-400);}
+.sidebar-btn:hover i{transform:scale(1.1);color:var(--sage-800);}
+[data-theme="dark"] .sidebar-btn:hover i{color:var(--bronze-300);}
+.sidebar-btn span{font-size:.6rem;margin-top:1px;font-weight:700;}
+.sidebar-btn[data-back="true"]{background:var(--brick-50)!important;border-color:rgba(165,78,78,.35)!important;color:var(--brick-700)!important;}
+[data-theme="dark"] .sidebar-btn[data-back="true"]{background:rgba(165,78,78,.12)!important;color:#D68B8B!important;}
+.sidebar-btn[data-back="true"]:hover{background:var(--brick-600)!important;color:#FFF!important;border-color:var(--brick-600)!important;}
+.sidebar-btn[data-back="true"] i{color:var(--brick-600)!important;}
+.sidebar-btn[data-back="true"]:hover i{color:#FFF!important;}
+.sidebar-overlay{
+    position:fixed;inset:0;background:rgba(38,36,31,.3);
+    backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);
+    z-index:998;opacity:0;pointer-events:none;transition:opacity .3s;
+}
+.sidebar-overlay.show{opacity:1;pointer-events:auto;}
+
+/* ============== القائمة السفلية ============== */
+.bottom-nav{
+    position:fixed;bottom:0;left:0;right:0;
+    background:rgba(253,252,248,.96);
+    backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+    border-top:1px solid var(--border-color);display:flex;justify-content:space-around;
+    padding:8px 0 env(safe-area-inset-bottom,8px) 0;z-index:300;
+    overflow-x:auto;scrollbar-width:none;
+}
+[data-theme="dark"] .bottom-nav{background:rgba(36,33,28,.96);border-top-color:var(--border-color);}
+.bottom-nav::-webkit-scrollbar{display:none;}
+.bottom-nav .nav-item{
+    display:flex;flex-direction:column;align-items:center;gap:3px;
+    background:none;border:1.5px solid transparent;color:var(--charcoal-500);
+    font-family:inherit;font-size:.82rem;cursor:pointer;transition:var(--transition);
+    padding:7px 10px;position:relative;touch-action:manipulation;flex:1;
+    min-width:74px;border-radius:var(--radius-small);margin:0 2px;
+    text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .bottom-nav .nav-item{color:var(--text-muted);}
+.bottom-nav .nav-item:active{transform:scale(.94);}
+.bottom-nav .nav-item i{font-size:22px;transition:var(--transition);}
+.bottom-nav .nav-item span{font-weight:700;margin-top:2px;font-size:.78rem;}
+.bottom-nav .nav-item.active{
+    color:var(--sage-800);background:var(--sage-50);border-color:var(--sage-400);
+    box-shadow:0 0 0 2px rgba(107,142,127,.15),0 2px 6px rgba(58,54,46,.08),var(--glow-badge);
+    text-shadow:0 0 8px rgba(61,90,76,.2);
+}
+[data-theme="dark"] .bottom-nav .nav-item.active{
+    color:var(--bronze-400);background:rgba(184,147,90,.1);border-color:var(--bronze-500);
+    box-shadow:0 0 0 2px rgba(184,147,90,.25),0 2px 6px rgba(0,0,0,.3),var(--glow-badge);
+    text-shadow:var(--glow-badge);
+}
+.bottom-nav .nav-item.active i{transform:translateY(-2px);}
+.bottom-nav .nav-item.active::after{
+    content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:26px;height:3px;background:var(--sage-700);border-radius:0 0 3px 3px;
+}
+[data-theme="dark"] .bottom-nav .nav-item.active::after{background:var(--bronze-500);}
+
+/* ============== المودالات ============== */
+.modal-overlay,.report-modal-overlay{
+    position:fixed;inset:0;background:rgba(38,36,31,.42);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    z-index:950;display:none;align-items:flex-end;justify-content:center;
+    opacity:0;transition:opacity .3s;overflow-y:auto;
+}
+[data-theme="dark"] .modal-overlay,[data-theme="dark"] .report-modal-overlay{background:rgba(0,0,0,.7);}
+.modal-overlay.show,.report-modal-overlay.show{display:flex;opacity:1;}
+.modal{
+    background:var(--bg-secondary);border-radius:var(--radius-card) var(--radius-card) 0 0;
+    width:100%;max-width:620px;max-height:94vh;overflow-y:auto;
+    padding:22px 18px;transform:translateY(100%);
+    transition:transform .42s cubic-bezier(.16,1,.3,1);
+    border:1px solid var(--border-strong);border-bottom:none;
+    box-shadow:0 -14px 50px rgba(58,54,46,.18);margin:0 auto;position:relative;
+}
+[data-theme="dark"] .modal{background:var(--bg-secondary);border-color:var(--border-color);}
+.modal::before{
+    content:'';position:absolute;top:0;left:50%;transform:translateX(-50%);
+    width:40px;height:4px;background:var(--sage-400);border-radius:0 0 4px 4px;opacity:.6;
+}
+.modal-overlay.show .modal,.report-modal-overlay.show .modal{transform:translateY(0);}
+.modal-header{
+    display:flex;justify-content:space-between;align-items:center;
+    margin-bottom:18px;padding-bottom:14px;border-bottom:1px solid var(--border-color);
+    gap:10px;margin-top:8px;
+}
+.modal-title{
+    font-size:1.05rem;font-weight:800;color:var(--charcoal-900);
+    text-align:center;flex:1;display:flex;align-items:center;
+    justify-content:center;gap:10px;letter-spacing:-.2px;text-shadow:var(--glow-title);
+}
+[data-theme="dark"] .modal-title{color:var(--ivory-100);}
+.modal-title i{color:var(--sage-700);}
+[data-theme="dark"] .modal-title i{color:var(--bronze-400);}
+.modal-close{
+    width:36px;height:36px;border-radius:var(--radius-small);
+    border:1px solid var(--border-color);background:var(--bg-card);
+    color:var(--charcoal-500);cursor:pointer;display:flex;align-items:center;
+    justify-content:center;transition:var(--transition);font-size:.95rem;flex-shrink:0;
+}
+[data-theme="dark"] .modal-close{background:var(--bg-card);border-color:var(--border-color);color:var(--text-muted);}
+.modal-close:hover{background:var(--brick-600);color:#FFF;border-color:var(--brick-600);}
+.modal-close:active{transform:scale(.94);}
+.modal-body{padding:4px 0;}
+.modal-footer{
+    display:flex;flex-wrap:wrap;justify-content:center;gap:8px;
+    padding:14px 0 0;border-top:1px solid var(--border-color);margin-top:14px;
+}
+
+/* ============== النماذج ============== */
+.form-group{display:flex;flex-direction:column;gap:6px;margin-bottom:12px;}
+.form-group.full{grid-column:1 / -1;}
+.form-label{
+    display:block;font-size:.76rem;font-weight:700;color:var(--charcoal-700);
+    margin-bottom:5px;text-align:center;letter-spacing:.2px;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .form-label{color:var(--text-secondary);}
+.form-input{
+    width:100%;padding:11px 14px;border-radius:var(--radius-small);
+    border:1px solid var(--border-strong);background:var(--bg-card);
+    color:var(--text-primary);font-family:inherit;font-size:.86rem;font-weight:600;
+    transition:var(--transition);outline:none;text-align:center;text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .form-input{background:var(--bg-card);border-color:var(--border-strong);color:var(--text-primary);}
+.form-input:focus{border-color:var(--sage-600);box-shadow:0 0 0 3px var(--sage-100);background:var(--bg-card);}
+[data-theme="dark"] .form-input:focus{border-color:var(--bronze-500);box-shadow:0 0 0 3px rgba(184,147,90,.18);}
+.form-input.error{border-color:var(--brick-600);box-shadow:0 0 0 3px var(--brick-100);}
+textarea.form-input{text-align:center;line-height:1.7;resize:vertical;min-height:80px;}
+select.form-input{
+    text-align:center;cursor:pointer;
+    -webkit-appearance:none!important;-moz-appearance:none!important;appearance:none!important;
+    background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233D5A4C' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")!important;
+    background-repeat:no-repeat!important;background-position:left 12px center!important;
+    background-size:15px!important;background-color:var(--bg-card)!important;
+    padding-left:36px;text-overflow:ellipsis;
+}
+[data-theme="dark"] select.form-input{
+    background-image:url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C9A976' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e")!important;
+    background-repeat:no-repeat!important;background-position:left 12px center!important;
+    background-size:15px!important;background-color:var(--bg-card)!important;
+}
+select.form-input option{background:var(--bg-card);color:var(--text-primary);}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
+.form-grid .form-group.full,
+.form-grid .form-group[data-wide="true"],
+.form-grid .form-group:has(textarea),
+.form-grid .form-group:has([data-key="location"]),
+.form-grid .form-group:has([data-key="notes"]),
+.form-grid .form-group:has([data-key="documents"]),
+.form-grid .form-group:has([data-key="maintenance_history"]),
+.form-grid .form-group:has([data-key="transfer_history"]),
+.form-grid .form-group:has([data-key="disposal_data"]){grid-column:1 / -1;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+
+.submit-btn{
+    width:100%;padding:13px 20px;border-radius:var(--radius-small);
+    border:1px solid var(--sage-800);background:var(--sage-700);color:#FFF;
+    font-family:inherit;font-size:.92rem;font-weight:700;cursor:pointer;
+    transition:var(--transition);margin-top:8px;display:flex;
+    align-items:center;justify-content:center;gap:8px;letter-spacing:.2px;
+    text-shadow:var(--glow-data);
+}
+.submit-btn:active{transform:scale(.98);}
+.submit-btn:hover{background:var(--sage-800);box-shadow:var(--shadow-sage);}
+[data-theme="dark"] .submit-btn{background:var(--bronze-600);color:var(--ivory-50);border-color:var(--bronze-700);}
+
+/* ============== تفاصيل السجل ============== */
+.detail-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;}
+.detail-item{padding:10px;border-radius:var(--radius-small);background:var(--ivory-100);border:1px solid var(--border-color);text-align:center;}
+[data-theme="dark"] .detail-item{background:rgba(232,228,214,.05);border-color:var(--border-color);}
+.detail-item span{display:block;color:var(--text-muted);font-size:.68rem;font-weight:600;text-align:center;letter-spacing:.2px;}
+.detail-item strong{display:block;margin-top:3px;overflow-wrap:anywhere;color:var(--charcoal-800);text-align:center;font-size:.82rem;direction:ltr;font-weight:700;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+[data-theme="dark"] .detail-item strong{color:var(--ivory-200);}
+.raw-json{
+    direction:ltr;text-align:left;white-space:pre-wrap;word-break:break-word;
+    background:var(--ivory-100);color:var(--text-primary);padding:12px;
+    border-radius:var(--radius-small);border:1px solid var(--border-color);
+    font:.72rem/1.5 monospace;max-height:300px;overflow:auto;
+}
+[data-theme="dark"] .raw-json{background:rgba(232,228,214,.05);}
+
+/* ============== التقارير ============== */
+.report-filter-row{
+    display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px;
+}
+.report-filter-row .form-group{margin-bottom:0;}
+.report-actions{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap;}
+.report-actions .btn{flex:1;min-width:120px;padding:12px 16px;font-size:.84rem;}
+.report-results{
+    margin-top:18px;max-height:360px;overflow-y:auto;
+    border:1px solid var(--border-strong);border-radius:var(--radius-small);
+    background:var(--bg-card);padding:4px;
+}
+.report-results table{width:100%;border-collapse:collapse;font-size:.78rem;}
+.report-results table th{
+    background:var(--ivory-100);color:var(--charcoal-700);padding:11px;
+    text-align:center;position:sticky;top:0;z-index:10;font-weight:700;
+    font-size:.7rem;letter-spacing:.4px;border-bottom:1px solid var(--border-strong);
+    text-shadow:var(--glow-data);
+}
+[data-theme="dark"] .report-results table th{background:rgba(232,228,214,.06);color:var(--text-secondary);}
+.report-results table td{padding:10px 12px;border-bottom:1px solid var(--border-color);text-align:center;color:var(--text-secondary);vertical-align:middle;font-weight:500;}
+.report-results table tr:hover td{background:var(--sage-50);}
+[data-theme="dark"] .report-results table tr:hover td{background:rgba(107,142,127,.06);}
+.report-summary{
+    display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));
+    gap:8px;margin-bottom:14px;
+}
+.report-summary-card{
+    background:var(--bg-card);border:1px solid var(--border-color);
+    border-radius:var(--radius-small);padding:14px 10px;text-align:center;
+}
+.report-summary-card .label{font-size:.68rem;color:var(--text-muted);font-weight:600;margin-bottom:6px;letter-spacing:.2px;}
+.report-summary-card .value{font-size:1.15rem;font-weight:800;color:var(--charcoal-900);direction:ltr;font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);}
+[data-theme="dark"] .report-summary-card .value{color:var(--ivory-100);}
+
+/* ============== Bottom Sheet (تصدير) ============== */
+.bottom-sheet-overlay{
+    position:fixed;inset:0;background:rgba(38,36,31,.5);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    z-index:1400;display:none;align-items:flex-end;justify-content:center;
+    opacity:0;transition:opacity .3s;
+}
+[data-theme="dark"] .bottom-sheet-overlay{background:rgba(0,0,0,.75);}
+.bottom-sheet-overlay.show{display:flex;opacity:1;}
+.bottom-sheet{
+    background:var(--bg-secondary);border-radius:var(--radius-card) var(--radius-card) 0 0;
+    width:100%;max-width:620px;max-height:80vh;overflow-y:auto;
+    padding:16px 18px 24px;transform:translateY(100%);
+    transition:transform .35s cubic-bezier(.16,1,.3,1);
+    border:1px solid var(--border-strong);border-bottom:none;
+    box-shadow:0 -14px 50px rgba(58,54,46,.22);
+}
+.bottom-sheet-overlay.show .bottom-sheet{transform:translateY(0);}
+.sheet-handle{width:40px;height:4px;background:var(--sage-400);border-radius:2px;margin:0 auto 14px;opacity:.6;}
+.sheet-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border-color);}
+.sheet-header h3{font-size:1rem;font-weight:800;color:var(--charcoal-900);display:flex;align-items:center;gap:8px;text-shadow:var(--glow-title);}
+[data-theme="dark"] .sheet-header h3{color:var(--ivory-100);}
+.sheet-body{display:flex;flex-direction:column;gap:12px;}
+.sheet-body .form-label{text-align:right;margin-bottom:4px;}
+.sheet-body .form-input{text-align:right;}
+
+/* ============== معاينة الطباعة ============== */
+.print-preview-overlay{
+    position:fixed;inset:0;background:var(--bg-primary);
+    z-index:1500;display:none;flex-direction:column;overflow:auto;
+}
+.print-preview-overlay.show{display:flex;}
+.print-toolbar{
+    position:sticky;top:0;background:var(--bg-secondary);
+    border-bottom:1px solid var(--border-color);padding:10px 16px;
+    display:flex;gap:8px;align-items:center;z-index:2;
+    box-shadow:var(--shadow-sm);
+}
+.print-toolbar input{
+    flex:1;padding:8px 12px;border-radius:var(--radius-small);
+    border:1px solid var(--border-strong);background:var(--bg-card);
+    color:var(--text-primary);font-family:inherit;text-align:center;font-weight:600;
+}
+.print-toolbar button{
+    padding:8px 14px;border-radius:var(--radius-small);border:1px solid var(--sage-700);
+    background:var(--sage-700);color:#FFF;font-weight:700;cursor:pointer;
+    font-family:inherit;display:inline-flex;align-items:center;gap:6px;
+}
+[data-theme="dark"] .print-toolbar button{background:var(--bronze-600);border-color:var(--bronze-700);}
+.print-toolbar button.secondary{background:var(--bg-card);color:var(--charcoal-700);border-color:var(--border-strong);}
+[data-theme="dark"] .print-toolbar button.secondary{background:var(--bg-card);color:var(--text-secondary);}
+.print-content{padding:20px;max-width:900px;margin:0 auto;width:100%;}
+.print-content h1{font-size:1.5rem;font-weight:800;text-align:center;margin-bottom:8px;color:var(--charcoal-900);}
+[data-theme="dark"] .print-content h1{color:var(--ivory-100);}
+.print-content .meta{text-align:center;color:var(--text-muted);font-size:.82rem;margin-bottom:20px;}
+.print-content table{width:100%;border-collapse:collapse;font-size:.8rem;}
+.print-content table th,.print-content table td{border:1px solid var(--border-color);padding:8px;text-align:center;}
+
+/* ============== Toast ============== */
+.toast{
+    position:fixed;top:80px;left:50%;transform:translateX(-50%) translateY(-20px);
+    background:var(--bg-card);border:1px solid var(--border-strong);
+    border-radius:var(--radius-small);padding:12px 20px;
+    display:flex;align-items:center;gap:10px;z-index:2000;
+    opacity:0;transition:all .4s ease;pointer-events:none;
+    box-shadow:var(--shadow-lg);min-width:220px;font-size:.85rem;
+    color:var(--text-primary);font-weight:600;max-width:calc(100vw - 32px);
+    text-shadow:var(--glow-data);
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+.toast.success{border-color:var(--moss-500);}
+.toast.error{border-color:var(--brick-500);}
+.toast.warning{border-color:var(--clay-500);}
+.toast.info{border-color:var(--sage-500);}
+.toast-icon{
+    width:26px;height:26px;border-radius:var(--radius-xs);
+    display:flex;align-items:center;justify-content:center;
+    font-size:.78rem;background:var(--sage-100);color:var(--sage-700);flex-shrink:0;
+}
+[data-theme="dark"] .toast-icon{background:var(--sage-800);color:var(--sage-300);}
+.toast.success .toast-icon{background:var(--moss-100);color:var(--moss-700);}
+.toast.error .toast-icon{background:var(--brick-100);color:var(--brick-700);}
+.toast.warning .toast-icon{background:var(--clay-100);color:var(--clay-700);}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(16px);}to{opacity:1;transform:translateY(0);}}
+.animate-fade-up{animation:fadeUp .45s ease forwards;}
+
+/* ============== Responsive ============== */
+@media (min-width:768px){
+    .stats-grid{grid-template-columns:repeat(4,1fr);}
+    .cards-container{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;}
+    .modal{border-radius:var(--radius-card);max-width:720px;margin-bottom:5vh;}
+    .assets-table{font-size:.8rem;}
+    .assets-table thead th{font-size:.7rem;padding:14px 12px;}
+    .assets-table tbody td{padding:14px 12px;}
+}
+@media (max-width:480px){
+    .stats-grid{gap:10px;padding:14px 12px 4px;}
+    .stat-card{padding:14px 10px;}
+    .stat-value{font-size:1.15rem;}
+    .stat-icon{width:30px;height:30px;font-size:.82rem;margin-bottom:7px;}
+    .stat-label{font-size:.64rem;}
+    .data-panel{margin:10px;padding:14px 12px;}
+    .bottom-nav .nav-item{padding:6px 4px;min-width:62px;margin:0 1px;}
+    .bottom-nav .nav-item i{font-size:20px;}
+    .bottom-nav .nav-item span{font-size:.66rem;}
+    .filter-chip{font-size:.76rem;padding:8px 12px;}
+    .filter-chips-wrap{padding:3px;}
+    .top-title h2{font-size:1.1rem;}
+    .top-title h2 i{padding:6px;font-size:1rem;}
+    .icon-btn{width:37px;height:37px;}
+    .modal{padding:18px 14px;}
+    .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;}
+    .form-group{margin-bottom:10px;}
+    .form-label{font-size:.66rem;}
+    .form-input{padding:9px 8px;font-size:.72rem;}
+    select.form-input{padding-left:26px;background-size:12px!important;background-position:left 7px center!important;}
+    textarea.form-input{font-size:.74rem;}
+    .view-toggle button{padding:6px 8px;font-size:.66rem;}
+    .view-toggle button i{font-size:.7rem;}
+    .card-method-icon{width:40px;height:40px;font-size:.95rem;}
+    .card-amount{font-size:.88rem;padding:5px 10px;}
+    .report-filter-row{grid-template-columns:1fr 1fr;}
+}
+@media (max-width:340px){
+    .form-grid{grid-template-columns:1fr;}
+    .form-grid .form-group{grid-column:1/-1;}
+    .report-filter-row{grid-template-columns:1fr;}
+}
+@media print{
+    .top-bar,.bottom-nav,.sidebar-toggle,.sidebar,.offline-banner,
+    .card-actions,.icon-btn,.view-toggle,.sidebar-overlay,
+    .print-toolbar,.modal-overlay,.bottom-sheet-overlay{display:none!important;}
+    body{background:#fff;color:#111;padding:0;}
+    .data-panel,.data-card,.stat-card{box-shadow:none;color:#111;border:1px solid #aaa;}
+}
+    </style>
+    <script src="file:///android_asset/assets-local/js/business-day.js"></script>
+    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
+</head>
+<body>
+    <div class="offline-banner" id="offlineBanner"><i class="fas fa-triangle-exclamation"></i> Android Bridge غير متاح؛ لن تُحفظ أو تُعرض بيانات تجارية بديلة</div>
+    <div class="loading-indicator" id="loadingIndicator"><div class="spinner"></div></div>
+
+    <header class="top-bar">
+        <div class="header-top">
+            <div class="top-title">
+                <h2><i class="fas fa-building"></i> الأصول الثابتة</h2>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="icon-btn" id="themeToggle" title="تبديل الوضع"><i class="fas fa-moon" id="themeIcon"></i></button>
+                <button type="button" class="icon-btn" id="homeBtn" title="رجوع للرئيسية"><i class="fas fa-house"></i></button>
+            </div>
+        </div>
+        <div class="search-wrap">
+            <i class="fas fa-search"></i>
+            <input class="search-input" id="searchInput" type="search" placeholder="ابحث بكود الأصل، الاسم، الرقم التسلسلي..." autocomplete="off">
+        </div>
+        <div class="filter-chips-wrap" aria-label="فلاتر الحالة">
+            <div class="filter-chips" id="filterChips"></div>
+        </div>
+    </header>
+
+    <main class="page-container">
+        <section class="stats-grid" id="statsGrid">
+            <article class="stat-card" data-stat="count">
+                <div class="stat-icon blue"><i class="fas fa-building"></i></div>
+                <div class="stat-value" id="statCount">—</div>
+                <div class="stat-label">السجلات المعروضة</div>
+            </article>
+            <article class="stat-card" data-stat="active">
+                <div class="stat-icon green"><i class="fas fa-circle-check"></i></div>
+                <div class="stat-value" id="statActive">—</div>
+                <div class="stat-label">أصول نشطة</div>
+            </article>
+            <article class="stat-card" data-stat="total">
+                <div class="stat-icon purple"><i class="fas fa-coins"></i></div>
+                <div class="stat-value" id="statTotal">—</div>
+                <div class="stat-label">إجمالي القيمة الحالية</div>
+            </article>
+            <article class="stat-card" data-stat="updated">
+                <div class="stat-icon orange"><i class="fas fa-clock"></i></div>
+                <div class="stat-value" id="statUpdated">—</div>
+                <div class="stat-label">آخر تحديث</div>
+            </article>
+        </section>
+
+        <section class="data-panel" id="dataPanel" data-view="cards">
+            <div class="section-title">
+                <h3><i class="fas fa-list-ul"></i> سجل الأصول الثابتة</h3>
+                <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                    <div class="view-toggle" id="viewToggle" role="tablist">
+                        <button type="button" data-view-btn="cards" class="active" title="بطاقات">
+                            <i class="fas fa-th-large"></i> بطاقات
+                        </button>
+                        <button type="button" data-view-btn="table" title="جدول">
+                            <i class="fas fa-table"></i> جدول
+                        </button>
+                        <button type="button" data-view-btn="tree" title="شجرة">
+                            <i class="fas fa-sitemap"></i> شجرة
+                        </button>
+                    </div>
+                    <span class="count-badge" id="itemCount">0</span>
+                </div>
+            </div>
+            <div class="cards-container" id="cardsContainer"></div>
+            <div class="assets-table-wrap" id="tableWrap">
+                <table class="assets-table" id="assetsTable">
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>كود الأصل</th>
+                            <th>اسم الأصل</th>
+                            <th>النوع</th>
+                            <th>الحالة</th>
+                            <th>القيمة الحالية</th>
+                            <th>إجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody id="assetsTableBody"></tbody>
+                </table>
+            </div>
+            <div class="tree-container" id="treeContainer"></div>
+        </section>
+    </main>
+
+    <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-label="فتح القائمة"><i class="fas fa-bars"></i></button>
+    <div class="sidebar-overlay" id="sidebarOverlay"></div>
+    <aside class="sidebar" id="sidebar">
+        <div class="sidebar-content">
+            <button type="button" class="sidebar-btn" data-action="refresh"><i class="fas fa-arrows-rotate"></i><span>تحديث</span></button>
+            <button type="button" class="sidebar-btn" data-action="add"><i class="fas fa-plus-circle"></i><span>إضافة أصل</span></button>
+            <button type="button" class="sidebar-btn" data-action="report"><i class="fas fa-chart-simple"></i><span>تقارير</span></button>
+            <button type="button" class="sidebar-btn" data-action="export"><i class="fas fa-file-arrow-down"></i><span>تصدير</span></button>
+            <button type="button" class="sidebar-btn" data-action="print"><i class="fas fa-print"></i><span>طباعة</span></button>
+            <button type="button" class="sidebar-btn" data-back="true" data-action="home"><i class="fas fa-arrow-right-from-bracket"></i><span>رجوع</span></button>
+        </div>
+    </aside>
+
+    <nav class="bottom-nav" id="bottomNav" aria-label="أدوات العمليات"></nav>
+
+    <!-- مودال النموذج -->
+    <div class="modal-overlay" id="formModal" onclick="closeModal(event,'formModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title" id="formTitle"><i class="fas fa-plus-circle"></i> إضافة أصل جديد</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <form id="recordForm" class="form-grid" autocomplete="off"></form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn primary" id="saveBtn"><i class="fas fa-save"></i> حفظ الأصل</button>
+                <button type="button" class="btn" onclick="closeModal(null,'formModal')"><i class="fas fa-times"></i> إلغاء</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال التفاصيل -->
+    <div class="modal-overlay" id="detailsModal" onclick="closeModal(event,'detailsModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-info-circle"></i> تفاصيل الأصل</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'detailsModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="detailsBody"></div>
+        </div>
+    </div>
+
+    <!-- مودال التقارير -->
+    <div class="modal-overlay" id="reportModal" onclick="closeModal(event,'reportModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-chart-line"></i> تقرير الأصول الثابتة</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'reportModal')"><i class="fas fa-times"></i></button>            </div>
+            <div class="modal-body">
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">من تاريخ</label>
+                        <input class="form-input" type="date" id="reportFrom" inputmode="none">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">إلى تاريخ</label>
+                        <input class="form-input" type="date" id="reportTo" inputmode="none">
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">نوع التقرير</label>
+                        <select class="form-input" id="reportKind">
+                            <option value="detailed">تفصيلي</option>
+                            <option value="depreciation">تقرير الإهلاك</option>
+                            <option value="warranty">ضمانات على وشك الانتهاء</option>
+                            <option value="by_type">حسب النوع</option>
+                            <option value="by_status">حسب الحالة</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">نوع الأصل</label>
+                        <select class="form-input" id="reportAssetType">
+                            <option value="">جميع الأنواع</option>
+                            <option value="tank">خزان</option>
+                            <option value="pump">مضخة</option>
+                            <option value="nozzle">فوهة</option>
+                            <option value="generator">مولد</option>
+                            <option value="building">مبنى</option>
+                            <option value="other">أخرى</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">الحالة</label>
+                        <select class="form-input" id="reportStatus">
+                            <option value="">جميع الحالات</option>
+                            <option value="active">نشط</option>
+                            <option value="inactive">غير نشط</option>
+                            <option value="maintenance">تحت الصيانة</option>
+                            <option value="disposed">مستبعد</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الفئة (ID)</label>
+                        <input class="form-input" type="number" step="1" id="reportCategory" placeholder="اختياري" inputmode="numeric">
+                    </div>
+                </div>
+                <div class="report-filter-row">
+                    <div class="form-group">
+                        <label class="form-label">الحد الأدنى للقيمة</label>
+                        <input class="form-input" type="number" step="0.01" id="reportMinValue" placeholder="اختياري" inputmode="decimal">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">الحد الأعلى للقيمة</label>
+                        <input class="form-input" type="number" step="0.01" id="reportMaxValue" placeholder="اختياري" inputmode="decimal">
+                    </div>
+                </div>
+                <div class="report-actions">
+                    <button type="button" class="btn primary" id="genReportBtn"><i class="fas fa-cog"></i> توليد من المصدر</button>
+                    <button type="button" class="btn" id="exportCsvBtn"><i class="fas fa-file-csv"></i> Excel/CSV</button>
+                    <button type="button" class="btn" id="printReportBtn"><i class="fas fa-print"></i> طباعة/PDF</button>
+                </div>
+                <div id="reportResults"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- مودال الإحصاءات السريعة -->
+    <div class="modal-overlay" id="quickStatsModal" onclick="closeModal(event,'quickStatsModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-chart-pie"></i> توزيع الأصول</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'quickStatsModal')"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body" id="quickStatsBody"></div>
+        </div>
+    </div>
+
+    <!-- Bottom Sheet: تصدير Excel/CSV -->
+    <div class="bottom-sheet-overlay" id="exportSheet" onclick="closeExportSheet(event)">
+        <div class="bottom-sheet" onclick="event.stopPropagation()">
+            <div class="sheet-handle"></div>
+            <div class="sheet-header">
+                <h3><i class="fas fa-file-csv"></i> تصدير التقرير</h3>
+                <button type="button" class="modal-close" onclick="closeExportSheet(null)"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="sheet-body">
+                <div class="form-group">
+                    <label class="form-label">اسم الملف</label>
+                    <input class="form-input" type="text" id="exportFilename" value="assets-report" placeholder="اسم الملف بدون امتداد">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">مسار الحفظ (اختياري — يُستخدم إن وفّر الجسر ذلك)</label>
+                    <input class="form-input" type="text" id="exportPath" placeholder="مثال: /storage/emulated/0/Download/" dir="ltr" style="text-align:left;">
+                </div>
+                <button type="button" class="btn primary" id="executeExportBtn" style="padding:14px;"><i class="fas fa-download"></i> حفظ التقرير</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- معاينة الطباعة -->
+    <div class="print-preview-overlay" id="printPreview">
+        <div class="print-toolbar">
+            <button type="button" id="printPdfBtn"><i class="fas fa-download"></i> ⬇️ PDF</button>
+            <input type="text" id="printReportName" value="assets-report">
+            <button type="button" class="secondary" onclick="closePrintPreview()"><i class="fas fa-times"></i></button>
+        </div>
+        <div class="print-content" id="printContent"></div>
+    </div>
+
+    <!-- سجل الصيانة العام: يُقرأ من maintenance_history عبر Typed Bridge الفعلي -->
+    <div class="modal-overlay" id="maintenanceModal" onclick="closeModal(event,'maintenanceModal')">
+        <div class="modal" onclick="event.stopPropagation()">
+            <div class="modal-header">
+                <h3 class="modal-title"><i class="fas fa-screwdriver-wrench"></i> سجل الصيانة</h3>
+                <button type="button" class="modal-close" onclick="closeModal(null,'maintenanceModal')" aria-label="إغلاق"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="modal-body">
+                <p class="data-card-subtitle" style="margin-bottom:12px">
+                    السجلات التالية من جدول الصيانة الفعلي. لا تُنسب إلى أصل بعينه إلا إذا احتوى السجل على معرّف أو كود أصل صريح.
+                </p>
+                <div id="maintenanceResults" class="report-results">
+                    <div class="empty-state"><i class="fas fa-database"></i><p>اضغط تحديث لجلب سجل الصيانة.</p></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn primary" id="refreshMaintenanceBtn"><i class="fas fa-sync"></i> تحديث السجل</button>
+                <button type="button" class="btn" onclick="closeModal(null,'maintenanceModal')">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    (() => {
+        'use strict';
+
+        /* ============================================================
+           إعدادات الشاشة — مطابقة لجدول fixed_assets
+           الحقول والقيم مطابقة للملف الأصلي دون تغيير
+           ============================================================ */
+        const CFG = {
+            "title": "الأصول الثابتة",
+            "icon": "fa-building",
+            "module": "assets",
+            "listMethod": "getFixedAssetRecords",
+            "listArgs": ["{}"],
+            "fields": [
+                {"label": "المحطة", "key": "station_id", "type": "number", "required": true, "placeholder": ""},
+                {"label": "كود الأصل", "key": "asset_code", "type": "text", "required": true, "placeholder": ""},
+                {"label": "اسم الأصل", "key": "asset_name", "type": "text", "required": true, "placeholder": ""},
+                {"label": "الفئة", "key": "category_id", "type": "number", "required": false, "placeholder": ""},
+                {"label": "تاريخ الشراء", "key": "purchase_date", "type": "date", "required": false, "placeholder": ""},
+                {"label": "تكلفة الشراء", "key": "purchase_cost", "type": "number", "required": false, "placeholder": ""},
+                {"label": "القيمة الحالية", "key": "current_value", "type": "number", "required": false, "placeholder": ""},
+                {"label": "العمر الإنتاجي", "key": "useful_life", "type": "number", "required": false, "placeholder": ""},
+                {"label": "القيمة المتبقية", "key": "salvage_value", "type": "number", "required": false, "placeholder": ""},
+                {"label": "طريقة الإهلاك", "key": "depreciation_method", "type": "text", "required": false, "placeholder": ""},
+                {"label": "نوع الأصل", "key": "asset_type", "type": "select", "required": false, "placeholder": ""},
+                {"label": "الرقم التسلسلي", "key": "serial_number", "type": "text", "required": false, "placeholder": ""},
+                {"label": "الطراز", "key": "model", "type": "text", "required": false, "placeholder": ""},
+                {"label": "الشركة المصنعة", "key": "manufacturer", "type": "text", "required": false, "placeholder": ""},
+                {"label": "انتهاء الضمان", "key": "warranty_expiry", "type": "text", "required": false, "placeholder": ""},
+                {"label": "الحالة", "key": "status", "type": "select", "required": false, "placeholder": ""},
+                {"label": "الموقع", "key": "location", "type": "text", "required": false, "placeholder": ""},
+                {"label": "ملاحظات", "key": "notes", "type": "textarea", "required": false, "placeholder": ""},
+                {"label": "المستندات", "key": "documents", "type": "text", "required": false, "placeholder": ""},
+                {"label": "سجل الصيانة", "key": "maintenance_history", "type": "text", "required": false, "placeholder": ""},
+                {"label": "سجل النقل", "key": "transfer_history", "type": "text", "required": false, "placeholder": ""},
+                {"label": "بيانات الاستبعاد", "key": "disposal_data", "type": "text", "required": false, "placeholder": ""},
+                {"label": "تاريخ الاستبعاد", "key": "disposed_at", "type": "text", "required": false, "placeholder": ""},
+                {"label": "تم الاستبعاد بواسطة", "key": "disposed_by", "type": "text", "required": false, "placeholder": ""}
+            ],
+            "valueFields": ["purchase_cost", "current_value", "salvage_value"],
+            "titleFields": ["asset_name"],
+            "subtitleFields": ["station_id", "asset_code", "asset_name", "category_id", "purchase_date", "purchase_cost", "current_value", "useful_life"],
+            "createMethod": "saveFixedAssetRecord",
+            "updateMethod": "updateFixedAssetRecord",
+            "deleteMethod": "deleteFixedAssetRecord",
+            "mode": "list",
+            "operationKey": "fixed_assets"
+        };
+
+        /* ترجمة أسماء الحقول للعرض والتفاصيل */
+        const FIELD_LABELS_AR = {
+            "id": "المعرف",
+            "station_id": "المحطة",
+            "asset_code": "كود الأصل",
+            "asset_name": "اسم الأصل",
+            "category_id": "الفئة",
+            "purchase_date": "تاريخ الشراء",
+            "purchase_cost": "تكلفة الشراء",
+            "current_value": "القيمة الحالية",
+            "useful_life": "العمر الإنتاجي",
+            "salvage_value": "القيمة المتبقية",
+            "depreciation_method": "طريقة الإهلاك",
+            "asset_type": "نوع الأصل",
+            "serial_number": "الرقم التسلسلي",
+            "model": "الطراز",
+            "manufacturer": "الشركة المصنعة",
+            "warranty_expiry": "انتهاء الضمان",
+            "status": "الحالة",
+            "location": "الموقع",
+            "notes": "ملاحظات",
+            "documents": "المستندات",
+            "maintenance_history": "سجل الصيانة",
+            "transfer_history": "سجل النقل",
+            "disposal_data": "بيانات الاستبعاد",
+            "disposed_at": "تاريخ الاستبعاد",
+            "disposed_by": "تم الاستبعاد بواسطة",
+            "created_at": "تاريخ الإنشاء",
+            "updated_at": "تاريخ التحديث",
+            "created_by": "أنشأه",
+            "updated_by": "عدّله",
+            "is_deleted": "محذوف",
+            "device_id": "معرف الجهاز",
+            "sync_status": "حالة المزامنة"
+        };
+
+        /* الحقول العريضة (بعرض كامل) */
+        const WIDE_FIELDS = new Set([
+            "location", "notes", "documents",
+            "maintenance_history", "transfer_history", "disposal_data"
+        ]);
+
+        /* قوائم منسدلة ثابتة */
+        const SELECT_OPTIONS = {
+            "asset_type": [
+                { value: "tank", label: "خزان" },
+                { value: "pump", label: "مضخة" },
+                { value: "nozzle", label: "فوهة" },
+                { value: "generator", label: "مولد" },
+                { value: "building", label: "مبنى" },
+                { value: "other", label: "أخرى" }
+            ],
+            "status": [
+                { value: "active", label: "نشط" },
+                { value: "inactive", label: "غير نشط" },
+                { value: "maintenance", label: "تحت الصيانة" },
+                { value: "disposed", label: "مستبعد" }
+            ],
+            "depreciation_method": [
+                { value: "straight_line", label: "القسط الثابت" },
+                { value: "declining_balance", label: "الرصيد المتناقص" },
+                { value: "sum_of_years", label: "مجموع أرقام السنوات" },
+                { value: "units_of_production", label: "وحدات الإنتاج" },
+                { value: "none", label: "بدون إهلاك" }
+            ]
+        };
+
+        /* بيانات وصفية لأنواع الأصول */
+        const ASSET_TYPE_META = {
+            "tank": { ar: "خزان", icon: "fa-database" },
+            "pump": { ar: "مضخة", icon: "fa-gas-pump" },
+            "nozzle": { ar: "فوهة", icon: "fa-tint" },
+            "generator": { ar: "مولد", icon: "fa-bolt" },
+            "building": { ar: "مبنى", icon: "fa-building" },
+            "other": { ar: "أخرى", icon: "fa-cube" }
+        };
+
+        /* بيانات وصفية للحالات */
+        const STATUS_META = {
+            "active": { ar: "نشط", cls: "completed", icon: "fa-circle-check" },
+            "inactive": { ar: "غير نشط", cls: "cancelled", icon: "fa-pause-circle" },
+            "maintenance": { ar: "تحت الصيانة", cls: "pending", icon: "fa-tools" },
+            "disposed": { ar: "مستبعد", cls: "failed", icon: "fa-trash" }
+        };
+
+        /* تبويبات علوية جديدة (فلترة حقيقية حسب الحالة) */
+        const STATUS_TABS = [
+            { id: "all", label: "الكل", icon: "fa-list", match: () => true },
+            { id: "active", label: "نشط", icon: "fa-circle-check", match: (r) => String(r.status || "active") === "active" },
+            { id: "maintenance", label: "تحت الصيانة", icon: "fa-tools", match: (r) => String(r.status || "") === "maintenance" },
+            { id: "disposed", label: "مستبعد", icon: "fa-trash", match: (r) => String(r.status || "") === "disposed" },
+            { id: "inactive", label: "غير نشط", icon: "fa-pause-circle", match: (r) => String(r.status || "") === "inactive" }
+        ];
+
+        /* قائمة سفلية بأدوات عمليات — لا تُكرر التبويبات العلوية */
+        const BOTTOM_TOOLS = [
+            { id: "depreciation", label: "الإهلاك", icon: "fa-chart-line" },
+            { id: "inventory", label: "تقارير", icon: "fa-clipboard-list" },
+            { id: "maintenance", label: "سجل الصيانة", icon: "fa-screwdriver-wrench" },
+            { id: "stats", label: "تحليل", icon: "fa-chart-pie" }
+        ];
+
+        /* الحقول المرجعية — قيمها من الجداول المرتبطة */
+        const REFERENCE_FIELDS = {
+            "station_id": {
+                methods: ["getStationRecords", "getStationsRecords", "getStations"],
+                labelFields: ["station_name_ar", "station_name", "name_ar", "name", "id"]
+            },
+            "category_id": {
+                methods: ["getAssetCategoryRecords", "getAssetCategories", "getCategories"],
+                labelFields: ["category_name_ar", "category_name", "name_ar", "name", "id"]
+            }
+        };
+
+        /* ============================================================
+           Safe storage + safe today — إصلاح جذري لأعطال localStorage و businessDayDate
+           ============================================================ */
+        const storage = {
+            get(key, def) {
+                try { const v = localStorage.getItem(key); return v == null ? def : v; }
+                catch (_) { return def; }
+            },
+            set(key, val) {
+                try { localStorage.setItem(key, val); } catch (_) {}
+            }
+        };
+
+        function safeToday() {
+            try {
+                if (typeof businessDayDate === 'function') {
+                    const v = businessDayDate();
+                    if (v) return v;
+                }
+            } catch (_) {}
+            try {
+                // Fallback for environments where business-day.js is unavailable:
+                // use the station's business timezone (Asia/Aden), never UTC's date.
+                const parts = new Intl.DateTimeFormat('en-CA', {
+                    timeZone: 'Asia/Aden', year: 'numeric', month: '2-digit', day: '2-digit'
+                }).formatToParts(new Date());
+                const part = type => parts.find(item => item.type === type)?.value || '';
+                return `${part('year')}-${part('month')}-${part('day')}`;
+            } catch (_) {
+                return '1970-01-01';
+            }
+        }
+        const today = () => safeToday();
+
+        /* المراجع الأساسية */
+        const bridge = window.AndroidInterface;
+        const state = {
+            rows: [],
+            filtered: [],
+            editing: null,
+            filter: 'all',
+            loadedAt: null,
+            viewMode: 'cards',
+            reportRows: [],
+            reportKind: 'detailed',
+            maintenanceRows: [],
+            maintenanceLoadedAt: null
+        };
+
+        const $ = (id) => document.getElementById(id);
+        const esc = (value) => String(value == null ? '—' : value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+        /* ============================================================
+           تنسيق الأرقام (إنجليزي)
+           ============================================================ */
+        function toEnglishDigits(str) {
+            return String(str)
+                .replace(/[٠-٩]/g, d => String(d.charCodeAt(0) - 0x0660))
+                .replace(/[۰-۹]/g, d => String(d.charCodeAt(0) - 0x06F0));
+        }
+        const fmtNum = (v, decimals = 0) => {
+            const n = Number(v || 0);
+            if (!Number.isFinite(n)) return '0';
+            try {
+                return toEnglishDigits(n.toLocaleString('en-US', {
+                    minimumFractionDigits: decimals,
+                    maximumFractionDigits: decimals
+                }));
+            } catch (_) {
+                return String(n);
+            }
+        };
+        const fmtInt = (v) => fmtNum(v, 0);
+        const fmtTime = (d) => {
+            if (!(d instanceof Date)) return '—';
+            return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+        };
+
+        /* ============================================================
+           Toast
+           ============================================================ */
+        function toast(message, bad = false) {
+            const node = $('toast');
+            if (!node) return;
+            node.className = `toast show ${bad ? 'error' : 'success'}`;
+            node.innerHTML = `<span class="toast-icon"><i class="fas ${bad ? 'fa-triangle-exclamation' : 'fa-circle-check'}"></i></span><span>${esc(message)}</span>`;
+            clearTimeout(node._timer);
+            node._timer = setTimeout(() => node.classList.remove('show'), 3500);
+        }
+
+        function setLoading(value) {
+            const node = $('loadingIndicator');
+            if (node) node.classList.toggle('show', Boolean(value));
+        }
+
+        /* ============================================================
+           الجسر — Parse / Invoke (بمحاولات متعددة)
+           ============================================================ */
+        function parse(raw) {
+            if (raw == null) throw new Error('لم يرجع الجسر نتيجة');
+            const value = typeof raw === 'string' ? JSON.parse(raw) : raw;
+            if (value && value.success === false) throw new Error(value.error || value.message || 'فشلت العملية');
+            return value;
+        }
+        function dataOf(value) {
+            return value && Object.prototype.hasOwnProperty.call(value, 'data') ? value.data : value;
+        }
+        function invoke(method, args = []) {
+            if (!bridge || typeof bridge[method] !== 'function') {
+                return Promise.reject(new Error('العقد ' + method + ' غير متاح في Android Bridge'));
+            }
+            try { return Promise.resolve(parse(bridge[method](...args))); }
+            catch (error) { return Promise.reject(error); }
+        }
+        function tryInvoke(methods, args) {
+            // يحاول عدة أسماء للدالة حتى ينجح واحد منها
+            for (const m of methods) {
+                if (bridge && typeof bridge[m] === 'function') {
+                    try { return Promise.resolve(parse(bridge[m](...args))); }
+                    catch (e) { return Promise.reject(e); }
+                }
+            }
+            return Promise.reject(new Error('لا توجد دالة جسر متاحة: ' + methods.join(', ')));
+        }
+        function argsForLoad() {
+            return [JSON.stringify({
+                limit: 500,
+                search: ($('searchInput')?.value || '').trim()
+            })];
+        }
+        function rowsFrom(value) {
+            const raw = dataOf(value);
+            if (Array.isArray(raw)) return raw;
+            if (raw && Array.isArray(raw.rows)) return raw.rows;
+            if (raw && Array.isArray(raw.data)) return raw.data;
+            if (raw && typeof raw === 'object') return [raw];
+            return [];
+        }
+        function field(row, names) {
+            for (const name of (names || [])) {
+                if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];
+            }
+            return '';
+        }
+        function titleOf(row) {
+            if (row && row.asset_name) return row.asset_name;
+            if (row && row.asset_code) return `أصل #${row.asset_code}`;
+            return 'أصل بلا اسم';
+        }
+        function subtitleOf(row) {
+            return (CFG.subtitleFields || []).map(k => {
+                const v = row && row[k];
+                return v === undefined || v === null || v === '' ? null : `${FIELD_LABELS_AR[k] || k}: ${v}`;
+            }).filter(Boolean).join(' · ');
+        }
+        function idOf(row) {
+            return field(row, ['id', 'asset_id', '_id']);
+        }
+        function numeric(v) {
+            const n = Number(v);
+            return Number.isFinite(n) ? n : 0;
+        }
+        function assetTypeKey(row) {
+            const t = String(row?.asset_type || '').trim().toLowerCase();
+            return ['tank','pump','nozzle','generator','building','other'].includes(t) ? t : 'other';
+        }
+        function assetTypeMeta(row) {
+            return ASSET_TYPE_META[assetTypeKey(row)] || ASSET_TYPE_META.other;
+        }
+        function statusKey(row) {
+            const s = String(row?.status || 'active').trim().toLowerCase();
+            return ['active','inactive','maintenance','disposed'].includes(s) ? s : 'active';
+        }
+        function statusMeta(row) {
+            return STATUS_META[statusKey(row)] || STATUS_META.active;
+        }
+
+        /* توليد كود تلقائي */
+        function generateAutoCode() {
+            const t = Date.now().toString(36).toUpperCase();
+            const r = Math.random().toString(36).slice(2, 5).toUpperCase();
+            return `FA-${t}-${r}`;
+        }
+
+        /* ============================================================
+           الثيم
+           ============================================================ */
+        function applyTheme() {
+            const saved = storage.get('theme', 'light');
+            if (saved === 'dark') document.documentElement.dataset.theme = 'dark';
+            else delete document.documentElement.dataset.theme;
+            const icon = $('themeIcon');
+            if (icon) icon.className = saved === 'dark' ? 'fas fa-sun' : 'fas fa-moon';
+        }
+        function toggleTheme() {
+            const isDark = document.documentElement.dataset.theme === 'dark';
+            if (isDark) delete document.documentElement.dataset.theme;
+            else document.documentElement.dataset.theme = 'dark';
+            storage.set('theme', isDark ? 'light' : 'dark');
+            const icon = $('themeIcon');
+            if (icon) icon.className = isDark ? 'fas fa-moon' : 'fas fa-sun';
+        }
+
+        /* ============================================================
+           القائمة الجانبية — إصلاح كامل
+           ============================================================ */
+        function openSidebar() {
+            const side = $('sidebar');
+            const toggle = $('sidebarToggle');
+            const overlay = $('sidebarOverlay');
+            if (!side) return;
+            side.classList.add('open');
+            if (toggle) toggle.classList.add('hidden');
+            if (overlay) overlay.classList.add('show');
+        }
+        function closeSidebar() {
+            const side = $('sidebar');
+            const toggle = $('sidebarToggle');
+            const overlay = $('sidebarOverlay');
+            if (!side) return;
+            side.classList.remove('open');
+            if (toggle) toggle.classList.remove('hidden');
+            if (overlay) overlay.classList.remove('show');
+        }
+        function toggleSidebar() {
+            const side = $('sidebar');
+            if (!side) return;
+            if (side.classList.contains('open')) closeSidebar();
+            else openSidebar();
+        }
+        function handleSidebarAction(action) {
+            closeSidebar();
+            switch (action) {
+                case 'refresh': reloadData(); break;
+                case 'add': openForm(null); break;
+                case 'report': openReport(); break;
+                case 'export': openExportSheet(); break;
+                case 'print': openPrintPreview(); break;
+                case 'home': goHome(); break;
+            }
+        }
+
+        /* ============================================================
+           التبويبات العلوية
+           ============================================================ */
+        function renderFilters() {
+            const chips = $('filterChips');
+            if (!chips) return;
+            chips.innerHTML = STATUS_TABS.map(t => `
+                <button type="button" class="filter-chip ${t.id === 'all' ? 'active' : ''}" data-filter="${t.id}">
+                    <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+                </button>
+            `).join('');
+            chips.querySelectorAll('[data-filter]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    chips.querySelectorAll('.filter-chip').forEach(x => x.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.filter = btn.dataset.filter;
+                    applyFilter();
+                });
+            });
+        }
+
+        /* ============================================================
+           القائمة السفلية
+           ============================================================ */
+        function renderBottomNav() {
+            const nav = $('bottomNav');
+            if (!nav) return;
+            nav.innerHTML = BOTTOM_TOOLS.map(t => `
+                <button type="button" class="nav-item" data-tool="${t.id}">
+                    <i class="fas ${t.icon}"></i><span>${esc(t.label)}</span>
+                </button>
+            `).join('');
+            nav.querySelectorAll('[data-tool]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    nav.querySelectorAll('.nav-item').forEach(x => x.classList.remove('active'));
+                    btn.classList.add('active');
+                    handleTool(btn.dataset.tool);
+                });
+            });
+        }
+
+        function handleTool(tool) {
+            switch (tool) {
+                case 'depreciation': openReport('depreciation'); break;
+                case 'inventory': openReport('detailed'); break;
+                case 'maintenance': openMaintenanceHistory(); break;
+                case 'stats': showQuickStats(); break;
+            }
+        }
+
+        /* ============================================================
+           تبديل العرض: بطاقات / جدول / شجرة
+           ============================================================ */
+        function initViewToggle() {
+            const saved = storage.get('assets_view_mode', 'cards');
+            state.viewMode = ['cards','table','tree'].includes(saved) ? saved : 'cards';
+            setViewMode(state.viewMode);
+            const wrap = $('viewToggle');
+            if (wrap) {
+                wrap.querySelectorAll('[data-view-btn]').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        const mode = btn.dataset.viewBtn;
+                        state.viewMode = mode;
+                        storage.set('assets_view_mode', mode);
+                        setViewMode(mode);
+                        toast(mode === 'table' ? 'عرض الجدول' : mode === 'tree' ? 'عرض الشجرة' : 'عرض البطاقات');
+                    });
+                });
+            }
+        }
+        function setViewMode(mode) {
+            const panel = $('dataPanel');
+            if (panel) panel.dataset.view = mode;
+            const wrap = $('viewToggle');
+            if (wrap) wrap.querySelectorAll('[data-view-btn]').forEach(b => {
+                b.classList.toggle('active', b.dataset.viewBtn === mode);
+            });
+            if (mode === 'table') renderTable();
+            if (mode === 'tree') renderTree();
+        }
+
+        /* ============================================================
+           الفلترة الفعلية — الحالة + البحث
+           ============================================================ */
+        function applyFilter() {
+            const q = ($('searchInput')?.value || '').trim().toLowerCase();
+            const tab = STATUS_TABS.find(t => t.id === state.filter) || STATUS_TABS[0];
+            state.filtered = state.rows.filter(row => {
+                if (!tab.match(row)) return false;
+                if (q) {
+                    const text = JSON.stringify(row || {}).toLowerCase();
+                    if (!text.includes(q)) return false;
+                }
+                return true;
+            });
+            renderCards();
+            renderTable();
+            renderTree();
+        }
+
+        /* ============================================================
+           الإحصائيات
+           ============================================================ */
+        function renderStats() {
+            const rows = state.filtered;
+            const set = (id, v) => { const n = $(id); if (n) n.textContent = v; };
+            set('statCount', fmtInt(rows.length));
+            const active = rows.filter(r => statusKey(r) === 'active').length;
+            set('statActive', fmtInt(active));
+            let totalValue = 0;
+            rows.forEach(r => { totalValue += numeric(r.current_value); });
+            set('statTotal', totalValue ? fmtNum(totalValue, 2) : '0');
+            set('statUpdated', state.loadedAt ? fmtTime(state.loadedAt) : '—');
+            set('itemCount', fmtInt(rows.length));
+        }
+
+        /* ============================================================
+           عرض البطاقات
+           ============================================================ */
+        function renderCards() {
+            renderStats();
+            const box = $('cardsContainer');
+            if (!box) return;
+            if (!state.filtered.length) {
+                box.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-inbox"></i>
+                        <p>لا توجد نتائج مطابقة للفلتر أو البحث.</p>
+                    </div>`;
+                return;
+            }
+            box.innerHTML = state.filtered.map((row, index) => {
+                const id = esc(idOf(row) || index);
+                const typeKey = assetTypeKey(row);
+                const typeMeta = assetTypeMeta(row);
+                const status = statusMeta(row);
+                const currentValue = numeric(row.current_value);
+                const purchaseCost = numeric(row.purchase_cost);
+
+                const extraFields = [];
+                if (row.asset_code) extraFields.push({ label: 'الكود', value: row.asset_code });
+                if (row.purchase_date) extraFields.push({ label: 'تاريخ الشراء', value: row.purchase_date });
+                if (purchaseCost) extraFields.push({ label: 'تكلفة الشراء', value: fmtNum(purchaseCost, 2) });
+                if (row.serial_number) extraFields.push({ label: 'الرقم التسلسلي', value: row.serial_number });
+
+                const extraHtml = extraFields.slice(0, 4).map(f => `
+                    <div class="card-extra-field">
+                        <span class="label">${esc(f.label)}</span>
+                        <span class="value">${esc(f.value)}</span>
+                    </div>
+                `).join('');
+
+                const actions = `
+                    <button type="button" class="btn" data-view="${id}"><i class="fas fa-eye"></i> عرض</button>
+                    ${CFG.updateMethod ? `<button type="button" class="btn warning" data-edit="${id}"><i class="fas fa-edit"></i> تعديل</button>` : ''}
+                    ${CFG.deleteMethod ? `<button type="button" class="btn danger" data-delete="${id}"><i class="fas fa-trash"></i> حذف</button>` : ''}
+                `;
+
+                return `
+                    <article class="data-card" data-type="${typeKey}">
+                        <div class="card-body">
+                            <div class="card-method-icon ${typeKey}">
+                                <i class="fas ${typeMeta.icon}"></i>
+                            </div>
+                            <div class="card-main">
+                                <div class="card-title">${esc(titleOf(row))}</div>
+                                <div class="card-subtitle">
+                                    ${[row.asset_code ? `#${esc(row.asset_code)}` : null, row.station_id ? `محطة ${esc(row.station_id)}` : null].filter(Boolean).join(' · ') || '—'}
+                                </div>
+                            </div>
+                            ${currentValue ? `<div class="card-amount">${fmtNum(currentValue, 2)}</div>` : ''}
+                        </div>
+                        <div class="card-badges">
+                            <span class="method-badge ${typeKey === 'tank' ? 'main' : typeKey === 'pump' ? 'mobile' : typeKey === 'generator' ? 'safe' : 'auxiliary'}">
+                                <i class="fas ${typeMeta.icon}"></i> ${esc(typeMeta.ar)}
+                            </span>
+                            <span class="payment-status ${status.cls}">
+                                <i class="fas ${status.icon}"></i> ${esc(status.ar)}
+                            </span>
+                        </div>
+                        ${extraHtml ? `<div class="card-extra-fields">${extraHtml}</div>` : ''}
+                        <div class="card-actions">${actions}</div>
+                    </article>
+                `;
+            }).join('');
+            box.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.view)));
+            box.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.edit))));
+            box.querySelectorAll('[data-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.delete))));
+        }
+
+        /* ============================================================
+           عرض الجدول
+           ============================================================ */
+        function renderTable() {
+            const tbody = $('assetsTableBody');
+            if (!tbody) return;
+            if (!state.filtered.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="7">
+                            <div class="table-empty">
+                                <i class="fas fa-inbox" style="font-size:2.5rem;display:block;margin-bottom:12px;color:var(--sage-400);"></i>
+                                <div>لا توجد نتائج مطابقة.</div>
+                            </div>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            tbody.innerHTML = state.filtered.map((row, index) => {
+                const id = esc(idOf(row) || index);
+                const status = statusMeta(row);
+                const typeKey = assetTypeKey(row);
+                const typeMeta = assetTypeMeta(row);
+                const currentValue = numeric(row.current_value);
+                const code = row.asset_code || `#${id}`;
+                const name = row.asset_name || '—';
+                return `
+                    <tr>
+                        <td>${fmtInt(index + 1)}</td>
+                        <td class="col-code">${esc(code)}</td>
+                        <td>${esc(name)}</td>
+                        <td><span class="method-badge ${typeKey === 'tank' ? 'main' : typeKey === 'pump' ? 'mobile' : 'auxiliary'}"><i class="fas ${typeMeta.icon}"></i> ${esc(typeMeta.ar)}</span></td>
+                        <td><span class="payment-status ${status.cls}"><i class="fas ${status.icon}"></i> ${esc(status.ar)}</span></td>
+                        <td class="col-amount">${fmtNum(currentValue, 2)}</td>
+                        <td class="col-actions">
+                            <button class="btn" type="button" data-table-view="${id}" title="عرض"><i class="fas fa-eye"></i></button>
+                            ${CFG.updateMethod ? `<button class="btn warning" type="button" data-table-edit="${id}" title="تعديل"><i class="fas fa-edit"></i></button>` : ''}
+                            ${CFG.deleteMethod ? `<button class="btn danger" type="button" data-table-delete="${id}" title="حذف"><i class="fas fa-trash"></i></button>` : ''}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+            tbody.querySelectorAll('[data-table-view]').forEach(b => b.addEventListener('click', () => openDetails(b.dataset.tableView)));
+            tbody.querySelectorAll('[data-table-edit]').forEach(b => b.addEventListener('click', () => openForm(findRow(b.dataset.tableEdit))));
+            tbody.querySelectorAll('[data-table-delete]').forEach(b => b.addEventListener('click', () => deleteRow(findRow(b.dataset.tableDelete))));
+        }
+
+        /* ============================================================
+           عرض الشجرة (تجميع حسب نوع الأصل)
+           ============================================================ */
+        function renderTree() {
+            const box = $('treeContainer');
+            if (!box) return;
+            if (!state.filtered.length) {
+                box.innerHTML = `
+                    <div class="empty-state">
+                        <i class="fas fa-sitemap"></i>
+                        <p>لا توجد أصول لعرضها في الشجرة.</p>
+                    </div>`;
+                return;
+            }
+            const groups = {};
+            state.filtered.forEach(row => {
+                const k = assetTypeKey(row);
+                if (!groups[k]) groups[k] = [];
+                groups[k].push(row);
+            });
+            const order = ['tank','pump','nozzle','generator','building','other'];
+            let html = '';
+            order.forEach(typeKey => {
+                const list = groups[typeKey];
+                if (!list || !list.length) return;
+                const meta = ASSET_TYPE_META[typeKey] || ASSET_TYPE_META.other;
+                html += `
+                    <div class="tree-group" data-group="${typeKey}">
+                        <div class="tree-group-header" data-group-toggle>
+                            <i class="fas fa-chevron-down chevron"></i>
+                            <i class="fas ${meta.icon} type-icon"></i>
+                            <span>${esc(meta.ar)}</span>
+                            <span class="tree-count">${fmtInt(list.length)}</span>
+                        </div>
+                        <div class="tree-group-body">
+                            ${list.map(row => {
+                                const id = esc(idOf(row) || '');
+                                const value = numeric(row.current_value);
+                                return `
+                                    <div class="tree-asset" data-tree-view="${id}">
+                                        <i class="fas fa-file file-icon"></i>
+                                        <span class="tree-asset-name">${esc(row.asset_name || '—')}</span>
+                                        <span class="tree-asset-code">${esc(row.asset_code || '')}</span>
+                                        ${value ? `<span class="tree-asset-value">${fmtNum(value, 2)}</span>` : ''}
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+            box.innerHTML = html;
+            box.querySelectorAll('[data-group-toggle]').forEach(h => {
+                h.addEventListener('click', () => {
+                    const g = h.closest('.tree-group');
+                    if (g) g.classList.toggle('collapsed');
+                });
+            });
+            box.querySelectorAll('[data-tree-view]').forEach(b => {
+                b.addEventListener('click', () => openDetails(b.dataset.treeView));
+            });
+        }
+
+        function findRow(id) {
+            return state.rows.find((row, index) => String(idOf(row) || index) === String(id));
+        }
+
+        /* ============================================================
+           تفاصيل السجل
+           ============================================================ */
+        function openDetails(id) {
+            const row = findRow(id);
+            if (!row) return;
+            const typeMeta = assetTypeMeta(row);
+            const status = statusMeta(row);
+            const detailGrid = Object.entries(row).map(([k, v]) => {
+                const label = FIELD_LABELS_AR[k] || k;
+                let value = v == null ? '—' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
+                value = toEnglishDigits(value);
+                return `<div class="detail-item"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+            }).join('');
+            const body = $('detailsBody');
+            if (!body) return;
+            body.innerHTML = `
+                <div style="text-align:center;margin-bottom:14px;">
+                    <div style="display:inline-flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-bottom:10px;">
+                        <span class="method-badge ${assetTypeKey(row) === 'tank' ? 'main' : 'auxiliary'}"><i class="fas ${typeMeta.icon}"></i> ${esc(typeMeta.ar)}</span>
+                        <span class="payment-status ${status.cls}"><i class="fas ${status.icon}"></i> ${esc(status.ar)}</span>
+                    </div>
+                    <div style="font-size:1.3rem;font-weight:800;direction:ltr;color:var(--charcoal-900);font-family:'Inter',sans-serif;font-variant-numeric:tabular-nums;text-shadow:var(--glow-value);">
+                        ${fmtNum(row.current_value, 2)}
+                    </div>
+                    <div style="color:var(--text-muted);font-size:0.78rem;margin-top:4px;">${esc(row.asset_code || '')}</div>
+                </div>
+                <div class="detail-grid">${detailGrid}</div>
+                <details style="margin-top:14px;">
+                    <summary style="cursor:pointer;font-size:0.82rem;font-weight:600;color:var(--text-secondary);">عرض JSON الكامل</summary>
+                    <pre class="raw-json">${esc(JSON.stringify(row, null, 2))}</pre>
+                </details>
+            `;
+            openModal(null, 'detailsModal');
+        }
+
+        /* ============================================================
+           بناء الحقول
+           ============================================================ */
+        function inputHtml(def, row) {
+            const key = def.key;
+            const label = FIELD_LABELS_AR[key] || def.label || key;
+            const value = row && row[key] !== undefined && row[key] !== null ? row[key] : '';
+            const req = def.required ? 'required' : '';
+            const placeholder = def.placeholder ? `placeholder="${esc(def.placeholder)}"` : '';
+            const wideAttr = WIDE_FIELDS.has(key) || def.type === 'textarea' ? 'data-wide="true"' : '';
+
+            // قوائم منسدلة ثابتة
+            if (def.type === 'select') {
+                const opts = SELECT_OPTIONS[key] || [];
+                const optsHtml = opts.map(o => {
+                    const sel = String(value) === o.value ? ' selected' : '';
+                    return `<option value="${esc(o.value)}"${sel}>${esc(o.label)}</option>`;
+                }).join('');
+                return `
+                    <div class="form-group" ${wideAttr}>
+                        <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                        <select class="form-input" data-key="${esc(key)}" ${req}>
+                            <option value="">اختر...</option>
+                            ${optsHtml}
+                        </select>
+                    </div>
+                `;
+            }
+
+            // نص طويل
+            if (def.type === 'textarea') {
+                return `
+                    <div class="form-group full">
+                        <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                        <textarea class="form-input" data-key="${esc(key)}" rows="3" ${req} ${placeholder}>${esc(value)}</textarea>
+                    </div>
+                `;
+            }
+
+            // رقم
+            if (def.type === 'number') {
+                return `
+                    <div class="form-group" ${wideAttr}>
+                        <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                        <input class="form-input" data-key="${esc(key)}" type="number" step="any" inputmode="decimal" value="${esc(value)}" ${req} ${placeholder}>
+                    </div>
+                `;
+            }
+
+            // تاريخ
+            if (def.type === 'date') {
+                return `
+                    <div class="form-group" ${wideAttr}>
+                        <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                        <input class="form-input" data-key="${esc(key)}" type="date" inputmode="none" value="${esc(value)}" ${req} ${placeholder}>
+                    </div>
+                `;
+            }
+
+            // نص افتراضي
+            return `
+                <div class="form-group" ${wideAttr}>
+                    <label class="form-label">${esc(label)}${def.required ? ' *' : ''}</label>
+                    <input class="form-input" data-key="${esc(key)}" type="text" inputmode="text" value="${esc(value)}" ${req} ${placeholder}>
+                </div>
+            `;
+        }
+
+        /* ============================================================
+           فتح نموذج الإضافة/التعديل
+           ============================================================ */
+        function openForm(row = null) {
+            if (!CFG.createMethod && !CFG.updateMethod) {
+                toast('لا توجد عملية كتابة مدعومة', true);
+                return;
+            }
+            state.editing = row;
+            const formTitle = $('formTitle');
+            if (formTitle) formTitle.innerHTML = row
+                ? '<i class="fas fa-edit"></i> تعديل الأصل'
+                : '<i class="fas fa-plus-circle"></i> إضافة أصل جديد';
+
+            const form = $('recordForm');
+            if (!form) return;
+
+            // إخفاء asset_code من النموذج عند الإضافة (يُولَّد آلياً)
+            const fieldsToRender = (CFG.fields || []).filter(def => {
+                if (!row && def.key === 'asset_code') return false;
+                return true;
+            });
+            form.innerHTML = fieldsToRender.map(def => inputHtml(def, row)).join('');
+
+            // ربط القيم للحقول select
+            if (row) {
+                (CFG.fields || []).forEach(def => {
+                    const el = form.querySelector(`[data-key="${CSS.escape(def.key)}"]`);
+                    if (el && el.tagName === 'SELECT') el.value = row[def.key] ?? '';
+                });
+            }
+
+            // إعدادات المجال (أسماء، قوائم، إلخ)
+            configureDomainForm(row);
+            // تحميل القوائم المرجعية (محطة / فئة)
+            loadReferenceOptions(row);
+
+            openModal(null, 'formModal');
+            // تركيز على أول حقل
+            setTimeout(() => {
+                const first = form.querySelector('input, select, textarea');
+                if (first && !first.readOnly) first.focus();
+            }, 250);        }
+
+        /* إعدادات خاصة بمجال الأصول الثابتة */
+        function configureDomainForm(row) {
+            const form = $('recordForm');
+            if (!form) return;
+
+            // ترجمة العناوين من FIELD_LABELS_AR
+            form.querySelectorAll('[data-key]').forEach(el => {
+                const key = el.dataset.key;
+                const label = FIELD_LABELS_AR[key];
+                if (label) {
+                    const node = el.closest('.form-group')?.querySelector('.form-label');
+                    if (node) {
+                        const req = el.required ? ' *' : '';
+                        node.textContent = label + req;
+                    }
+                }
+            });
+
+            // طريقة الإهلاك → قائمة منسدلة
+            const depMethod = form.querySelector('[data-key="depreciation_method"]');
+            if (depMethod && depMethod.tagName === 'INPUT') {
+                const sel = document.createElement('select');
+                sel.className = depMethod.className;
+                sel.dataset.key = 'depreciation_method';
+                sel.innerHTML = '<option value="">اختر...</option>' +
+                    SELECT_OPTIONS.depreciation_method.map(m =>
+                        `<option value="${esc(m.value)}" ${row && row.depreciation_method === m.value ? 'selected' : ''}>${esc(m.label)}</option>`
+                    ).join('');
+                depMethod.replaceWith(sel);
+            }
+
+            // تأكيد عدم تكرار asset_code في نموذج الإضافة
+            const code = form.querySelector('[data-key="asset_code"]');
+            if (code) {
+                code.required = false;
+                code.readOnly = false;
+                if (!row && !code.value) code.value = generateAutoCode();
+            }
+        }
+
+        /* تحميل القوائم المرجعية (stations, categories) */
+        async function loadReferenceOptions(row) {
+            const form = $('recordForm');
+            if (!form) return;
+            for (const key of Object.keys(REFERENCE_FIELDS)) {
+                const input = form.querySelector(`[data-key="${key}"]`);
+                if (!input) continue;
+                const ref = REFERENCE_FIELDS[key];
+                try {
+                    const result = await tryInvoke(ref.methods, [JSON.stringify({ limit: 200 })]);
+                    const options = rowsFrom(result);
+                    if (!options.length) continue;
+                    const sel = document.createElement('select');
+                    sel.className = input.className;
+                    sel.dataset.key = key;
+                    sel.required = input.required;
+                    const currentVal = row ? row[key] : input.value;
+                    sel.innerHTML = '<option value="">اختر...</option>' +
+                        options.map(o => {
+                            const val = o.id ?? o.value ?? o.key ?? '';
+                            let lbl = '';
+                            for (const lf of ref.labelFields) {
+                                if (o[lf] != null && o[lf] !== '') { lbl = o[lf]; break; }
+                            }
+                            if (!lbl) lbl = val;
+                            const selected = String(val) === String(currentVal) ? ' selected' : '';
+                            return `<option value="${esc(val)}"${selected}>${esc(lbl)}</option>`;
+                        }).join('');
+                    input.replaceWith(sel);
+                } catch (_) {
+                    // يبقى الحقل الأصلي (إدخال يدوي) — أفضل من الفشل الكامل
+                }
+            }
+            // ملء المحطة من الجلسة عند الإضافة
+            if (!row) await autoFillStationFromSession();
+        }
+
+        async function autoFillStationFromSession() {
+            const form = $('recordForm');
+            if (!form) return;
+            const target = form.querySelector('[data-key="station_id"]');
+            if (!target || target.value) return;
+            const candidates = ['getCurrentSession', 'getSessionInfo', 'getCurrentUserSession'];
+            for (const method of candidates) {
+                if (!bridge || typeof bridge[method] !== 'function') continue;
+                try {
+                    const result = await invoke(method, []);
+                    const data = dataOf(result);
+                    const stationId = data?.station_id ?? data?.current_station_id ?? data?.stationId;
+                    if (stationId != null && stationId !== '') {
+                        target.value = stationId;
+                        return;
+                    }
+                } catch (_) { /* جرّب التالي */ }
+            }
+        }
+
+        /* ============================================================
+           حفظ / حذف
+           ============================================================ */
+        function collectForm() {
+            const payload = {};
+            const form = $('recordForm');
+            if (!form) return payload;
+            form.querySelectorAll('[data-key]').forEach(el => {
+                const key = el.dataset.key;
+                let value = el.value;
+                if (el.type === 'number') value = value === '' ? 0 : Number(value);
+                payload[key] = value;
+            });
+            // لا نحذف asset_code — يُرسل مع الحفظ إن وُجد
+            return payload;
+        }
+
+        async function saveForm() {
+            const form = $('recordForm');
+            if (!form) return;
+            if (!form.reportValidity()) return;
+            const payload = collectForm();
+            setLoading(true);
+            try {
+                let result;
+                if (state.editing && CFG.updateMethod) {
+                    const id = idOf(state.editing);
+                    if (!id) throw new Error('معرف السجل غير صالح');
+                    result = await invoke(CFG.updateMethod, [Number(id), JSON.stringify(payload)]);
+                } else if (CFG.createMethod) {
+                    result = await invoke(CFG.createMethod, [JSON.stringify(payload)]);
+                } else {
+                    throw new Error('لا توجد عملية كتابة مدعومة');
+                }
+                parse(result);
+                toast('تم حفظ الأصل والتحقق من نجاح العملية');
+                closeModal(null, 'formModal');
+                await reloadData();
+            } catch (error) {
+                toast(error.message || 'فشلت العملية', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        async function deleteRow(row) {
+            const id = row && idOf(row);
+            if (!id || !CFG.deleteMethod) return;
+            if (!confirm('هل تريد تنفيذ الحذف الفعلي لهذا الأصل؟')) return;
+            setLoading(true);
+            try {
+                const result = await invoke(CFG.deleteMethod, [Number(id)]);
+                parse(result);
+                toast('تم حذف الأصل فعلياً');
+                await reloadData();
+            } catch (error) {
+                toast(error.message || 'فشل الحذف', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        /* ============================================================
+           المودالات
+           ============================================================ */
+        function openModal(event, id) {
+            if (event && event.target !== event.currentTarget) return;
+            const el = $(id);
+            if (el) el.classList.add('show');
+        }
+        function closeModal(event, id) {
+            if (event && event.target !== event.currentTarget) return;
+            const el = $(id);
+            if (el) el.classList.remove('show');
+        }
+
+        /* ============================================================
+           التقارير
+           ============================================================ */
+        function setDateDefaults() {
+            const from = $('reportFrom');
+            const to = $('reportTo');
+            if (from && !from.value) from.value = today();
+            if (to && !to.value) to.value = today();
+        }
+
+        function openReport(preset = null) {
+            setDateDefaults();
+            const kind = $('reportKind');
+            if (kind && preset) kind.value = preset;
+            const results = $('reportResults');
+            if (results) results.innerHTML = '<div class="empty-state"><i class="fas fa-file-alt"></i><p>اضغط توليد التقرير لعرض البيانات من SQLite.</p></div>';
+            openModal(null, 'reportModal');
+        }
+
+        async function generateReport() {
+            setLoading(true);
+            try {
+                const params = {
+                    from_date: $('reportFrom')?.value || '',
+                    to_date: $('reportTo')?.value || '',
+                    kind: $('reportKind')?.value || 'detailed',
+                    asset_type: $('reportAssetType')?.value || '',
+                    status: $('reportStatus')?.value || '',
+                    category_id: $('reportCategory')?.value || '',
+                    min_value: $('reportMinValue')?.value || '',
+                    max_value: $('reportMaxValue')?.value || '',
+                    search: $('searchInput')?.value || '',
+                    include_archived: true,
+                    limit: 1000
+                };
+                state.reportKind = params.kind;
+
+                let result;
+                try {
+                    result = await tryInvoke(['generateFixedAssetReport', 'getFixedAssetReport'], [JSON.stringify(params)]);
+                } catch (_) {
+                    // fallback: استخدم البيانات المحملة مع الفلترة محلياً
+                    result = { data: filterReportLocally(params) };
+                }
+                state.reportRows = filterReportRows(rowsFrom(result), params);
+                const container = $('reportResults');
+                if (container) container.innerHTML = renderReport(state.reportRows, params.kind);
+                toast(`تم توليد التقرير (${fmtInt(state.reportRows.length)} سجل)`);
+            } catch (e) {
+                toast(e.message || 'فشل التقرير', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function filterReportRows(sourceRows, params) {
+            const from = params.from_date || '0000-00-00';
+            const to = params.to_date || '9999-99-99';
+            const search = String(params.search || '').trim().toLowerCase();
+            return (Array.isArray(sourceRows) ? sourceRows : []).filter(row => {
+                const pd = String(row.purchase_date || '');
+                if (pd && (pd < from || pd > to)) return false;
+                if (params.asset_type && String(row.asset_type || '') !== params.asset_type) return false;
+                if (params.status && String(row.status || '') !== params.status) return false;
+                if (params.category_id && String(row.category_id || '') !== String(params.category_id)) return false;
+                const cur = numeric(row.current_value);
+                if (params.min_value !== '' && cur < Number(params.min_value)) return false;
+                if (params.max_value !== '' && cur > Number(params.max_value)) return false;
+                if (search && !JSON.stringify(row || {}).toLowerCase().includes(search)) return false;
+                return true;
+            });
+        }
+
+        function filterReportLocally(params) {
+            return filterReportRows(state.rows, params);
+        }
+
+        function renderReport(rows, kind) {
+            if (!rows.length) return '<div class="empty-state">لا توجد بيانات للتقرير.</div>';
+            // ملخص
+            const totalCost = rows.reduce((s, r) => s + numeric(r.purchase_cost), 0);
+            const totalCurrent = rows.reduce((s, r) => s + numeric(r.current_value), 0);
+            const totalSalvage = rows.reduce((s, r) => s + numeric(r.salvage_value), 0);
+            const summary = `
+                <div class="report-summary">
+                    <div class="report-summary-card"><div class="label">عدد الأصول</div><div class="value">${fmtInt(rows.length)}</div></div>
+                    <div class="report-summary-card"><div class="label">إجمالي التكلفة</div><div class="value">${fmtNum(totalCost, 2)}</div></div>
+                    <div class="report-summary-card"><div class="label">القيمة الحالية</div><div class="value">${fmtNum(totalCurrent, 2)}</div></div>
+                    <div class="report-summary-card"><div class="label">القيمة المتبقية</div><div class="value">${fmtNum(totalSalvage, 2)}</div></div>
+                </div>
+            `;
+
+            let table;
+            if (kind === 'by_type' || kind === 'by_status') {
+                // تجميع
+                const key = kind === 'by_type' ? 'asset_type' : 'status';
+                const groups = {};
+                rows.forEach(r => {
+                    const k = r[key] || '—';
+                    if (!groups[k]) groups[k] = { count: 0, cost: 0, current: 0 };
+                    groups[k].count++;
+                    groups[k].cost += numeric(r.purchase_cost);
+                    groups[k].current += numeric(r.current_value);
+                });
+                table = `
+                    <table>
+                        <thead><tr>
+                            <th>${kind === 'by_type' ? 'النوع' : 'الحالة'}</th>
+                            <th>العدد</th>
+                            <th>إجمالي التكلفة</th>
+                            <th>القيمة الحالية</th>
+                        </tr></thead>
+                        <tbody>
+                            ${Object.entries(groups).map(([k, v]) => `
+                                <tr><td>${esc(k)}</td><td>${fmtInt(v.count)}</td><td>${fmtNum(v.cost, 2)}</td><td>${fmtNum(v.current, 2)}</td></tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else if (kind === 'depreciation') {
+                table = `
+                    <table>
+                        <thead><tr>
+                            <th>الأصل</th><th>الكود</th><th>التكلفة</th><th>القيمة الحالية</th><th>الإهلاك</th><th>النسبة</th>
+                        </tr></thead>
+                        <tbody>
+                            ${rows.slice(0, 200).map(r => {
+                                const cost = numeric(r.purchase_cost);
+                                const cur = numeric(r.current_value);
+                                const dep = Math.max(0, cost - cur);
+                                const pct = cost > 0 ? Math.round((dep / cost) * 100) : 0;
+                                return `<tr>
+                                    <td>${esc(r.asset_name || '—')}</td>
+                                    <td>${esc(r.asset_code || '')}</td>
+                                    <td>${fmtNum(cost, 2)}</td>
+                                    <td>${fmtNum(cur, 2)}</td>
+                                    <td>${fmtNum(dep, 2)}</td>
+                                    <td>${pct}%</td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else if (kind === 'warranty') {
+                table = `
+                    <table>
+                        <thead><tr>
+                            <th>الأصل</th><th>الكود</th><th>انتهاء الضمان</th><th>القيمة الحالية</th>
+                        </tr></thead>
+                        <tbody>
+                            ${rows.slice(0, 200).map(r => `
+                                <tr>
+                                    <td>${esc(r.asset_name || '—')}</td>
+                                    <td>${esc(r.asset_code || '')}</td>
+                                    <td>${esc(r.warranty_expiry || '—')}</td>
+                                    <td>${fmtNum(r.current_value, 2)}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `;
+            } else {
+                table = `
+                    <table>
+                        <thead><tr>
+                            <th>الأصل</th><th>الكود</th><th>النوع</th><th>الحالة</th><th>التكلفة</th><th>القيمة الحالية</th>
+                        </tr></thead>
+                        <tbody>
+                            ${rows.slice(0, 200).map(r => {
+                                const meta = ASSET_TYPE_META[r.asset_type] || ASSET_TYPE_META.other;
+                                const stat = STATUS_META[r.status] || STATUS_META.active;
+                                return `<tr>
+                                    <td>${esc(r.asset_name || '—')}</td>
+                                    <td>${esc(r.asset_code || '')}</td>
+                                    <td>${esc(meta.ar)}</td>
+                                    <td>${esc(stat.ar)}</td>
+                                    <td>${fmtNum(r.purchase_cost, 2)}</td>
+                                    <td>${fmtNum(r.current_value, 2)}</td>
+                                </tr>`;
+                            }).join('')}
+                        </tbody>
+                    </table>
+                `;
+            }
+            return summary + table;
+        }
+
+        /* ============================================================
+           التصدير (CSV) عبر Bottom Sheet
+           ============================================================ */
+        function openExportSheet() {
+            const sheet = $('exportSheet');
+            if (!sheet) return;
+            const fnInput = $('exportFilename');
+            if (fnInput && !fnInput.value) {
+                const stamp = new Date().toISOString().slice(0, 10);
+                fnInput.value = `assets-report-${stamp}`;
+            }
+            sheet.classList.add('show');
+        }
+        function closeExportSheet(event) {
+            if (event && event.target !== event.currentTarget) return;
+            const sheet = $('exportSheet');
+            if (sheet) sheet.classList.remove('show');
+        }
+
+        async function executeExport() {
+            const filename = ($('exportFilename')?.value || '').trim() || 'assets-report';
+            const path = ($('exportPath')?.value || '').trim();
+            const rows = state.reportRows.length ? state.reportRows : state.filtered;
+            if (!rows.length) {
+                toast('لا توجد بيانات حقيقية لتصديرها', true);
+                return;
+            }
+            try {
+                // بناء CSV
+                const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];
+                const csv = '\ufeff' + [keys, ...rows.map(row => keys.map(k => String(row[k] ?? '').replace(/"/g, '""')))]
+                    .map(row => row.map(v => `"${v}"`).join(','))
+                    .join('\n');
+                const safeName = filename.replace(/[\\/:*?"<>|]/g, '_');
+                const fullFilename = safeName.endsWith('.csv') ? safeName : safeName + '.csv';
+
+                // محاولة استخدام الجسر أولاً
+                const bridgeMethods = ['saveFileToPath', 'saveReportFile', 'saveDocument', 'writeFile'];
+                let savedVia = null;
+                for (const m of bridgeMethods) {
+                    if (bridge && typeof bridge[m] === 'function') {
+                        try {
+                            await invoke(m, [fullFilename, csv, 'text/csv', path || '']);
+                            savedVia = m;
+                            break;
+                        } catch (_) { /* جرّب التالي */ }
+                    }
+                }
+                if (!savedVia) {
+                    // fallback: متصفح
+                    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = fullFilename;
+                    document.body.appendChild(a);
+                    a.click();
+                    setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+                }
+                toast(`تم تصدير ${fmtInt(rows.length)} سجل بنجاح`);
+                closeExportSheet();
+            } catch (e) {
+                toast('فشل التصدير: ' + (e.message || ''), true);
+            }
+        }
+
+        /* ============================================================
+           معاينة الطباعة + PDF
+           ============================================================ */
+        function openPrintPreview() {
+            const rows = state.reportRows.length ? state.reportRows : state.filtered;
+            if (!rows.length) { toast('لا توجد بيانات للطباعة', true); return; }
+            const content = $('printContent');
+            if (!content) return;
+            const title = 'تقرير الأصول الثابتة';
+            const totalCurrent = rows.reduce((s, r) => s + numeric(r.current_value), 0);
+            content.innerHTML = `
+                <h1>${esc(title)}</h1>
+                <div class="meta">عدد الأصول: ${fmtInt(rows.length)} · إجمالي القيمة الحالية: ${fmtNum(totalCurrent, 2)} · ${today()}</div>
+                <table>
+                    <thead><tr>
+                        <th>#</th><th>الكود</th><th>الاسم</th><th>النوع</th><th>الحالة</th><th>القيمة الحالية</th>
+                    </tr></thead>
+                    <tbody>
+                        ${rows.slice(0, 500).map((r, i) => {
+                            const meta = ASSET_TYPE_META[r.asset_type] || ASSET_TYPE_META.other;
+                            const stat = STATUS_META[r.status] || STATUS_META.active;
+                            return `<tr>
+                                <td>${fmtInt(i + 1)}</td>
+                                <td>${esc(r.asset_code || '')}</td>
+                                <td>${esc(r.asset_name || '')}</td>
+                                <td>${esc(meta.ar)}</td>
+                                <td>${esc(stat.ar)}</td>
+                                <td>${fmtNum(r.current_value, 2)}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+            const nameInput = $('printReportName');
+            if (nameInput) {
+                const stamp = new Date().toISOString().slice(0, 10);
+                nameInput.value = `assets-report-${stamp}`;
+            }
+            $('printPreview').classList.add('show');
+        }
+        function closePrintPreview() {
+            $('printPreview').classList.remove('show');
+        }
+        function printPDF() {
+            // اسم التقرير مأخوذ من الحقل
+            const nameInput = $('printReportName');
+            const reportName = nameInput ? nameInput.value.trim() : '';
+            if (!reportName) { toast('أدخل اسم التقرير أولاً', true); return; }
+            // عنوان الصفحة = اسم التقرير قبل الطباعة
+            const originalTitle = document.title;
+            document.title = reportName;
+            setTimeout(() => {
+                window.print();
+                setTimeout(() => { document.title = originalTitle; }, 500);
+            }, 100);
+        }
+
+        /* ============================================================
+           سجل الصيانة — استخدام عقد SQLite الموجود فعلياً
+           لا نستخدم getAssetMaintenanceHistory لأنه غير معرّف في Android Bridge.
+           ============================================================ */
+        function maintenanceLabel(key) {
+            const labels = {
+                id: 'المعرف', maintenance_request_id: 'طلب الصيانة',
+                event_type: 'نوع الحدث', event_description: 'وصف الحدث',
+                old_value: 'القيمة السابقة', new_value: 'القيمة الجديدة',
+                performed_by: 'المنفذ', performed_at: 'تاريخ التنفيذ',
+                asset_id: 'معرف الأصل', fixed_asset_id: 'معرف الأصل',
+                asset_code: 'كود الأصل', asset_name: 'اسم الأصل',
+                status: 'الحالة', created_at: 'تاريخ الإنشاء'
+            };
+            return labels[key] || FIELD_LABELS_AR[key] || key;
+        }
+
+        function renderMaintenanceHistory(rows) {
+            const box = $('maintenanceResults');
+            if (!box) return;
+            if (!rows.length) {
+                box.innerHTML = '<div class="empty-state"><i class="fas fa-clipboard-check"></i><p>لا توجد سجلات صيانة في المصدر.</p></div>';
+                return;
+            }
+            const preferred = [
+                'id', 'maintenance_request_id', 'asset_code', 'asset_name',
+                'event_type', 'event_description', 'old_value', 'new_value',
+                'performed_by', 'performed_at', 'status'
+            ];
+            const keys = preferred.filter(key => rows.some(row => Object.prototype.hasOwnProperty.call(row || {}, key)));
+            const extras = [...new Set(rows.flatMap(row => Object.keys(row || {})))].filter(key => !keys.includes(key));
+            const columns = [...keys, ...extras].slice(0, 12);
+            box.innerHTML = `
+                <div class="report-summary">
+                    <div class="report-summary-card"><div class="label">سجلات الصيانة المسترجعة</div><div class="value">${fmtInt(rows.length)}</div></div>
+                    <div class="report-summary-card"><div class="label">آخر تحميل</div><div class="value">${state.maintenanceLoadedAt ? esc(fmtTime(state.maintenanceLoadedAt)) : '—'}</div></div>
+                </div>
+                <table>
+                    <thead><tr>${columns.map(key => `<th>${esc(maintenanceLabel(key))}</th>`).join('')}</tr></thead>
+                    <tbody>${rows.slice(0, 500).map(row => `<tr>${columns.map(key => {
+                        const value = row[key];
+                        return `<td>${esc(value == null || value === '' ? '—' : (typeof value === 'object' ? JSON.stringify(value) : value))}</td>`;
+                    }).join('')}</tr>`).join('')}</tbody>
+                </table>
+                ${rows.length > 500 ? `<p class="data-card-subtitle">يعرض أول 500 سجل من أصل ${fmtInt(rows.length)}.</p>` : ''}
+            `;
+        }
+
+        async function loadMaintenanceHistory() {
+            const box = $('maintenanceResults');
+            if (!bridge || typeof bridge.getMaintenanceHistoryRecords !== 'function') {
+                if (box) box.innerHTML = '<div class="empty-state"><i class="fas fa-triangle-exclamation"></i><p>عقد getMaintenanceHistoryRecords غير متاح في Android Bridge الحالي.</p></div>';
+                toast('تعذر الوصول إلى سجل الصيانة عبر الجسر', true);
+                return;
+            }
+            setLoading(true);
+            try {
+                const result = await invoke('getMaintenanceHistoryRecords', [JSON.stringify({ limit: 1000, include_archived: true })]);
+                state.maintenanceRows = rowsFrom(result);
+                state.maintenanceLoadedAt = new Date();
+                renderMaintenanceHistory(state.maintenanceRows);
+                toast(`تم تحميل ${fmtInt(state.maintenanceRows.length)} سجل صيانة`);
+            } catch (error) {
+                if (box) box.innerHTML = `<div class="empty-state"><i class="fas fa-circle-exclamation"></i><p>${esc(error.message || 'تعذر تحميل سجل الصيانة')}</p></div>`;
+                toast(error.message || 'فشل تحميل سجل الصيانة', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function openMaintenanceHistory() {
+            openModal(null, 'maintenanceModal');
+            loadMaintenanceHistory();
+        }
+
+        /* ============================================================
+           الإحصاءات السريعة
+           ============================================================ */
+        function showQuickStats() {
+            const rows = state.rows;
+            const body = $('quickStatsBody');
+            if (!body) return;
+            const byType = {}, byStatus = {};
+            let totalCost = 0, totalCurrent = 0, totalDepreciation = 0;
+            let expiredWarranty = 0, disposedCount = 0, underMaintenance = 0;
+            const todayDate = today();
+            rows.forEach(r => {
+                const t = assetTypeKey(r);
+                const s = statusKey(r);
+                byType[t] = (byType[t] || 0) + 1;
+                byStatus[s] = (byStatus[s] || 0) + 1;
+                const cost = numeric(r.purchase_cost);
+                const current = numeric(r.current_value);
+                totalCost += cost;
+                totalCurrent += current;
+                totalDepreciation += Math.max(0, cost - current);
+                const warranty = String(r.warranty_expiry || '').slice(0, 10);
+                if (warranty && /^\d{4}-\d{2}-\d{2}$/.test(warranty) && warranty < todayDate) expiredWarranty++;
+                if (s === 'disposed') disposedCount++;
+                if (s === 'maintenance') underMaintenance++;
+            });
+            body.innerHTML = `
+                <div class="report-summary">
+                    <div class="report-summary-card"><div class="label">إجمالي الأصول</div><div class="value">${fmtInt(rows.length)}</div></div>
+                    <div class="report-summary-card"><div class="label">إجمالي التكلفة</div><div class="value">${fmtNum(totalCost, 2)}</div></div>
+                    <div class="report-summary-card"><div class="label">إجمالي القيمة الحالية</div><div class="value">${fmtNum(totalCurrent, 2)}</div></div>
+                    <div class="report-summary-card"><div class="label">فرق التكلفة والقيمة الحالية (مؤشر تقديري)</div><div class="value">${fmtNum(totalDepreciation, 2)}</div></div>
+                    <div class="report-summary-card"><div class="label">ضمانات منتهية</div><div class="value">${fmtInt(expiredWarranty)}</div></div>
+                    <div class="report-summary-card"><div class="label">تحت الصيانة</div><div class="value">${fmtInt(underMaintenance)}</div></div>
+                    <div class="report-summary-card"><div class="label">أصول مستبعدة</div><div class="value">${fmtInt(disposedCount)}</div></div>
+                </div>
+                <p class="data-card-subtitle" style="margin:8px 0 14px">مؤشر الفرق بين تكلفة الشراء والقيمة الحالية ليس قيد إهلاك محاسبياً ولا بديلاً عن سجل الإهلاك والترحيل إلى الأستاذ العام.</p>
+                <h4 style="margin:12px 0 6px;font-size:.85rem;text-align:center;">حسب النوع</h4>
+                ${Object.entries(byType).map(([k, v]) => {
+                    const meta = ASSET_TYPE_META[k] || ASSET_TYPE_META.other;
+                    return `<div class="detail-row" style="display:flex;justify-content:space-between;padding:6px 10px;background:var(--ivory-100);border-radius:8px;margin-bottom:4px;">
+                        <span style="text-align:center;"><i class="fas ${meta.icon}" style="color:var(--sage-600);margin-left:6px;"></i>${esc(meta.ar)}</span>
+                        <strong>${fmtInt(v)}</strong>
+                    </div>`;
+                }).join('')}
+                <h4 style="margin:12px 0 6px;font-size:.85rem;text-align:center;">حسب الحالة</h4>
+                ${Object.entries(byStatus).map(([k, v]) => {
+                    const meta = STATUS_META[k] || STATUS_META.active;
+                    return `<div class="detail-row" style="display:flex;justify-content:space-between;padding:6px 10px;background:var(--ivory-100);border-radius:8px;margin-bottom:4px;">
+                        <span><i class="fas ${meta.icon}" style="color:var(--sage-600);margin-left:6px;"></i>${esc(meta.ar)}</span>
+                        <strong>${fmtInt(v)}</strong>
+                    </div>`;
+                }).join('')}
+            `;
+            openModal(null, 'quickStatsModal');
+        }
+
+        /* ============================================================
+           تحميل البيانات
+           ============================================================ */
+        async function reloadData() {
+            if (!CFG.listMethod) { renderCards(); return; }
+            if (!bridge) {
+                $('offlineBanner')?.classList.add('show');
+                renderCards();
+                return;
+            }
+            setLoading(true);
+            try {
+                const result = await invoke(CFG.listMethod, argsForLoad());
+                state.rows = rowsFrom(result);
+                state.loadedAt = new Date();
+                $('offlineBanner')?.classList.remove('show');
+                applyFilter();
+            } catch (error) {
+                state.rows = [];
+                state.loadedAt = new Date();
+                renderCards();
+                renderTable();
+                renderTree();
+                console.error('[fixed-assets] reloadData error:', error);
+                toast(error.message || 'فشل تحميل البيانات', true);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        /* ============================================================
+           التهيئة
+           ============================================================ */
+        function goHome() {
+            try {
+                if (typeof window.goHome === 'function' && window.goHome !== goHome) {
+                    return window.goHome();
+                }
+                window.location.href = '../main.html';
+            } catch (_) {
+                window.location.href = '../main.html';
+            }
+        }
+
+        function initEventListeners() {
+            // البحث: فلترة فورية + إعادة جلب من SQLite بعد debounce
+            let searchTimer;
+            const searchInput = $('searchInput');
+            if (searchInput) {
+                searchInput.addEventListener('input', () => {
+                    applyFilter(); // فلترة فورية
+                    clearTimeout(searchTimer);
+                    searchTimer = setTimeout(() => {
+                        // إعادة جلب من قاعدة البيانات مع تمرير البحث (argsForLoad)
+                        reloadData();
+                    }, 450);
+                });
+            }
+            const themeToggle = $('themeToggle');
+            if (themeToggle) themeToggle.addEventListener('click', toggleTheme);
+            const homeBtn = $('homeBtn');
+            if (homeBtn) homeBtn.addEventListener('click', goHome);
+            const saveBtn = $('saveBtn');
+            if (saveBtn) saveBtn.addEventListener('click', saveForm);
+
+            const sidebarToggle = $('sidebarToggle');
+            if (sidebarToggle) sidebarToggle.addEventListener('click', toggleSidebar);
+            const overlay = $('sidebarOverlay');
+            if (overlay) overlay.addEventListener('click', closeSidebar);
+            const sidebar = $('sidebar');
+            if (sidebar) {
+                sidebar.querySelectorAll('.sidebar-btn').forEach(btn => {
+                    btn.addEventListener('click', () => handleSidebarAction(btn.dataset.action));
+                });
+            }
+
+            // إغلاق المودالات عند النقر على الخلفية
+            document.querySelectorAll('.modal-overlay').forEach(el => {
+                el.addEventListener('click', (e) => {
+                    if (e.target === el) el.classList.remove('show');
+                });
+            });
+
+            // أزرار التقرير
+            const genBtn = $('genReportBtn');
+            if (genBtn) genBtn.addEventListener('click', generateReport);
+            const csvBtn = $('exportCsvBtn');
+            if (csvBtn) csvBtn.addEventListener('click', openExportSheet);
+            const printBtn = $('printReportBtn');
+            if (printBtn) printBtn.addEventListener('click', openPrintPreview);
+            const execExportBtn = $('executeExportBtn');
+            if (execExportBtn) execExportBtn.addEventListener('click', executeExport);
+            const printPdfBtn = $('printPdfBtn');
+            if (printPdfBtn) printPdfBtn.addEventListener('click', printPDF);
+            const refreshMaintenanceBtn = $('refreshMaintenanceBtn');
+            if (refreshMaintenanceBtn) refreshMaintenanceBtn.addEventListener('click', loadMaintenanceHistory);
+
+            // بديل Escape للهاتف: زر مخصص في كل مودال + Back button
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                    document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                    const pp = $('printPreview');
+                    if (pp) pp.classList.remove('show');
+                    closeSidebar();
+                }
+            });
+
+            // دعم زر الرجوع في أندرويد (popstate) كبديل لـ Escape
+            try {
+                window.addEventListener('popstate', () => {
+                    const anyModal = document.querySelector('.modal-overlay.show, .bottom-sheet-overlay.show');
+                    const pp = $('printPreview');
+                    if (anyModal || (pp && pp.classList.contains('show')) || ($('sidebar')?.classList.contains('open'))) {
+                        document.querySelectorAll('.modal-overlay.show').forEach(x => x.classList.remove('show'));
+                        document.querySelectorAll('.bottom-sheet-overlay.show').forEach(x => x.classList.remove('show'));
+                        if (pp) pp.classList.remove('show');
+                        closeSidebar();
+                        history.pushState(null, '', location.href);
+                    }
+                });
+                history.pushState(null, '', location.href);
+            } catch (_) {}
+        }
+
+        function bootstrap() {
+            try {
+                applyTheme();
+                renderFilters();
+                renderBottomNav();
+                initViewToggle();
+                initEventListeners();
+                if (CFG.listMethod) reloadData();
+                else renderCards();
+            } catch (e) {
+                console.error('[fixed-assets] bootstrap error:', e);
+                toast('فشل التهيئة: ' + e.message, true);
+            }
+        }
+
+        /* ============================================================
+           واجهات عامة للاستخدام من onclick في HTML
+           ============================================================ */
+        window.goHome = goHome;
+        window.openReport = openReport;
+        window.exportData = openExportSheet;
+        window.reloadData = reloadData;
+        window.openForm = openForm;
+        window.saveForm = saveForm;
+        window.openModal = openModal;
+        window.closeModal = closeModal;
+        window.generateReport = generateReport;
+        window.closeExportSheet = closeExportSheet;
+        window.executeExport = executeExport;
+        window.openPrintPreview = openPrintPreview;
+        window.closePrintPreview = closePrintPreview;
+        window.printPDF = printPDF;
+        window.showQuickStats = showQuickStats;
+        window.openMaintenanceHistory = openMaintenanceHistory;
+        window.loadMaintenanceHistory = loadMaintenanceHistory;
+
+        // إقلاع محمي
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootstrap);
+        } else {
+            bootstrap();
+        }
+    })();
+    </script>
+
+    <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
+    <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+</body>
+</html>
