@@ -966,11 +966,21 @@
         }
 
         .nav-child.current-screen {
-            background: linear-gradient(135deg, var(--gold), var(--gold2));
-            color: #1A1305;
-            border-right-color: var(--gold2);
-            box-shadow: 0 4px 12px rgba(212, 168, 106, .3);
-            font-weight: 800;
+            background: rgba(212, 168, 106, .12);
+            color: var(--text);
+            border-right-color: rgba(183, 141, 85, .58);
+            box-shadow: inset 0 0 0 1px rgba(183, 141, 85, .16);
+            font-weight: 700;
+        }
+        [data-theme="dark"] .nav-child.current-screen {
+            background: rgba(240, 201, 146, .10);
+            color: var(--text);
+            border-right-color: rgba(240, 201, 146, .48);
+            box-shadow: inset 0 0 0 1px rgba(240, 201, 146, .14);
+        }
+        .nav-child.current-screen:focus-visible {
+            outline: 2px solid rgba(183, 141, 85, .45);
+            outline-offset: 2px;
         }
 
         .nav-child .child-icon {
@@ -2824,19 +2834,26 @@
 
         async function loadUserFromKotlin() {
             try {
-                showLoading(true);
+                // Keep the dashboard shell visible while authentication data is resolved.
+                // The dashboard uses its own skeleton state; a full-screen overlay made
+                // returning to main.html appear blocked by avatar/settings bridge latency.
+                showLoading(false);
                 const result = await apiCall('getCurrentUser');
                 if (!result.success || !result.data) {
                     throw new Error(result.error || 'لم يتم العثور على جلسة مستخدم');
                 }
                 currentUser = result.data;
 
-                await resolveUserAvatar(currentUser);
-
+                // Render the authenticated shell and restore the requested menu target
+                // immediately. Avatar and dashboard data are independent background work.
                 localStorage.setItem('user', JSON.stringify(currentUser));
                 updateUserInfo(currentUser);
                 renderSidebar();
-                await loadDashboard();
+
+                resolveUserAvatar(currentUser)
+                    .then(() => updateUserInfo(currentUser))
+                    .catch(error => console.warn('Avatar refresh deferred:', error));
+                loadDashboard();
                 return true;
             } catch (e) {
                 console.error('Error loading user:', e);
@@ -3156,6 +3173,16 @@
                 const arrow = parent && parent.querySelector('.nav-arrow');
                 if (children) children.classList.add('open');
                 if (arrow) arrow.classList.add('open');
+
+                // Returning home restores the navigation context, not just the color.
+                openSidebar();
+                requestAnimationFrame(() => {
+                    selected.focus({ preventScroll: true });
+                    selected.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+                    try {
+                        localStorage.removeItem(window.__stationHomeReturnKey || 'station-home-return-target');
+                    } catch (_) {}
+                });
             }
         }
 
@@ -4498,7 +4525,8 @@
 
             initDragGestures();
             const bridgeReady = await waitForAndroidBridge();
-            await loadDisplaySettings();
+            // Display preferences are applied asynchronously; do not delay first paint.
+            loadDisplaySettings();
             initSleepMode();
 
             const cmdInput = document.getElementById('commandPaletteInput');
