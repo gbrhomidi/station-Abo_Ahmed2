@@ -147,6 +147,7 @@ body{
 [data-theme="dark"] .view-toggle button.active{background:var(--bg-card);color:var(--bronze-400);}
 .cards-container{padding:0;display:flex;flex-direction:column;gap:10px;touch-action:pan-y;}
 .assets-table-wrap{display:none;overflow-x:auto;border-radius:var(--radius-small);border:1px solid var(--border-color);background:var(--bg-card);box-shadow:var(--shadow-xs);-webkit-overflow-scrolling:touch;}
+.schedule-pagination{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;padding:14px 8px;color:var(--text-muted);font-size:.78rem;font-weight:700}.schedule-pagination button{border:1px solid var(--border-strong);background:var(--bg-card);color:var(--text-primary);border-radius:9px;padding:8px 13px;font:inherit;cursor:pointer}.schedule-pagination button:disabled{opacity:.4;cursor:not-allowed}.schedule-pagination .page-current{color:var(--sage-700);font-weight:800}[data-theme="dark"] .schedule-pagination .page-current{color:var(--bronze-400)}
 .tree-container{display:none;flex-direction:column;gap:10px;width:100%;}
 .data-panel[data-view="table"] .assets-table-wrap{display:block;}
 .data-panel[data-view="table"] .cards-container{display:none;}
@@ -546,6 +547,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
                 </table>
             </div>
             <div class="tree-container" id="treeContainer"></div>
+            <div class="schedule-pagination" id="schedulePagination" aria-label="ترقيم صفحات الجدولة"></div>
         </section>
     </main>
 
@@ -772,9 +774,12 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     };
 
     const bridge = window.AndroidInterface;
+    const LIST_PAGE_SIZE = 100;
+    const EXPORT_BATCH_SIZE = 5000;
+    const MAX_EXPORT_ROWS = 100000;
     const state = {
         rows: [], filtered: [], reportRows: [], editing: null,
-        filter: 'all', loadedAt: null, viewMode: 'cards'
+        filter: 'all', loadedAt: null, viewMode: 'cards', page: 1, totalCount: 0, totalPages: 1, reportPage: 1, reportTotal: 0, reportQuery: null
     };
 
     const $ = id => document.getElementById(id);
@@ -1453,18 +1458,11 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             if (label && node) node.textContent = label + (el.required ? ' *' : '');
         });
         const code = document.querySelector('#recordForm [data-key="schedule_code"]');
-        if (code) {
-            code.required = false;
-            code.readOnly = true;
-            code.placeholder = 'يُرقم تلقائياً عند الحفظ';
-            if (!code.value) code.value = generateScheduleCode();
-        }
+        if(code){code.required=false;code.readOnly=true;code.placeholder='يُرقم تلقائياً عند الحفظ';if(!code.value)code.value=generateScheduleCode();}
+        const assetType = document.querySelector('#recordForm [data-key="asset_type"]');
+        if(assetType){const selected=String((row&&row.asset_type)||'other');assetType.innerHTML='<option value="tank">خزان</option><option value="pump">مضخة</option><option value="nozzle">فوهة</option><option value="generator">مولد</option><option value="building">مبنى</option><option value="other">أخرى</option>';assetType.value=Object.prototype.hasOwnProperty.call(ASSET_TYPE_META,selected)?selected:'other';}
         const frequency = document.querySelector('#recordForm [data-key="frequency_type"]');
-        if (frequency) {
-            const selected = String((row && row.frequency_type) || 'monthly');
-            frequency.innerHTML = '<option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="meter_based">حسب العداد</option>';
-            frequency.value = ['daily','weekly','monthly','yearly','meter_based'].includes(selected) ? selected : 'monthly';
-        }
+        if(frequency){const selected=String((row&&row.frequency_type)||'monthly');frequency.innerHTML='<option value="daily">يومي</option><option value="weekly">أسبوعي</option><option value="monthly">شهري</option><option value="yearly">سنوي</option><option value="meter_based">حسب العداد</option>';frequency.value=['daily','weekly','monthly','yearly','meter_based'].includes(selected)?selected:'monthly';}
     }
 
     /* ═══════════════════════════════════════════════════════════
@@ -1510,7 +1508,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     const maintenanceScheduleCollectForm = collectForm;
     collectForm = function() {
         const payload = maintenanceScheduleCollectForm();
-        if (!state.editing) delete payload.schedule_code;
+        if(!state.editing)delete payload.schedule_code;
         payload.frequency_type = ['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)
             ? payload.frequency_type : 'monthly';
         return payload;
@@ -1564,34 +1562,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     /* ═══════════════════════════════════════════════════════════
        Load — Preserved
        ═══════════════════════════════════════════════════════════ */
-    async function reloadData() {
-        if (!CFG.listMethod) { renderCards(); return; }
-        if (!bridge) {
-            $('offlineBanner')?.classList.add('show');
-            renderCards();
-            return;
-        }
-        setLoading(true);
-        try {
-            const result = await invoke(CFG.listMethod, [JSON.stringify({
-                limit: 500,
-                search: $('searchInput')?.value || '',
-                include_archived: true
-            })]);
-            state.rows = rowsFrom(result);
-            state.loadedAt = new Date();
-            $('offlineBanner')?.classList.remove('show');
-            applyFilter();
-        } catch (e) {
-            state.rows = [];
-            state.filtered = [];
-            renderCards(); renderTable(); renderTree();
-            console.error('[maintenance] load error:', e);
-            toast(e.message || 'فشل تحميل البيانات', true);
-        } finally {
-            setLoading(false);
-        }
-    }
+    function renderSchedulePagination(){const box=$('schedulePagination');if(!box)return;const pages=Math.max(1,Number(state.totalPages)||1),page=Math.min(Math.max(1,state.page),pages),total=Math.max(0,Number(state.totalCount)||0);box.innerHTML=`<button type="button" data-page-step="prev" ${page<=1?'disabled':''}>السابق</button><span>صفحة <b class="page-current">${fmtInt(page)}</b> من ${fmtInt(pages)} · ${fmtInt(total)} سجل</span><button type="button" data-page-step="next" ${page>=pages?'disabled':''}>التالي</button>`;box.querySelectorAll('[data-page-step]').forEach(btn=>btn.addEventListener('click',()=>{const next=state.page+(btn.dataset.pageStep==='next'?1:-1);if(next<1||next>state.totalPages)return;state.page=next;reloadData();}));}
+    async function reloadData(){if(!CFG.listMethod){renderCards();return;}if(!bridge){$('offlineBanner')?.classList.add('show');renderCards();renderSchedulePagination();return;}setLoading(true);try{const suffix='MaintenanceSchedule';const payload={limit:LIST_PAGE_SIZE,offset:(state.page-1)*LIST_PAGE_SIZE,search:$('searchInput').value||'',include_archived:true};const result=await invoke('generate'+suffix+'Report',[JSON.stringify(payload)]);const raw=dataOf(result)||{};state.rows=rowsFrom(result);state.totalCount=Math.max(0,Number(raw.total_count??raw.totalCount??state.rows.length)||0);state.totalPages=Math.max(1,Number(raw.total_pages??raw.totalPages??Math.ceil(state.totalCount/LIST_PAGE_SIZE))||1);if(state.page>state.totalPages){state.page=state.totalPages;await reloadData();return;}state.loadedAt=new Date();$('offlineBanner')?.classList.remove('show');applyFilter();renderSchedulePagination();}catch(e){state.rows=[];state.filtered=[];state.totalCount=0;state.totalPages=1;renderCards();renderTable();renderTree();renderSchedulePagination();console.error('[maintenance] load error:',e);toast(e.message||'فشل تحميل البيانات',true);}finally{setLoading(false);}}
 
     /* ═══════════════════════════════════════════════════════════
        Modals
@@ -1620,42 +1592,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         if (res) res.innerHTML = '<div class="empty-state">حدد الفترة ثم اضغط توليد من المصدر.</div>';
         openModal(null, 'reportModal');
     }
-    async function generateReport() {
-        const from = $('reportFrom')?.value || today();
-        const to = $('reportTo')?.value || today();
-        if (from > to) { toast('تاريخ البداية يجب أن يسبق تاريخ النهاية', true); return; }
-        setLoading(true);
-        try {
-            const params = {
-                from_date: from, to_date: to,
-                kind: $('reportKind')?.value || 'detailed',
-                asset_type: $('reportAssetType')?.value || '',
-                frequency_type: $('reportFrequencyType')?.value || '',
-                is_active: $('reportIsActive')?.value || '',
-                min_freq: $('reportMinFreq')?.value || '',
-                max_freq: $('reportMaxFreq')?.value || '',
-                search: $('searchInput')?.value || '',
-                include_archived: true, limit: 1000
-            };
-            let result;
-            try {
-                result = await tryInvoke(
-                    ['generateMaintenanceScheduleReport', 'getMaintenanceScheduleReport', 'generateFixedAssetReport'],
-                    [JSON.stringify(params)]
-                );
-            } catch (_) {
-                result = { data: filterReportLocally(params) };
-            }
-            state.reportRows = rowsFrom(result);
-            renderReportResults(state.reportRows, 'reportResults', params.kind);
-            toast(`تم توليد التقرير (${fmtInt(state.reportRows.length)} سجل)`);
-        } catch (e) {
-            $('reportResults').innerHTML = '<div class="empty-state">تعذر جلب التقرير من المصدر.</div>';
-            toast(e.message || 'فشل التقرير', true);
-        } finally {
-            setLoading(false);
-        }
-    }
+    function renderReportPagination(){const box=$('reportResults')?.querySelector('[data-report-pagination]');if(!box)return;const pages=Math.max(1,Math.ceil(state.reportTotal/LIST_PAGE_SIZE));box.innerHTML=`<button type="button" data-report-page="prev" ${state.reportPage<=1?'disabled':''}>السابق</button><span>صفحة ${fmtInt(state.reportPage)} من ${fmtInt(pages)} · ${fmtInt(state.reportTotal)} سجل</span><button type="button" data-report-page="next" ${state.reportPage>=pages?'disabled':''}>التالي</button>`;box.querySelectorAll('[data-report-page]').forEach(btn=>btn.addEventListener('click',()=>generateReport(state.reportPage+(btn.dataset.reportPage==='next'?1:-1))));}
+    async function generateReport(requestedPage){const from=$('reportFrom')?.value||today(),to=$('reportTo')?.value||today();if(from>to){toast('تاريخ البداية يجب أن يسبق تاريخ النهاية',true);return;}const reportPage=Math.max(1,Number(requestedPage)||1),params={from_date:from,to_date:to,kind:$('reportKind')?.value||'detailed',asset_type:$('reportAssetType')?.value||'',frequency_type:$('reportFrequencyType')?.value||'',is_active:$('reportIsActive')?.value||'',min_freq:$('reportMinFreq')?.value||'',max_freq:$('reportMaxFreq')?.value||'',search:$('searchInput')?.value||'',include_archived:true,limit:LIST_PAGE_SIZE,offset:(reportPage-1)*LIST_PAGE_SIZE};state.reportQuery={...params};state.reportPage=reportPage;setLoading(true);try{const result=await invoke('generateMaintenanceScheduleReport',[JSON.stringify(params)]),raw=dataOf(result)||{};state.reportRows=rowsFrom(result);state.reportTotal=Math.max(0,Number(raw.total_count??raw.totalCount??state.reportRows.length)||0);const pages=Math.max(1,Math.ceil(state.reportTotal/LIST_PAGE_SIZE));if(state.reportPage>pages){state.reportPage=pages;await generateReport(pages);return;}renderReportResults(state.reportRows,'reportResults',params.kind);const box=$('reportResults');if(box){const pager=document.createElement('div');pager.className='schedule-pagination';pager.setAttribute('data-report-pagination','');box.appendChild(pager);renderReportPagination();}toast(`تم توليد التقرير (${fmtInt(state.reportTotal)} سجل)`);}catch(e){$('reportResults').innerHTML='<div class="empty-state">تعذر جلب التقرير من المصدر.</div>';toast(e.message||'فشل التقرير',true);}finally{setLoading(false);}}
     function filterReportLocally(p) {
         return state.rows.filter(row => {
             if (p.asset_type && String(row.asset_type || '') !== p.asset_type) return false;
@@ -1748,35 +1686,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         }
         return false;
     }
-    async function executeExport() {
-        const name = ($('exportFilename')?.value || '').trim() || 'maintenance-schedule';
-        const path = ($('exportPath')?.value || '').trim();
-        const rows = state.reportRows.length ? state.reportRows : state.filtered;
-        if (!rows.length) { toast('لا توجد بيانات للتصدير', true); return; }
-        try {
-            const safe = name.replace(/[\\/:*?"<>|]/g, '_');
-            const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];
-            const csv = '\ufeff' + [keys, ...rows.map(row => keys.map(k => String(row[k] ?? '').replace(/"/g, '""')))]
-                .map(r => r.map(v => `"${v}"`).join(',')).join('\n');
-            const filename = safe.endsWith('.csv') ? safe : safe + '.csv';
-            const saved = await trySaveToBridge(filename, csv, 'text/csv', path);
-            if (saved) {
-                toast(`تم تصدير ${fmtInt(rows.length)} سجل`);
-                closeExportSheet();
-                return;
-            }
-            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
-            const url = URL.createObjectURL(blob);
-            const a = document.createElement('a');
-            a.href = url; a.download = filename;
-            document.body.appendChild(a); a.click();
-            setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
-            toast(`تم تصدير ${fmtInt(rows.length)} سجل`);
-            closeExportSheet();
-        } catch (e) {
-            toast('فشل التصدير: ' + (e.message || ''), true);
-        }
-    }
+    async function executeExport(){const name=($('exportFilename')?.value||'').trim()||'maintenance-schedule',path=($('exportPath')?.value||'').trim();try{const params={...(state.reportQuery||{search:$('searchInput')?.value||'',include_archived:true}),limit:EXPORT_BATCH_SIZE,offset:0};const first=await invoke('generateMaintenanceScheduleReport',[JSON.stringify(params)]),raw=dataOf(first)||{};let rows=rowsFrom(first);const total=Math.max(0,Number(raw.total_count??raw.totalCount??rows.length)||0);if(total>MAX_EXPORT_ROWS)throw new Error(`عدد السجلات (${fmtInt(total)}) يتجاوز الحد الآمن للتصدير (${fmtInt(MAX_EXPORT_ROWS)})`);for(let offset=rows.length;offset<total;offset+=EXPORT_BATCH_SIZE){const batch=await invoke('generateMaintenanceScheduleReport',[JSON.stringify({...params,offset})]);rows=rows.concat(rowsFrom(batch));if(rows.length>MAX_EXPORT_ROWS)throw new Error('تجاوز التصدير الحد الآمن');}if(rows.length!==total)throw new Error(`اكتمل جلب ${rows.length} من أصل ${total} سجل فقط؛ أُوقف التصدير لمنع ملف ناقص`);if(!rows.length){toast('لا توجد بيانات للتصدير',true);return;}const safe=name.replace(/[\\/:*?"<>|]/g,'_'),keys=[...new Set(rows.flatMap(r=>Object.keys(r||{})))],csvRows=[keys,...rows.map(row=>keys.map(key=>row[key]??''))];const csvEscape=text=>'"'+text.replace(/"/g,'""')+'"';const csv='\ufeff'+csvRows.map(row=>row.map(value=>csvEscape(String(value??''))).join(',')).join('\r\n');const filename=safe.endsWith('.csv')?safe:safe+'.csv',saved=await trySaveToBridge(filename,csv,'text/csv',path);if(saved){toast(`تم تصدير ${fmtInt(rows.length)} سجل`);closeExportSheet();return;}const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(url);a.remove();},1000);toast(`تم تصدير ${fmtInt(rows.length)} سجل`);closeExportSheet();}catch(e){toast('فشل التصدير: '+(e.message||''),true);}}
 
     /* ═══════════════════════════════════════════════════════════
        Print
