@@ -1509,8 +1509,7 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     collectForm = function() {
         const payload = maintenanceScheduleCollectForm();
         if(!state.editing)delete payload.schedule_code;
-        payload.frequency_type = ['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)
-            ? payload.frequency_type : 'monthly';
+        payload.frequency_type=['daily','weekly','monthly','yearly','meter_based'].includes(payload.frequency_type)?payload.frequency_type:'monthly';
         return payload;
     };
 
