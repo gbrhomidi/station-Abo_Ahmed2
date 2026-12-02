@@ -114,6 +114,40 @@ class EmployeePaymentLedgerRobolectricTest {
     }
 
     @Test
+    fun pendingPaymentCannotBeMarkedPaidWithoutAtomicSettlement() {
+        val reference = "SETTLE-GUARD-${UUID.randomUUID()}"
+        val id = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId)
+            put("amount", 75.0)
+            put("type", "bonus")
+            put("status", "pending")
+            put("reference", reference)
+        }, stationId.toInt(), actorId)
+
+        val failure = runCatching {
+            helper.updateEmployeePayment(id, JSONObject().apply {
+                put("status", "completed")
+                put("reference", reference)
+            }, stationId.toInt(), actorId)
+        }.exceptionOrNull()
+
+        assertTrue("a pending payment must not become paid without one valid cash/bank source", failure != null)
+        database.rawQuery(
+            "SELECT status,journal_entry_id,cash_box_id,bank_account_id FROM employee_payments WHERE id=? AND station_id=?",
+            arrayOf(id.toString(), stationId.toString())
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("pending", c.getString(0))
+            assertTrue(c.isNull(1))
+            assertTrue(c.isNull(2))
+            assertTrue(c.isNull(3))
+        }
+        assertEquals(0, scalar("SELECT COUNT(*) FROM journal_entries WHERE reference_type='employee_payment' AND reference_id=?", id))
+        assertEquals(0, scalar("SELECT COUNT(*) FROM cash_movements WHERE reference_type='employee_payment' AND reference_id=?", id))
+        assertEquals(0, scalar("SELECT COUNT(*) FROM bank_ledger WHERE transaction_type='employee_payment' AND transaction_id=?", id))
+    }
+
+    @Test
     fun paidPaymentWithoutSettlementSourceIsRejectedAndLeavesNoRecord() {
         val before = scalar("SELECT COUNT(*) FROM employee_payments WHERE station_id=?", stationId)
         val failure = runCatching {
