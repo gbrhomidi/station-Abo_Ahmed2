@@ -118,7 +118,11 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
             put("station_id", stationId); put("start_date", "2026-11-01"); put("created_by", userId)
         })
         val requestId = insertMaintenanceRequest(db, "MRQ-COMPLETE-$stationId", "high", "in_progress", userId, userId, null, "2026-12-01", 0.0, stationId)
-        val payload = JSONObject().put("status", "completed").put("station_id", stationId)
+        val payload = JSONObject()
+            .put("status", "completed")
+            .put("station_id", stationId)
+            .put("actual_duration", 60)
+            .put("resolution", "تم تنفيذ الفحص واستبدال الجزء المتضرر")
         assertEquals(1, helper.updateOperationalRecord("maintenance_requests", requestId, payload, userId))
         val first = db.rawQuery("SELECT last_performed_at,last_request_id FROM maintenance_schedule WHERE id=? AND station_id=?", arrayOf(scheduleId.toString(), stationId.toString())).use { c -> check(c.moveToFirst()); c.getString(0) to c.getLong(1) }
         assertTrue(first.first.isNotBlank())
@@ -229,6 +233,10 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
         .put("frequency_type", "weekly")
         .put("frequency_value", 1)
         .put("station_id", stationId)
+        // Legacy/unlinked schedules remain supported only as an explicit,
+        // auditable exception; production validation must not infer this.
+        .put("exceptional_unlinked", true)
+        .put("exception_reason", "جدولة عامة قديمة بانتظار ربطها بأصل محدد")
 
     private fun insertUser(db: android.database.sqlite.SQLiteDatabase, username: String, roleId: Long, stationId: Int): Long =
         db.insertOrThrow("users", null, ContentValues().apply {
