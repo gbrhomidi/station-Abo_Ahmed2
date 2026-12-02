@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 79
+        const val VERSION = 80
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -324,6 +324,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             CustomerReceivablesRepository.ensureSchema(db)
             SmsOutboxSchema.ensureSchema(db)
             ensureMaintenanceRequestQueryIndexes(db)
+            ensureMaintenanceScheduleLifecycleSchema(db)
             db.setTransactionSuccessful()
             Log.d(TAG, "Database V$VERSION created successfully")
         } finally {
@@ -400,6 +401,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     76 -> { /* V76 -> V77: legacy SMS message columns are repaired below. */ }
                     77 -> { /* V77 -> V78: persist cognitive plan state for the message-list query. */ }
                     78 -> ensureMaintenanceRequestQueryIndexes(db)
+                    79 -> ensureMaintenanceScheduleLifecycleSchema(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -437,6 +439,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             // including installations previously opened at V57 before the Stage 6 schema repair completed.
             SmsOutboxSchema.ensureSchema(db)
             ensureMaintenanceRequestQueryIndexes(db)
+            ensureMaintenanceScheduleLifecycleSchema(db)
             ensureAuditLogsAppendOnly(db)
             db.setTransactionSuccessful()
         } finally {
@@ -1819,6 +1822,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     private fun migrateV27ToV28(db: SQLiteDatabase) {
         ensureJournalStationScopeSchema(db)
         Log.d(TAG, "Migrated journal station authority schema to V28 successfully")
+    }
+
+    /**
+     * Additive lifecycle metadata for scheduled maintenance. Existing schedules and IDs
+     * are preserved; legacy rows remain unlinked until an operator explicitly assigns an asset.
+     */
+    private fun ensureMaintenanceScheduleLifecycleSchema(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "Maintenance schedule lifecycle schema requires a transaction" }
+        ensureColumn(db, "maintenance_schedule", "asset_id", "INTEGER")
+        ensureColumn(db, "maintenance_schedule", "start_date", "TEXT")
+        ensureColumn(db, "maintenance_schedule", "last_performed_at", "TEXT")
+        ensureColumn(db, "maintenance_schedule", "last_request_id", "INTEGER")
+        ensureColumn(db, "maintenance_schedule", "updated_at", "TEXT")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_maintenance_schedule_asset_lifecycle ON maintenance_schedule(station_id, asset_type, asset_id, is_active)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_maintenance_schedule_last_request ON maintenance_schedule(last_request_id)")
     }
 
     private fun ensureMaintenanceScheduleStationScopeSchema(db: SQLiteDatabase) {
@@ -21312,13 +21330,13 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             )
             "maintenance_schedule" -> OperationalTableSpec(
                 table = "maintenance_schedule",
-                columns = listOf("schedule_code", "schedule_name", "asset_type", "frequency_type", "frequency_value", "day_of_week", "day_of_month", "month", "meter_trigger", "description", "is_active", "station_id", "created_by"),
+                columns = listOf("schedule_code", "schedule_name", "asset_type", "asset_id", "frequency_type", "frequency_value", "day_of_week", "day_of_month", "month", "meter_trigger", "description", "is_active", "station_id", "start_date", "last_performed_at", "last_request_id", "updated_at", "created_by"),
                 required = listOf("schedule_code", "schedule_name", "asset_type", "frequency_type", "station_id"),
                 searchColumns = listOf("schedule_code", "schedule_name", "asset_type", "frequency_type", "description"),
                 softDeleted = false,
                 hasUpdatedAt = false,
                 hasStatus = true,
-                numericColumns = listOf("frequency_value", "day_of_week", "day_of_month", "month", "meter_trigger", "station_id", "created_by")
+                numericColumns = listOf("asset_id", "frequency_value", "day_of_week", "day_of_month", "month", "meter_trigger", "station_id", "last_request_id", "created_by")
             )
             "maintenance_history" -> OperationalTableSpec(
                 table = "maintenance_history",
@@ -21536,7 +21554,17 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             "meter_readings" -> defaultString("reading_code", "MR")
             "calibration_records" -> defaultString("calibration_code", "CAL")
             "maintenance_requests" -> defaultString("request_code", "MRQ")
-            "maintenance_schedule" -> defaultString("schedule_code", "MS")
+            "maintenance_schedule" -> {
+                defaultString("schedule_code", "MS")
+                if (!data.has("start_date") || data.optString("start_date").isBlank()) data.put("start_date", getCurrentDate())
+                data.remove("last_performed_at")
+                data.remove("last_request_id")
+            }
+            "maintenance_requests" -> {
+                if (data.optString("status").equals("completed", true) && data.optString("completed_at").isBlank()) {
+                    data.put("completed_at", getCurrentDateTime())
+                }
+            }
             "documents" -> defaultString("document_code", "DOC")
             "printer_profiles" -> defaultString("profile_code", "PRN")
             "receipt_templates", "invoice_templates" -> defaultString("template_code", "TPL")
@@ -24224,6 +24252,22 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
+    private fun requireMaintenanceScheduleAssetInStation(db: SQLiteDatabase, data: JSONObject) {
+        val assetId = data.optLong("asset_id", 0L)
+        if (assetId <= 0L) return // Retain compatibility for legacy, not-yet-linked schedules.
+        val stationId = data.optInt("station_id", 0)
+        require(stationId > 0) { "معرف المحطة مطلوب لربط الأصل بجدول الصيانة" }
+        val assetType = data.optString("asset_type", "").trim().lowercase(Locale.ROOT)
+        val valid = when (assetType) {
+            "tank" -> db.rawQuery("SELECT id FROM tanks WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), stationId.toString())).use { it.moveToFirst() }
+            "pump" -> db.rawQuery("SELECT id FROM pumps WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), stationId.toString())).use { it.moveToFirst() }
+            "nozzle" -> db.rawQuery("SELECT pn.id FROM pump_nozzles pn JOIN pumps p ON p.id=pn.pump_id WHERE pn.id=? AND p.station_id=? AND p.is_deleted=0", arrayOf(assetId.toString(), stationId.toString())).use { it.moveToFirst() }
+            "generator", "building", "other" -> db.rawQuery("SELECT id FROM fixed_assets WHERE id=? AND station_id=? AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), stationId.toString())).use { it.moveToFirst() }
+            else -> false
+        }
+        require(valid) { "الأصل المحدد غير موجود أو لا يتبع المحطة الحالية أو لا يطابق نوع الأصل" }
+    }
+
     fun saveOperationalRecord(screenKey: String, input: JSONObject, actorId: Long = 0L): Long {
         if (screenKey == "tank_refills") return saveTankRefillRecord(input, input.optInt("station_id", 0), actorId)
         val spec = operationalSpec(screenKey) ?: error("مسار الشاشة غير مسجل: $screenKey")
@@ -24231,6 +24275,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         if (screenKey == "attendance") validateAttendanceRecord(data)
         if (screenKey == "employees") validateEmployeeRecord(data)
         requireOperationalData(spec, data)
+        if (screenKey == "maintenance_schedule") requireMaintenanceScheduleAssetInStation(readableDatabase, data)
         validateFleetRecord(screenKey, data)
         if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests", "calibration_records")) validateModule006Record(screenKey, data)
         dbLock.lock()
@@ -24298,6 +24343,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
         if (screenKey == "attendance") validateAttendanceRecord(data, id)
         if (screenKey == "employees") validateEmployeeRecord(data)
+        if (screenKey == "maintenance_schedule") requireMaintenanceScheduleAssetInStation(readableDatabase, data)
         validateFleetRecord(screenKey, data)
         if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests", "calibration_records")) validateModule006Record(screenKey, data)
         dbLock.lock()
@@ -24355,6 +24401,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val whereArgs = if (directScope) arrayOf(id.toString(), stationId.toString()) else arrayOf(id.toString())
             val rows = writableDatabase.update(spec.table, values, where, whereArgs)
             if (rows > 0) {
+                if (screenKey == "maintenance_requests" && data.optString("status").equals("completed", true)) {
+                    val completedAt = writableDatabase.rawQuery(
+                        "SELECT asset_type, asset_id, station_id, completed_at FROM maintenance_requests WHERE id=? AND station_id=? AND is_deleted=0",
+                        arrayOf(id.toString(), stationId.toString())
+                    ).use { c ->
+                        require(c.moveToFirst()) { "طلب الصيانة غير موجود ضمن المحطة" }
+                        arrayOf(c.getString(0), c.getLong(1).toString(), c.getInt(2).toString(), c.getString(3) ?: getCurrentDateTime())
+                    }
+                    writableDatabase.execSQL(
+                        """UPDATE maintenance_schedule
+                           SET last_performed_at=?, last_request_id=?, updated_at=?
+                           WHERE station_id=? AND asset_type=? AND asset_id=? AND is_active=1""".trimIndent(),
+                        arrayOf(completedAt[3], id, getCurrentDateTime(), completedAt[2], completedAt[0], completedAt[1])
+                    )
+                }
                 if (screenKey == "vehicle_trips") {
                     writableDatabase.execSQL("UPDATE vehicle_locations SET trip_id=? WHERE vehicle_id=? AND trip_id IS NULL AND date(location_time)=date(?)", arrayOf(id, data.optLong("vehicle_id"), data.optString("trip_date")))
                 }

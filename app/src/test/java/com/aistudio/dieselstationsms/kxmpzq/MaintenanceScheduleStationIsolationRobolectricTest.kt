@@ -76,6 +76,35 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     }
 
     @Test
+    fun `schedule lifecycle columns are additive and new schedules use station business date`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+        val stationId = db.rawQuery("SELECT COALESCE(MAX(id), 0) + 1200 FROM stations", null).use { cursor ->
+            check(cursor.moveToFirst())
+            cursor.getInt(0)
+        }
+        insertStation(db, stationId, "TEST-MSCH-LIFE-$stationId", "محطة دورة الصيانة")
+        val userId = insertUser(db, "schedule-lifecycle-$stationId", roleId, stationId)
+        val id = helper.saveOperationalRecord("maintenance_schedule", schedulePayload("دورة صيانة", stationId), userId)
+        db.rawQuery(
+            "SELECT start_date, last_performed_at, last_request_id FROM maintenance_schedule WHERE id=? AND station_id=?",
+            arrayOf(id.toString(), stationId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue("new schedule must have a server-generated start date", cursor.getString(0).matches(Regex("\\d{4}-\\d{2}-\\d{2}")))
+            assertEquals(null, cursor.getString(1))
+            assertEquals(0L, cursor.getLong(2))
+        }
+        val columns = db.rawQuery("PRAGMA table_info(maintenance_schedule)", null).use { cursor ->
+            buildSet { while (cursor.moveToNext()) add(cursor.getString(1)) }
+        }
+        assertTrue(columns.containsAll(setOf("asset_id", "start_date", "last_performed_at", "last_request_id", "updated_at")))
+    }
+
+    @Test
     fun `v29 migration backfills legacy schedule only from a valid creator station`() {
         val db = helper.writableDatabase
         val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->

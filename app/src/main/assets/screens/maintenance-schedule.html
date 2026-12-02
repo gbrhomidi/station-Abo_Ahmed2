@@ -756,6 +756,8 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             {"label": "كود الجدولة", "key": "schedule_code", "type": "text", "required": true, "placeholder": ""},
             {"label": "اسم الجدولة", "key": "schedule_name", "type": "text", "required": true, "placeholder": ""},
             {"label": "نوع الأصل", "key": "asset_type", "type": "select", "required": true, "placeholder": ""},
+            {"label": "معرف الأصل داخل المحطة", "key": "asset_id", "type": "number", "required": false, "placeholder": "أدخل معرف الأصل المرتبط"},
+            {"label": "تاريخ بداية دورة الصيانة", "key": "start_date", "type": "date", "required": false, "placeholder": ""},
             {"label": "نوع التكرار", "key": "frequency_type", "type": "select", "required": true, "placeholder": ""},
             {"label": "قيمة التكرار", "key": "frequency_value", "type": "number", "required": false, "placeholder": ""},
             {"label": "يوم الأسبوع", "key": "day_of_week", "type": "text", "required": false, "placeholder": ""},
@@ -1067,36 +1069,36 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         const v = row.is_active;
         return v === 1 || v === true || v === '1' || String(v || '').toLowerCase() === 'active' || String(v || '') === 'نشطة';
     }
+    function parseBusinessDate(value) {
+        const match = String(value || '').trim().match(/^(\\d{4})-(\\d{2})-(\\d{2})/);
+        if (!match) return null;
+        const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+    function dateOnly(date) {
+        return [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
+    }
+    function addMonthsClamped(date, months, day) {
+        const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
+        const last = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
+        return new Date(first.getFullYear(), first.getMonth(), Math.min(day || date.getDate(), last));
+    }
     function nextDueDate(row) {
         const freq = String(row.frequency_type || '').toLowerCase();
         const interval = Math.max(1, Number(row.frequency_value) || 1);
-        const now = new Date();
-        const dateOnly = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
+        // The cycle starts at the server-recorded business date, then resets only
+        // when a linked maintenance request is actually completed.
+        const base = parseBusinessDate(row.last_performed_at || row.start_date);
+        if (!base || freq === 'meter_based') return null;
         try {
-            if (freq === 'daily') {
-                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + interval);
-                return dateOnly(d);
-            }
-            if (freq === 'weekly') {
-                const dow = String(row.day_of_week || '').toLowerCase();
-                const map = { saturday: 6, sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5 };
-                const d = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                let diff = map[dow] !== undefined ? (map[dow] - d.getDay() + 7) % 7 : 7;
-                if (diff === 0) diff = 7;
-                d.setDate(d.getDate() + diff + (interval - 1) * 7);
-                return dateOnly(d);
-            }
-            if (freq === 'monthly') {
-                const targetMonth = now.getMonth() + interval;
-                const first = new Date(now.getFullYear(), targetMonth, 1);
-                const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
-                return dateOnly(new Date(first.getFullYear(), first.getMonth(), Math.min(Number(row.day_of_month) || 1, lastDay)));
-            }
+            if (freq === 'daily') return dateOnly(new Date(base.getFullYear(), base.getMonth(), base.getDate() + interval));
+            if (freq === 'weekly') return dateOnly(new Date(base.getFullYear(), base.getMonth(), base.getDate() + interval * 7));
+            if (freq === 'monthly') return dateOnly(addMonthsClamped(base, interval, Number(row.day_of_month) || base.getDate()));
             if (freq === 'yearly') {
-                const targetYear = now.getFullYear() + interval;
-                const month = Math.min(12, Math.max(1, Number(row.month) || (now.getMonth() + 1)));
-                const lastDay = new Date(targetYear, month, 0).getDate();
-                return dateOnly(new Date(targetYear, month - 1, Math.min(Number(row.day_of_month) || 1, lastDay)));
+                const month = Math.min(12, Math.max(1, Number(row.month) || (base.getMonth()+1)));
+                const year = base.getFullYear() + interval;
+                const last = new Date(year, month, 0).getDate();
+                return dateOnly(new Date(year, month-1, Math.min(Number(row.day_of_month) || base.getDate(), last)));
             }
         } catch (_) { return null; }
         return null;
@@ -1104,8 +1106,10 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
     function daysUntilDue(row) {
         const due = nextDueDate(row);
         if (!due) return null;
-        try { return Math.round((new Date(due) - new Date()) / 86400000); }
-        catch (_) { return null; }
+        const todayDate = parseBusinessDate(typeof businessDayDate === 'function' ? businessDayDate() : '');
+        if (!todayDate) return null;
+        const dueDate = parseBusinessDate(due);
+        return dueDate ? Math.round((dueDate - todayDate) / 86400000) : null;
     }
     function dueBadge(row) {
         const days = daysUntilDue(row);
@@ -1150,6 +1154,9 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
             if (row.day_of_month) extraFields.push({ label: 'يوم الشهر', value: row.day_of_month });
             if (row.month) extraFields.push({ label: 'الشهر', value: MONTHS_AR[Number(row.month) - 1] || row.month });
             if (row.meter_trigger) extraFields.push({ label: 'حد العداد', value: row.meter_trigger, critical: true });
+            if (row.asset_id) extraFields.push({ label: 'معرف الأصل', value: row.asset_id });
+            if (row.last_performed_at) extraFields.push({ label: 'آخر تنفيذ فعلي', value: String(row.last_performed_at).slice(0,10) });
+            if (nextDueDate(row)) extraFields.push({ label: 'الموعد القادم', value: nextDueDate(row), critical: daysUntilDue(row) !== null && daysUntilDue(row) < 0 });
             const extraHtml = extraFields.slice(0, 4).map(f => `
                 <div class="card-extra-field">
                     <span class="label">${esc(f.label)}</span>
