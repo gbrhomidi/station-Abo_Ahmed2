@@ -223,6 +223,23 @@ class EmployeePaymentLedgerRobolectricTest {
         }
     }
 
+    @Test
+    fun payrollAccrualRejectsHeaderTotalsThatDoNotMatchImmutableEmployeeSnapshots() {
+        installPayrollAccounts(includeWithholding = true)
+        val payrollId = insertPayrollFixture()
+        database.execSQL("UPDATE payroll SET total_net_salary=total_net_salary+1 WHERE id=?", arrayOf(payrollId))
+
+        val failure = runCatching { helper.postPayrollAccrual(payrollId, stationId.toInt(), actorId) }.exceptionOrNull()
+
+        assertTrue("a mismatched payroll header must not be posted", failure != null)
+        assertEquals(0, scalar("SELECT COUNT(*) FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=?", payrollId, stationId))
+        database.rawQuery("SELECT status,COALESCE(journal_entry_id,0) FROM payroll WHERE id=?", arrayOf(payrollId.toString())).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals("calculated", c.getString(0))
+            assertEquals(0L, c.getLong(1))
+        }
+    }
+
     private fun installPayrollAccounts(includeWithholding: Boolean) {
         val expected = listOf("6110" to "expense", "6120" to "expense", "6140" to "expense", "6150" to "expense", "2210" to "liability", "1241" to "asset") + if (includeWithholding) listOf("2620" to "liability") else emptyList()
         expected.forEach { (code, type) ->

@@ -16589,9 +16589,11 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             db.beginTransaction()
             try {
                 var code=""; var periodEnd=""; var status=""; var linkedId=0L
-                db.rawQuery("SELECT payroll_code,period_end,status,COALESCE(journal_entry_id,0) FROM payroll WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
+                var headerEmployees=0; var headerBasic=0.0; var headerAllowances=0.0; var headerDeductions=0.0; var headerNet=0.0
+                db.rawQuery("SELECT payroll_code,period_end,status,COALESCE(journal_entry_id,0),total_employees,total_basic_salary,total_allowances,total_deductions,total_net_salary FROM payroll WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
                     require(c.moveToFirst()) { "مسيرة الرواتب غير موجودة ضمن المحطة" }
                     code=c.getString(0).orEmpty(); periodEnd=c.getString(1).orEmpty(); status=c.getString(2).orEmpty(); linkedId=c.getLong(3)
+                    headerEmployees=c.getInt(4); headerBasic=financialMoney(c.getDouble(5)); headerAllowances=financialMoney(c.getDouble(6)); headerDeductions=financialMoney(c.getDouble(7)); headerNet=financialMoney(c.getDouble(8))
                 }
                 val existing=db.rawQuery("SELECT id FROM journal_entries WHERE reference_type='payroll' AND reference_id=? AND station_id=? AND status='posted' AND is_deleted=0",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c -> if(c.moveToFirst()) c.getLong(0) else 0L }
                 if(existing>0) {
@@ -16601,22 +16603,33 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 }
                 require(linkedId==0L) { "المسيرة مرتبطة بقيد مفقود؛ يلزم فحص السجل" }
                 require(status in setOf("calculated","approved")) { "لا يمكن ترحيل مسيرة بهذه الحالة: $status" }
+                val allItemCount=db.rawQuery("SELECT COUNT(*) FROM payroll_items WHERE payroll_id=?",arrayOf(payrollId.toString())).use { if(it.moveToFirst()) it.getInt(0) else 0 }
+                val invalidEmployeeCount=db.rawQuery("SELECT COUNT(*) FROM payroll_items pi LEFT JOIN employees e ON e.id=pi.employee_id WHERE pi.payroll_id=? AND (e.id IS NULL OR e.station_id<>?)",arrayOf(payrollId.toString(),stationScopeId.toString())).use { if(it.moveToFirst()) it.getInt(0) else 0 }
+                require(allItemCount>0 && allItemCount==headerEmployees && invalidEmployeeCount==0) { "عدد بنود المسيرة أو ارتباط الموظفين لا يطابق نطاق المحطة؛ أُلغي الترحيل" }
                 val sums=mutableMapOf<String,Double>()
                 fun sum(key:String,value:Double) { val v=financialMoney(value); require(v>=0) { "مكون راتب سالب غير صالح" }; sums[key]=financialMoney((sums[key]?:0.0)+v) }
                 var itemCount=0
+                var snapshotBasic=0.0; var snapshotAllowances=0.0; var snapshotDeductions=0.0; var snapshotNet=0.0
                 db.rawQuery("""SELECT pi.basic_salary,pi.housing_allowance,pi.transport_allowance,pi.food_allowance,pi.overtime_pay,pi.bonus,pi.other_earnings,pi.total_earnings,pi.absence_deduction,pi.late_deduction,pi.insurance,pi.tax,pi.loan_deduction,pi.other_deductions,pi.total_deductions,pi.net_salary FROM payroll_items pi JOIN employees e ON e.id=pi.employee_id WHERE pi.payroll_id=? AND e.station_id=? ORDER BY pi.id""",arrayOf(payrollId.toString(),stationScopeId.toString())).use { c ->
                     while(c.moveToNext()) {
                         itemCount++
                         val earningParts=(0..6).map { financialMoney(c.getDouble(it)) }
                         val earnings=financialMoney(c.getDouble(7)); val deductions=(8..13).map { financialMoney(c.getDouble(it)) }
                         val totalDeductions=financialMoney(c.getDouble(14)); val net=financialMoney(c.getDouble(15))
+                        snapshotBasic=financialMoney(snapshotBasic+earningParts[0])
+                        snapshotAllowances=financialMoney(snapshotAllowances+earningParts[1]+earningParts[2]+earningParts[3]+earningParts[6])
+                        snapshotDeductions=financialMoney(snapshotDeductions+totalDeductions)
+                        snapshotNet=financialMoney(snapshotNet+net)
                         require(earningParts.sumOf{it}.let(::financialMoney)==earnings) { "تفاصيل الأرباح لا تطابق إجمالي الموظف" }
                         require(deductions.sumOf{it}.let(::financialMoney)==totalDeductions && financialMoney(earnings-totalDeductions)==net) { "تفاصيل الخصومات أو صافي الموظف غير متوازنة" }
                         sum("salary",earningParts[0]+earningParts[4]); sum("allowance",earningParts[1]+earningParts[2]+earningParts[3]+earningParts[6]); sum("bonus",earningParts[5])
                         sum("wage_reduction",deductions[0]+deductions[1]); sum("withholding",deductions[2]+deductions[3]+deductions[5]); sum("loan",deductions[4]); sum("net",net)
                     }
                 }
-                require(itemCount>0) { "لا تحتوي المسيرة على بنود رواتب صالحة" }
+                require(itemCount>0 && itemCount==allItemCount) { "توجد بنود رواتب غير صالحة أو خارج نطاق المحطة" }
+                require(snapshotBasic==headerBasic && snapshotAllowances==headerAllowances && snapshotDeductions==headerDeductions && snapshotNet==headerNet) {
+                    "إجماليات رأس المسيرة لا تطابق لقطة بنود الموظفين؛ أُلغي الترحيل"
+                }
                 val debit=financialMoney((sums["salary"]?:0.0)+(sums["allowance"]?:0.0)+(sums["bonus"]?:0.0))
                 val credit=financialMoney((sums["net"]?:0.0)+(sums["wage_reduction"]?:0.0)+(sums["withholding"]?:0.0)+(sums["loan"]?:0.0))
                 require(debit>0 && debit==credit) { "إجمالي مسيرة الرواتب غير متوازن؛ لم يُرحل القيد" }
