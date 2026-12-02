@@ -17061,9 +17061,20 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     require(restored == 1) { "تعذرت إعادة خصم الرواتب إلى قيم المسيرة الأصلية" }
                     db.execSQL("UPDATE payroll SET total_net_salary=total_net_salary+?,total_deductions=MAX(0,total_deductions-?),status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(amount, amount, getCurrentDateTime(), payrollId, stationScopeId))
                 }
+                val reversalReason = reason.trim()
+                require(reversalReason.isNotBlank()) { "سبب عكس دفعة الموظف إلزامي" }
+                val reversedAt = getCurrentDateTime()
                 require(db.update("employee_payments", ContentValues().apply {
-                    put("status", "reversed"); put("notes", reason.trim()); put("updated_by", actorId); put("updated_at", getCurrentDateTime())
-                }, "id=? AND station_id=? AND is_deleted=0 AND status IN ('completed','paid')", arrayOf(id.toString(), stationScopeId.toString())) == 1) { "تم عكس الدفعة مسبقاً أو تغيرت حالتها" }
+                    put("status", "reversed")
+                    put("notes", reversalReason)
+                    put("reversal_reason", reversalReason)
+                    put("reversed_at", reversedAt)
+                    put("reversed_by", actorId)
+                    put("updated_by", actorId)
+                    put("updated_at", reversedAt)
+                }, "id=? AND station_id=? AND is_deleted=0 AND status IN ('completed','paid') AND reversed_at IS NULL", arrayOf(id.toString(), stationScopeId.toString())) == 1) {
+                    "تم عكس الدفعة مسبقاً أو تغيرت حالتها"
+                }
                 db.setTransactionSuccessful()
                 1
             } finally { db.endTransaction() }
