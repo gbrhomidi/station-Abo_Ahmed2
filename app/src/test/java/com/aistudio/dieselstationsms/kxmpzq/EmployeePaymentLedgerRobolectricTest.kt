@@ -114,6 +114,101 @@ class EmployeePaymentLedgerRobolectricTest {
     }
 
     @Test
+    fun pendingPaymentUpdatePersistsEditableFieldsAndPayrollRelationship() {
+        val secondEmployeeId = database.insertOrThrow("employees", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("employee_code", "EMP-" + UUID.randomUUID().toString().take(8))
+            put("full_name", "Second Payment Employee")
+            put("full_name_ar", "موظف ثان")
+            put("job_title", "Tester")
+            put("hire_date", "2026-01-01")
+            put("station_id", stationId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        val paymentId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("amount", 100.0); put("type", "bonus")
+            put("status", "pending"); put("reference", "EDIT-" + UUID.randomUUID())
+        }, stationId.toInt(), actorId)
+
+        val newReference = "EDITED-" + UUID.randomUUID()
+        assertEquals(1, helper.updateEmployeePayment(paymentId, JSONObject().apply {
+            put("employee_id", secondEmployeeId); put("amount", 234.56); put("payment_type", "allowance")
+            put("reference", newReference); put("description", "updated description")
+            put("payment_date", "2026-11-29"); put("period_from", "2026-11-01"); put("period_to", "2026-11-30")
+            put("notes", "updated notes"); put("operator", actorId.toString()); put("status", "under_review")
+        }, stationId.toInt(), actorId))
+
+        database.rawQuery(
+            "SELECT employee_id,amount,type,reference,description,date,period_from,period_to,notes,status FROM employee_payments WHERE id=? AND station_id=?",
+            arrayOf(paymentId.toString(), stationId.toString())
+        ).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(secondEmployeeId, c.getLong(0))
+            assertEquals(234.56, c.getDouble(1), 0.001)
+            assertEquals("allowance", c.getString(2))
+            assertEquals(newReference, c.getString(3))
+            assertEquals("updated description", c.getString(4))
+            assertEquals("2026-11-29", c.getString(5))
+            assertEquals("2026-11-01", c.getString(6))
+            assertEquals("2026-11-30", c.getString(7))
+            assertEquals("updated notes", c.getString(8))
+            assertEquals("under_review", c.getString(9))
+        }
+
+        val payrollId = insertPayrollFixture()
+        assertEquals(1, helper.updateEmployeePayment(paymentId, JSONObject().apply {
+            put("employee_id", employeeId); put("amount", 250.0); put("type", "salary")
+            put("payroll_id", payrollId); put("reference", "PAYROLL-EDIT-" + UUID.randomUUID())
+            put("date", "2026-11-30"); put("status", "pending")
+        }, stationId.toInt(), actorId))
+        database.rawQuery("SELECT employee_id,amount,type,payroll_id,date,status FROM employee_payments WHERE id=?", arrayOf(paymentId.toString())).use { c ->
+            assertTrue(c.moveToFirst())
+            assertEquals(employeeId, c.getLong(0)); assertEquals(250.0, c.getDouble(1), 0.001)
+            assertEquals("salary", c.getString(2)); assertEquals(payrollId, c.getLong(3))
+            assertEquals("2026-11-30", c.getString(4)); assertEquals("pending", c.getString(5))
+        }
+        assertEquals(0, scalar("SELECT COUNT(*) FROM journal_entries WHERE reference_type='employee_payment' AND reference_id=?", paymentId))
+    }
+
+    @Test
+    fun employeePaymentReversalCreatesLinkedReversalPaymentAndJournalAtomically() {
+        installPayrollAccounts(includeWithholding = true)
+        val cashBoxId = database.insertOrThrow("cash_boxes", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("box_code", "PAY-CASH-" + UUID.randomUUID().toString().take(6))
+            put("box_name", "Payroll Cash"); put("station_id", stationId); put("opening_balance", 1000.0)
+            put("current_balance", 1000.0); put("status", "active"); put("is_deleted", 0)
+        })
+        database.insertOrThrow("accounts", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("account_code", "PAY-CASH-" + UUID.randomUUID().toString().take(6))
+            put("account_name", "Payroll cash settlement"); put("account_name_ar", "صندوق الرواتب")
+            put("level", 5); put("account_type", "asset"); put("normal_balance", "debit")
+            put("cash_box_id", cashBoxId); put("is_cash_account", 1); put("is_active", 1); put("is_deleted", 0)
+        })
+        val paymentId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("amount", 125.0); put("type", "bonus")
+            put("status", "completed"); put("reference", "REVERSAL-ORIG-" + UUID.randomUUID())
+            put("cash_box_id", cashBoxId)
+        }, stationId.toInt(), actorId)
+
+        assertEquals(875.0, scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId), 0.001)
+        assertEquals(1, helper.reverseEmployeePaymentRecord(paymentId, stationId.toInt(), actorId, "اختبار عكس مضبوط"))
+        val linkedReversalId = scalar("SELECT reversed_payment_id FROM employee_payments WHERE id=?", paymentId).toLong()
+        assertTrue(linkedReversalId > 0L)
+        val reversalJournalId = scalar("SELECT journal_entry_id FROM employee_payments WHERE id=?", linkedReversalId).toLong()
+        assertTrue(reversalJournalId > 0L)
+        assertEquals(125.0, scalarDouble("SELECT amount FROM employee_payments WHERE id=?", linkedReversalId), 0.001)
+        assertEquals("reversed", scalarString("SELECT status FROM employee_payments WHERE id=?", linkedReversalId))
+        assertEquals("reversed", scalarString("SELECT status FROM employee_payments WHERE id=?", paymentId))
+        assertEquals(reversalJournalId, scalar("SELECT reversed_entry_id FROM journal_entries WHERE id=(SELECT journal_entry_id FROM employee_payments WHERE id=?)", paymentId).toLong())
+        assertEquals(1, scalar("SELECT COUNT(*) FROM cash_movements WHERE reference_type='employee_payment_reversal' AND reference_id=?", linkedReversalId))
+        assertEquals(1000.0, scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId), 0.001)
+        assertEquals(1L, (helper.getEmployeePaymentSummary(stationScopeId = stationId.toInt())["total_count"] as Number).toLong())
+        assertTrue(runCatching { helper.reverseEmployeePaymentRecord(paymentId, stationId.toInt(), actorId, "عكس مكرر") }.isFailure)
+        assertEquals(1, scalar("SELECT COUNT(*) FROM employee_payments WHERE id=? AND status='reversed'", linkedReversalId))
+    }
+
+    @Test
     fun pendingPaymentCannotBeMarkedPaidWithoutAtomicSettlement() {
         val reference = "SETTLE-GUARD-${UUID.randomUUID()}"
         val id = helper.insertEmployeePayment(JSONObject().apply {
@@ -239,6 +334,12 @@ class EmployeePaymentLedgerRobolectricTest {
             assertEquals(0L, c.getLong(1))
         }
     }
+
+    private fun scalarDouble(sql: String, vararg values: Long): Double =
+        database.rawQuery(sql, values.map(Long::toString).toTypedArray()).use { c -> check(c.moveToFirst()); c.getDouble(0) }
+
+    private fun scalarString(sql: String, vararg values: Long): String =
+        database.rawQuery(sql, values.map(Long::toString).toTypedArray()).use { c -> check(c.moveToFirst()); c.getString(0) }
 
     private fun installPayrollAccounts(includeWithholding: Boolean) {
         val expected = listOf("6110" to "expense", "6120" to "expense", "6140" to "expense", "6150" to "expense", "2210" to "liability", "1241" to "asset") + if (includeWithholding) listOf("2620" to "liability") else emptyList()
