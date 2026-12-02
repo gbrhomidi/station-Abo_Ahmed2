@@ -32079,13 +32079,16 @@ private fun postSalesReversalJournal(
         }
     }
 
-    fun getAssetMaintenanceHistory(assetType: String, assetId: Int, limit: Int = 20): JSONArray {
+    fun getAssetMaintenanceHistory(assetType: String, assetId: Int, stationScopeId: Int, limit: Int = 20): JSONArray {
+        require(assetType.isNotBlank() && assetId > 0 && stationScopeId > 0) { "نطاق الأصل والمحطة مطلوب لسجل الصيانة" }
         dbLock.lock()
         return try {
             val db = readableDatabase
             db.rawQuery(
-                "SELECT * FROM maintenance_requests WHERE asset_type = ? AND asset_id = ? AND is_deleted = 0 ORDER BY created_at DESC LIMIT ?",
-                arrayOf(assetType, assetId.toString(), limit.toString())
+                """SELECT * FROM maintenance_requests
+                   WHERE station_id=? AND asset_type=? AND asset_id=? AND is_deleted=0
+                   ORDER BY COALESCE(completed_at, scheduled_date, created_at) DESC, id DESC LIMIT ?""",
+                arrayOf(stationScopeId.toString(), assetType.trim().lowercase(Locale.ROOT), assetId.toString(), limit.coerceIn(1, 100).toString())
             ).use { cursor -> cursorToJsonArray(cursor) }
         } finally {
             dbLock.unlock()

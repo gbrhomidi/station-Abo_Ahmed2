@@ -157,6 +157,23 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     }
 
     @Test
+    fun `legacy asset maintenance history cannot read another station records`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { c -> check(c.moveToFirst()); c.getLong(0) }
+        val stationA = db.rawQuery("SELECT COALESCE(MAX(id),0)+1400 FROM stations", null).use { c -> check(c.moveToFirst()); c.getInt(0) }
+        val stationB = stationA + 1
+        insertStation(db, stationA, "TEST-HISTORY-A-" + stationA, "محطة سجل أ")
+        insertStation(db, stationB, "TEST-HISTORY-B-" + stationB, "محطة سجل ب")
+        val userA = insertUser(db, "history-scope-a-" + stationA, roleId, stationA)
+        val userB = insertUser(db, "history-scope-b-" + stationB, roleId, stationB)
+        insertMaintenanceRequest(db, "MRQ-HISTORY-B-" + stationB, "high", "open", userB, userB, null, "2026-12-03", 0.0, stationB)
+
+        assertEquals(0, helper.getAssetMaintenanceHistory("pump", 1, stationA, 20).length())
+        assertEquals(1, helper.getAssetMaintenanceHistory("pump", 1, stationB, 20).length())
+        assertTrue(userA > 0L)
+    }
+
+    @Test
     fun `maintenance request filters are applied by SQLite to rows and report counts`() {
         val db = helper.writableDatabase
         val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->

@@ -9144,7 +9144,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 if (assetType.isBlank() || assetId <= 0) {
                     return errorResponse("بيانات الأصل غير صحيحة")
                 }
-                val history = db.getAssetMaintenanceHistory(assetType, assetId, limit)
+                val stationScopeId = requireCurrentStationId(db, activity.currentUserId)
+                val history = db.getAssetMaintenanceHistory(assetType, assetId, stationScopeId, limit)
                 dataResponse(history)
             } catch (e: Exception) {
                 DebugLogger.logException("Maintenance", e)
