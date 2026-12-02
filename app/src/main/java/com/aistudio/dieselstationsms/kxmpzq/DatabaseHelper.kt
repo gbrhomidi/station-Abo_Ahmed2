@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 80
+        const val VERSION = 81
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -325,6 +325,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             SmsOutboxSchema.ensureSchema(db)
             ensureMaintenanceRequestQueryIndexes(db)
             ensureMaintenanceScheduleLifecycleSchema(db)
+            ensurePayrollMaintenanceIntegritySchema(db)
             db.setTransactionSuccessful()
             Log.d(TAG, "Database V$VERSION created successfully")
         } finally {
@@ -402,6 +403,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     77 -> { /* V77 -> V78: persist cognitive plan state for the message-list query. */ }
                     78 -> ensureMaintenanceRequestQueryIndexes(db)
                     79 -> ensureMaintenanceScheduleLifecycleSchema(db)
+                    80 -> ensurePayrollMaintenanceIntegritySchema(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -440,6 +442,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             SmsOutboxSchema.ensureSchema(db)
             ensureMaintenanceRequestQueryIndexes(db)
             ensureMaintenanceScheduleLifecycleSchema(db)
+            ensurePayrollMaintenanceIntegritySchema(db)
             ensureAuditLogsAppendOnly(db)
             db.setTransactionSuccessful()
         } finally {
@@ -6728,6 +6731,132 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 FOREIGN KEY (changed_by) REFERENCES users(id)
             )
         """)
+    }
+
+    /**
+     * V81 additive integrity guards. These are SQLite-enforced because bridge/UI checks
+     * alone cannot protect concurrent writers or direct bridge calls. Existing rows are
+     * preserved; invalid legacy rows remain queryable for review.
+     */
+    private fun ensurePayrollMaintenanceIntegritySchema(db: SQLiteDatabase) {
+        ensureColumn(db, "employee_payments", "reversed_payment_id", "INTEGER")
+        ensureColumn(db, "employee_payments", "reversal_reason", "TEXT")
+        ensureColumn(db, "employee_payments", "reversed_at", "TEXT")
+        ensureColumn(db, "employee_payments", "reversed_by", "INTEGER")
+        ensureColumn(db, "maintenance_history", "station_id", "INTEGER")
+        ensureColumn(db, "maintenance_history", "asset_id", "INTEGER")
+        db.execSQL("""
+            UPDATE maintenance_history
+            SET station_id = (SELECT station_id FROM maintenance_requests WHERE id = maintenance_history.maintenance_request_id),
+                asset_id = (SELECT asset_id FROM maintenance_requests WHERE id = maintenance_history.maintenance_request_id)
+            WHERE station_id IS NULL OR asset_id IS NULL
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_employee_payments_reference_scope ON employee_payments(station_id, reference, is_deleted)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_payroll_period_scope ON payroll(station_id, period_start, period_end, is_deleted)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_maintenance_history_scope ON maintenance_history(station_id, asset_id, maintenance_request_id, id)")
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_employee_payments_reference_unique_insert
+            BEFORE INSERT ON employee_payments
+            WHEN NEW.is_deleted = 0 AND TRIM(COALESCE(NEW.reference, '')) <> ''
+             AND EXISTS (SELECT 1 FROM employee_payments p WHERE p.station_id = NEW.station_id
+                        AND p.reference = NEW.reference AND p.is_deleted = 0)
+            BEGIN SELECT RAISE(ABORT, 'مرجع دفعة الموظف مستخدم مسبقاً ضمن المحطة'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_employee_payments_reference_unique_update
+            BEFORE UPDATE OF station_id, reference, is_deleted ON employee_payments
+            WHEN NEW.is_deleted = 0 AND TRIM(COALESCE(NEW.reference, '')) <> ''
+             AND EXISTS (SELECT 1 FROM employee_payments p WHERE p.station_id = NEW.station_id
+                        AND p.reference = NEW.reference AND p.is_deleted = 0 AND p.id <> OLD.id)
+            BEGIN SELECT RAISE(ABORT, 'مرجع دفعة الموظف مستخدم مسبقاً ضمن المحطة'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_period_unique_insert
+            BEFORE INSERT ON payroll
+            WHEN NEW.is_deleted = 0 AND EXISTS (SELECT 1 FROM payroll p WHERE p.station_id = NEW.station_id
+                 AND p.period_start = NEW.period_start AND p.period_end = NEW.period_end AND p.is_deleted = 0)
+            BEGIN SELECT RAISE(ABORT, 'توجد مسيرة رواتب للفترة نفسها ضمن المحطة'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_period_unique_update
+            BEFORE UPDATE OF station_id, period_start, period_end, is_deleted ON payroll
+            WHEN NEW.is_deleted = 0 AND EXISTS (SELECT 1 FROM payroll p WHERE p.station_id = NEW.station_id
+                 AND p.period_start = NEW.period_start AND p.period_end = NEW.period_end AND p.is_deleted = 0 AND p.id <> OLD.id)
+            BEGIN SELECT RAISE(ABORT, 'توجد مسيرة رواتب للفترة نفسها ضمن المحطة'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_history_no_update
+            BEFORE UPDATE ON maintenance_history BEGIN SELECT RAISE(ABORT, 'سجل الصيانة التاريخي غير قابل للتعديل'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_history_no_delete
+            BEFORE DELETE ON maintenance_history BEGIN SELECT RAISE(ABORT, 'سجل الصيانة التاريخي غير قابل للحذف'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_schedule_duplicate_cycle
+            BEFORE INSERT ON maintenance_schedule
+            WHEN NEW.is_active = 1 AND NEW.asset_id IS NOT NULL AND NEW.asset_id > 0
+             AND EXISTS (SELECT 1 FROM maintenance_schedule s
+                         WHERE s.is_active = 1 AND s.station_id = NEW.station_id
+                           AND s.asset_type = NEW.asset_type AND s.asset_id = NEW.asset_id
+                           AND s.frequency_type = NEW.frequency_type
+                           AND COALESCE(s.frequency_value,0) = COALESCE(NEW.frequency_value,0)
+                           AND COALESCE(s.start_date,'') = COALESCE(NEW.start_date,''))
+            BEGIN SELECT RAISE(ABORT, 'توجد جدولة نشطة مكررة للدورة والأصل نفسيهما'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_schedule_duplicate_cycle_update
+            BEFORE UPDATE OF station_id, asset_type, asset_id, frequency_type, frequency_value, start_date, is_active ON maintenance_schedule
+            WHEN NEW.is_active = 1 AND NEW.asset_id IS NOT NULL AND NEW.asset_id > 0
+             AND EXISTS (SELECT 1 FROM maintenance_schedule s
+                         WHERE s.is_active = 1 AND s.station_id = NEW.station_id
+                           AND s.asset_type = NEW.asset_type AND s.asset_id = NEW.asset_id
+                           AND s.frequency_type = NEW.frequency_type
+                           AND COALESCE(s.frequency_value,0) = COALESCE(NEW.frequency_value,0)
+                           AND COALESCE(s.start_date,'') = COALESCE(NEW.start_date,'') AND s.id <> OLD.id)
+            BEGIN SELECT RAISE(ABORT, 'توجد جدولة نشطة مكررة للدورة والأصل نفسيهما'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_request_status_transition
+            BEFORE UPDATE OF status ON maintenance_requests
+            WHEN NOT (
+                (OLD.status = NEW.status) OR
+                (OLD.status IN ('open','pending') AND NEW.status IN ('assigned','approved','cancelled','canceled')) OR
+                (OLD.status = 'assigned' AND NEW.status IN ('approved','in_progress','cancelled','canceled')) OR
+                (OLD.status = 'approved' AND NEW.status IN ('in_progress','cancelled','canceled')) OR
+                (OLD.status = 'in_progress' AND NEW.status IN ('completed','cancelled','canceled')) OR
+                (OLD.status IN ('completed','resolved') AND NEW.status = 'closed') OR
+                (OLD.status = 'completed' AND NEW.status = 'resolved')
+            )
+            BEGIN SELECT RAISE(ABORT, 'انتقال حالة طلب الصيانة غير مسموح'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_maintenance_request_completion_evidence
+            BEFORE UPDATE OF status ON maintenance_requests
+            WHEN NEW.status IN ('completed','resolved') AND
+                 (COALESCE(NEW.actual_duration, 0) <= 0 OR TRIM(COALESCE(NEW.resolution, '')) = '')
+            BEGIN SELECT RAISE(ABORT, 'لا يمكن إكمال طلب الصيانة دون دليل تنفيذ فعلي'); END
+        """.trimIndent())
+    }
+
+    private fun requireMaintenanceUserInStation(db: SQLiteDatabase, userId: Long, stationId: Int, field: String) {
+        require(userId > 0L) { "مرجع المستخدم $field مطلوب" }
+        db.rawQuery(
+            "SELECT 1 FROM users WHERE id=? AND station_id=? AND status='active' AND is_deleted=0 LIMIT 1",
+            arrayOf(userId.toString(), stationId.toString())
+        ).use { cursor -> require(cursor.moveToFirst()) { "المستخدم $field غير نشط أو خارج نطاق المحطة" } }
+    }
+
+    private fun requireMaintenanceReferences(db: SQLiteDatabase, data: JSONObject, stationId: Int, actorId: Long) {
+        require(stationId > 0) { "معرف المحطة مطلوب لطلب الصيانة" }
+        requireMaintenanceUserInStation(db, actorId, stationId, "المنفّذ")
+        val reportedBy = data.optLong("reported_by", actorId)
+        require(reportedBy == actorId) { "لا يمكن انتحال هوية المبلّغ" }
+        listOf("reported_by" to reportedBy, "assigned_to" to data.optLong("assigned_to", 0L),
+            "approved_by" to data.optLong("approved_by", 0L), "created_by" to data.optLong("created_by", actorId),
+            "updated_by" to data.optLong("updated_by", actorId), "performed_by" to data.optLong("performed_by", 0L))
+            .filter { it.second > 0L }
+            .forEach { (field, id) -> requireMaintenanceUserInStation(db, id, stationId, field) }
     }
 
     /** Make the central audit trail append-only; corrective actions must be new events. */
@@ -24254,7 +24383,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
 
     private fun requireMaintenanceScheduleAssetInStation(db: SQLiteDatabase, data: JSONObject) {
         val assetId = data.optLong("asset_id", 0L)
-        if (assetId <= 0L) return // Retain compatibility for legacy, not-yet-linked schedules.
+        if (assetId <= 0L) {
+            require(data.optBoolean("exceptional_unlinked", false) && data.optString("exception_reason").trim().isNotBlank()) {
+                "لا يمكن إنشاء جدولة تشغيلية دون أصل؛ يجب اعتماد الاستثناء وذكر سببه"
+            }
+            return
+        }
         val stationId = data.optInt("station_id", 0)
         require(stationId > 0) { "معرف المحطة مطلوب لربط الأصل بجدول الصيانة" }
         val assetType = data.optString("asset_type", "").trim().lowercase(Locale.ROOT)
@@ -24293,6 +24427,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             }
             val writeDb = writableDatabase
             val stationId = data.optInt("station_id", 0)
+            if (screenKey == "maintenance_requests") requireMaintenanceReferences(writeDb, data, stationId, actorId)
             if (screenKey == "deliveries") requireDeliveryRelationsInStation(writableDatabase, data, stationId)
             if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests")) require(stationId > 0) { "معرف المحطة مطلوب لهذا المسار" }
             if (screenKey in setOf("vehicles", "drivers", "vehicle_locations", "vehicle_trips", "vehicle_expenses", "vehicle_maintenance", "vehicle_insurance")) {
@@ -24367,6 +24502,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             for (key in spec.columns) if (data.has(key) && key != "created_by") putOperationalValue(values, key, data.opt(key))
             if (spec.hasUpdatedAt) values.put("updated_at", getCurrentDateTime())
             val stationId = data.optInt("station_id", 0)
+            if (screenKey == "maintenance_requests") requireMaintenanceReferences(writableDatabase, data, stationId, actorId)
             if (screenKey == "deliveries") requireDeliveryRelationsInStation(writableDatabase, data, stationId)
             if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests")) require(stationId > 0) { "معرف المحطة مطلوب لهذا المسار" }
             val fleetScope = if (stationId > 0) fleetStationPredicate(screenKey, stationId) else null
@@ -24503,6 +24639,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         dbLock.lock()
         return try {
             val db = writableDatabase
+            if (screenKey == "maintenance_requests") {
+                requireMaintenanceUserInStation(db, actorId, stationId ?: 0, "المنفّذ")
+            }
             if (screenKey == "payroll") {
                 val posted = db.rawQuery("SELECT COALESCE(journal_entry_id,0) FROM payroll WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(id.toString(), (stationId ?: 0).toString())).use { c -> c.moveToFirst() && c.getLong(0) > 0L }
                 require(!posted) { "لا يمكن حذف مسيرة رُحّل استحقاقها؛ يلزم عكس القيد أولاً" }
@@ -35697,14 +35836,18 @@ private fun postSalesReversalJournal(
             val assetId = payload.optLong("asset_id", 0)
             require(assetId > 0) { "يجب تحديد الأصل" }
 
-            // Verify asset belongs to station
+            requireMaintenanceUserInStation(db, userId, stationId, "المبلّغ")
+            // Verify asset belongs to station and is operational.
             var valid = false
-            db.rawQuery("SELECT id FROM fixed_assets WHERE id = ? AND station_id = ?", arrayOf(assetId.toString(), stationId.toString())).use {
+            db.rawQuery("SELECT id FROM fixed_assets WHERE id = ? AND station_id = ? AND status <> 'disposed' AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), stationId.toString())).use {
                 if (it.moveToFirst()) valid = true
             }
-            require(valid) { "الأصل غير موجود أو لا ينتمي لهذه المحطة" }
+            require(valid) { "الأصل غير موجود أو غير نشط أو لا ينتمي لهذه المحطة" }
 
             val cv = ContentValues().apply {
+                put("station_id", stationId)
+                put("created_by", userId)
+                put("updated_by", userId)
                 put("uuid", UUID.randomUUID().toString())
                 put("request_code", "MNT-" + System.currentTimeMillis())
                 put("asset_type", payload.optString("asset_type", "fixed_asset"))
@@ -35724,14 +35867,17 @@ private fun postSalesReversalJournal(
         dbLock.lock()
         try {
             val db = writableDatabase
-            // Verify ownership via join
+            requireMaintenanceUserInStation(db, userId, stationId, "المنفّذ")
+            // Verify ownership via the request's persisted station, never a UI-provided station.
             var valid = false
-            db.rawQuery("SELECT m.id FROM maintenance_requests m INNER JOIN fixed_assets a ON m.asset_id = a.id WHERE m.id = ? AND a.station_id = ?", arrayOf(requestId.toString(), stationId.toString())).use {
+            db.rawQuery("SELECT id FROM maintenance_requests WHERE id = ? AND station_id = ? AND is_deleted=0", arrayOf(requestId.toString(), stationId.toString())).use {
                 if (it.moveToFirst()) valid = true
             }
             require(valid) { "الطلب غير موجود أو لا تملك صلاحية تعديله" }
 
             val cv = ContentValues().apply {
+                put("updated_by", userId)
+                put("updated_at", getCurrentDateTime())
                 if(payload.has("title")) put("title", payload.optString("title"))
                 if(payload.has("description")) put("description", payload.optString("description"))
                 if(payload.has("priority")) put("priority", payload.optString("priority"))
@@ -35750,24 +35896,33 @@ private fun postSalesReversalJournal(
                 val reqId = payload.optLong("id", 0)
                 require(reqId > 0) { "معرف الطلب مطلوب" }
 
-                // Verify ownership
+                requireMaintenanceUserInStation(db, userId, stationId, "المنفّذ")
                 var valid = false
-                db.rawQuery("SELECT m.id FROM maintenance_requests m INNER JOIN fixed_assets a ON m.asset_id = a.id WHERE m.id = ? AND a.station_id = ?", arrayOf(reqId.toString(), stationId.toString())).use {
+                db.rawQuery("SELECT id FROM maintenance_requests WHERE id = ? AND station_id = ? AND is_deleted=0 AND status NOT IN ('completed','closed','cancelled','canceled')", arrayOf(reqId.toString(), stationId.toString())).use {
                     if (it.moveToFirst()) valid = true
                 }
-                require(valid) { "الطلب غير موجود أو لا تملك صلاحية إكماله" }
+                require(valid) { "الطلب غير موجود أو حالته لا تسمح بالإكمال" }
+                val resolution = payload.optString("resolution", payload.optString("notes", "")).trim()
+                require(resolution.isNotBlank()) { "وصف الحل الفعلي مطلوب قبل إكمال طلب الصيانة" }
+                val actualDuration = payload.optInt("actual_duration", 0)
+                require(actualDuration > 0) { "المدة الفعلية مطلوبة قبل إكمال طلب الصيانة" }
 
-                // Update request
                 val cv = ContentValues().apply {
                     put("status", "completed")
                     put("completed_at", getCurrentDateTime())
+                    put("actual_duration", actualDuration)
+                    put("resolution", resolution)
+                    put("updated_by", userId)
+                    put("updated_at", getCurrentDateTime())
                 }
-                db.update("maintenance_requests", cv, "id = ?", arrayOf(reqId.toString()))
+                require(db.update("maintenance_requests", cv, "id = ? AND station_id = ? AND is_deleted=0", arrayOf(reqId.toString(), stationId.toString())) == 1) { "تعذر حفظ إنجاز طلب الصيانة" }
 
                 // Add to history
                 val hcv = ContentValues().apply {
                     put("uuid", UUID.randomUUID().toString())
                     put("maintenance_request_id", reqId)
+                    put("station_id", stationId)
+                    put("asset_id", payload.optLong("asset_id", 0L))
                     put("event_type", "completion")
                     put("event_description", payload.optString("notes", "تم إكمال الصيانة"))
                     put("performed_by", userId)
