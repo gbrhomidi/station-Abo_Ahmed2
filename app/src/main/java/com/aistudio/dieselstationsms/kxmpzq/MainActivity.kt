@@ -9136,6 +9136,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun getAssetMaintenanceHistory(jsonData: String): String {
             DebugLogger.info("WebAppInterface", "getAssetMaintenanceHistory called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try {
                 val data = JSONObject(jsonData)
                 val assetType = data.optString("asset_type")
