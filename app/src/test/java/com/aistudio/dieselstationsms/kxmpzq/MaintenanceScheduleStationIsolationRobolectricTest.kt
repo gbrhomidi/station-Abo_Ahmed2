@@ -105,6 +105,30 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     }
 
     @Test
+    fun `completing a maintenance request atomically advances the matching station asset schedule once`() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { c -> check(c.moveToFirst()); c.getLong(0) }
+        val stationId = db.rawQuery("SELECT COALESCE(MAX(id),0)+1300 FROM stations", null).use { c -> check(c.moveToFirst()); c.getInt(0) }
+        insertStation(db, stationId, "TEST-MSCH-COMPLETE-$stationId", "محطة إنجاز الصيانة")
+        val userId = insertUser(db, "schedule-complete-$stationId", roleId, stationId)
+        val scheduleId = db.insertOrThrow("maintenance_schedule", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("schedule_code", "MS-COMPLETE-$stationId")
+            put("schedule_name", "صيانة مضخة دورية"); put("asset_type", "pump"); put("asset_id", 1)
+            put("frequency_type", "weekly"); put("frequency_value", 1); put("is_active", 1)
+            put("station_id", stationId); put("start_date", "2026-11-01"); put("created_by", userId)
+        })
+        val requestId = insertMaintenanceRequest(db, "MRQ-COMPLETE-$stationId", "high", "in_progress", userId, userId, null, "2026-12-01", 0.0, stationId)
+        val payload = JSONObject().put("status", "completed").put("station_id", stationId)
+        assertEquals(1, helper.updateOperationalRecord("maintenance_requests", requestId, payload, userId))
+        val first = db.rawQuery("SELECT last_performed_at,last_request_id FROM maintenance_schedule WHERE id=? AND station_id=?", arrayOf(scheduleId.toString(), stationId.toString())).use { c -> check(c.moveToFirst()); c.getString(0) to c.getLong(1) }
+        assertTrue(first.first.isNotBlank())
+        assertEquals(requestId, first.second)
+        assertEquals(1, helper.updateOperationalRecord("maintenance_requests", requestId, payload, userId))
+        val second = db.rawQuery("SELECT last_performed_at,last_request_id FROM maintenance_schedule WHERE id=? AND station_id=?", arrayOf(scheduleId.toString(), stationId.toString())).use { c -> check(c.moveToFirst()); c.getString(0) to c.getLong(1) }
+        assertEquals(first, second)
+    }
+
+    @Test
     fun `v29 migration backfills legacy schedule only from a valid creator station`() {
         val db = helper.writableDatabase
         val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { cursor ->
@@ -220,8 +244,8 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
         db: android.database.sqlite.SQLiteDatabase, code: String, priority: String, status: String,
         reporterId: Long, assignedId: Long?, approvedId: Long?, scheduledDate: String?,
         laborCost: Double, stationId: Int
-    ) {
-        db.insertOrThrow("maintenance_requests", null, ContentValues().apply {
+    ): Long {
+        return db.insertOrThrow("maintenance_requests", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString()); put("request_code", code); put("asset_type", "pump")
             put("asset_id", 1); put("request_type", "inspection"); put("priority", priority)
             put("title", code); put("description", "سجل اختبار"); put("reported_by", reporterId)

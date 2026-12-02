@@ -21334,7 +21334,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 required = listOf("schedule_code", "schedule_name", "asset_type", "frequency_type", "station_id"),
                 searchColumns = listOf("schedule_code", "schedule_name", "asset_type", "frequency_type", "description"),
                 softDeleted = false,
-                hasUpdatedAt = false,
+                hasUpdatedAt = true,
                 hasStatus = true,
                 numericColumns = listOf("asset_id", "frequency_value", "day_of_week", "day_of_month", "month", "meter_trigger", "station_id", "last_request_id", "created_by")
             )
@@ -24399,23 +24399,51 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             }
             val where = (if (spec.softDeleted) "id = ? AND is_deleted = 0" else "id = ?") + scope
             val whereArgs = if (directScope) arrayOf(id.toString(), stationId.toString()) else arrayOf(id.toString())
-            val rows = writableDatabase.update(spec.table, values, where, whereArgs)
-            if (rows > 0) {
-                if (screenKey == "maintenance_requests" && data.optString("status").equals("completed", true)) {
-                    val completedAt = writableDatabase.rawQuery(
+            val writeDb = writableDatabase
+            val previousMaintenanceStatus = if (screenKey == "maintenance_requests") {
+                writeDb.rawQuery(
+                    "SELECT status, COALESCE(completed_at,'') FROM maintenance_requests WHERE id=? AND station_id=? AND is_deleted=0",
+                    arrayOf(id.toString(), stationId.toString())
+                ).use { c ->
+                    if (c.moveToFirst()) {
+                        val previous = c.getString(0).orEmpty()
+                        if (previous.equals("completed", true)) values.put("completed_at", c.getString(1))
+                        previous
+                    } else ""
+                }
+            } else ""
+            if (screenKey == "maintenance_requests" && data.optString("status").equals("completed", true) &&
+                !previousMaintenanceStatus.equals("completed", true)) {
+                data.put("completed_at", getCurrentDateTime())
+                values.put("completed_at", data.getString("completed_at"))
+                values.put("updated_at", getCurrentDateTime())
+            }
+            writeDb.beginTransaction()
+            val rows = try {
+                val updatedRows = writeDb.update(spec.table, values, where, whereArgs)
+                if (updatedRows > 0 && screenKey == "maintenance_requests" &&
+                    data.optString("status").equals("completed", true) &&
+                    !previousMaintenanceStatus.equals("completed", true)) {
+                    val completedAt = writeDb.rawQuery(
                         "SELECT asset_type, asset_id, station_id, completed_at FROM maintenance_requests WHERE id=? AND station_id=? AND is_deleted=0",
                         arrayOf(id.toString(), stationId.toString())
                     ).use { c ->
                         require(c.moveToFirst()) { "طلب الصيانة غير موجود ضمن المحطة" }
-                        arrayOf(c.getString(0), c.getLong(1).toString(), c.getInt(2).toString(), c.getString(3) ?: getCurrentDateTime())
+                        arrayOf(c.getString(0), c.getLong(1).toString(), c.getInt(2).toString(), c.getString(3) ?: error("تاريخ الإنجاز غير مسجل"))
                     }
-                    writableDatabase.execSQL(
+                    writeDb.execSQL(
                         """UPDATE maintenance_schedule
                            SET last_performed_at=?, last_request_id=?, updated_at=?
                            WHERE station_id=? AND asset_type=? AND asset_id=? AND is_active=1""".trimIndent(),
                         arrayOf(completedAt[3], id, getCurrentDateTime(), completedAt[2], completedAt[0], completedAt[1])
                     )
                 }
+                writeDb.setTransactionSuccessful()
+                updatedRows
+            } finally {
+                writeDb.endTransaction()
+            }
+            if (rows > 0) {
                 if (screenKey == "vehicle_trips") {
                     writableDatabase.execSQL("UPDATE vehicle_locations SET trip_id=? WHERE vehicle_id=? AND trip_id IS NULL AND date(location_time)=date(?)", arrayOf(id, data.optLong("vehicle_id"), data.optString("trip_date")))
                 }

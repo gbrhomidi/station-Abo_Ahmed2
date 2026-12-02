@@ -68,7 +68,8 @@ expect(schemaVersion >= 30, 'إصدار SQLite يجب أن يبقى V30 أو أ�
 expect(databaseHelper.includes('28 -> migrateV28ToV29(db)'), 'ترحيل V28 إلى V29 لجدولة الصيانة غير مسجل');
 expect(databaseHelper.includes('ensureMaintenanceScheduleStationScopeSchema(db)'), 'عزل محطة جدولة الصيانة لا يُضمن عند فتح قاعدة البيانات');
 expect(databaseHelper.includes('idx_maintenance_schedule_station_active'), 'فهرس عزل محطة جدولة الصيانة غير موجود');
-expect(databaseHelper.includes('"maintenance_schedule" -> OperationalTableSpec(') && databaseHelper.includes('"is_active", "station_id", "created_by"'), 'مواصفة CRUD لجدولة الصيانة لا تتضمن station_id');
+const scheduleSpec = databaseHelper.slice(databaseHelper.indexOf('"maintenance_schedule" -> OperationalTableSpec('), databaseHelper.indexOf('"maintenance_history" -> OperationalTableSpec('));
+expect(scheduleSpec.includes('"station_id"') && scheduleSpec.includes('"created_by"'), 'مواصفة CRUD لجدولة الصيانة لا تتضمن station_id أو created_by');
 
 
 const maintenanceForms = ['maintenance-requests.html', 'maintenance-schedule.html', 'maintenance-log.html'];
