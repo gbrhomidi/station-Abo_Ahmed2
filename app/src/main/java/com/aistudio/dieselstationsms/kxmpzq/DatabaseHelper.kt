@@ -17179,7 +17179,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     if (payrollItemId > 0L && type == "salary") {
                         // Payroll items are an immutable accrual snapshot. Actual settlement is
                         // derived from employee_payments, never written back to paid_amount.
-                        require(financialMoney(effectivePayrollPaid(db, payrollId, employeeId) + amount) <= payrollEffectiveNet) {
+                        // The payment row has already been inserted in this transaction.
+                        // effectivePayrollPaid therefore includes this payment; adding amount
+                        // again would double-count every settlement and reject valid installments.
+                        require(effectivePayrollPaid(db, payrollId, employeeId) <= payrollEffectiveNet) {
                             "تجاوز المبلغ المتبقي الفعلي من صافي مسيرة الرواتب"
                         }
                         refreshPayrollPaymentState(db, payrollId, stationScopeId)
