@@ -1174,6 +1174,10 @@
                         <label>إجمالي صافي الرواتب</label>
                         <input id="total_net_salary" data-key="total_net_salary" type="number" step="0.01" readonly>
                     </div>
+                    <div class="field">
+                        <label>صافي المستحق بعد التسويات</label>
+                        <input id="effective_total_net_salary" type="number" step="0.01" readonly>
+                    </div>
 
                     <div class="field">
                         <label>الحالة</label>
@@ -1680,6 +1684,10 @@
 
                 $('total_net_salary').value =
                     row.total_net_salary == null ? '' : row.total_net_salary;
+                $('effective_total_net_salary').value =
+                    row.effective_total_net_salary == null
+                        ? (row.total_net_salary == null ? '' : row.total_net_salary)
+                        : row.effective_total_net_salary;
             }
 
             function openForm(row = null) {

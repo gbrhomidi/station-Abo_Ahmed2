@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 82
+        const val VERSION = 83
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -326,6 +326,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             ensureMaintenanceRequestQueryIndexes(db)
             ensureMaintenanceScheduleLifecycleSchema(db)
             ensurePayrollMaintenanceIntegritySchema(db)
+            ensurePayrollAdjustmentsSchema(db)
             db.setTransactionSuccessful()
             Log.d(TAG, "Database V$VERSION created successfully")
         } finally {
@@ -405,6 +406,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     79 -> ensureMaintenanceScheduleLifecycleSchema(db)
                     80 -> ensurePayrollMaintenanceIntegritySchema(db)
                     81 -> ensurePayrollMaintenanceIntegritySchema(db)
+                    82 -> ensurePayrollAdjustmentsSchema(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -444,6 +446,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             ensureMaintenanceRequestQueryIndexes(db)
             ensureMaintenanceScheduleLifecycleSchema(db)
             ensurePayrollMaintenanceIntegritySchema(db)
+            ensurePayrollAdjustmentsSchema(db)
             ensureAuditLogsAppendOnly(db)
             db.setTransactionSuccessful()
         } finally {
@@ -6732,6 +6735,140 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 FOREIGN KEY (changed_by) REFERENCES users(id)
             )
         """)
+    }
+
+
+    /** V83 append-only ledger for post-approval payroll adjustments. */
+    private fun ensurePayrollAdjustmentsSchema(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS payroll_adjustments (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                uuid TEXT NOT NULL UNIQUE,
+                station_id INTEGER NOT NULL,
+                payroll_id INTEGER NOT NULL,
+                payroll_item_id INTEGER NOT NULL,
+                employee_id INTEGER NOT NULL,
+                source_employee_payment_id INTEGER NOT NULL UNIQUE,
+                related_adjustment_id INTEGER,
+                adjustment_type TEXT NOT NULL CHECK(adjustment_type IN ('deduction','deduction_reversal')),
+                signed_net_delta REAL NOT NULL CHECK(signed_net_delta <> 0),
+                amount REAL NOT NULL CHECK(amount > 0),
+                reason TEXT NOT NULL,
+                effective_date TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                created_by INTEGER NOT NULL,
+                journal_entry_id INTEGER NOT NULL,
+                FOREIGN KEY(station_id) REFERENCES stations(id),
+                FOREIGN KEY(payroll_id) REFERENCES payroll(id),
+                FOREIGN KEY(payroll_item_id) REFERENCES payroll_items(id),
+                FOREIGN KEY(employee_id) REFERENCES employees(id),
+                FOREIGN KEY(source_employee_payment_id) REFERENCES employee_payments(id),
+                FOREIGN KEY(related_adjustment_id) REFERENCES payroll_adjustments(id),
+                FOREIGN KEY(created_by) REFERENCES users(id),
+                FOREIGN KEY(journal_entry_id) REFERENCES journal_entries(id),
+                CHECK((adjustment_type='deduction' AND signed_net_delta < 0 AND related_adjustment_id IS NULL)
+                   OR (adjustment_type='deduction_reversal' AND signed_net_delta > 0 AND related_adjustment_id IS NOT NULL))
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_payroll_adjustments_scope ON payroll_adjustments(station_id,payroll_id,payroll_item_id,employee_id,id)")
+        db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS idx_payroll_adjustments_single_reversal ON payroll_adjustments(related_adjustment_id) WHERE adjustment_type='deduction_reversal'")
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_adjustments_validate_insert
+            BEFORE INSERT ON payroll_adjustments
+            BEGIN
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM payroll p JOIN payroll_items pi ON pi.payroll_id=p.id
+                    JOIN employees e ON e.id=pi.employee_id
+                    WHERE p.id=NEW.payroll_id AND pi.id=NEW.payroll_item_id
+                      AND pi.employee_id=NEW.employee_id AND p.station_id=NEW.station_id
+                      AND e.station_id=NEW.station_id AND p.is_deleted=0
+                ) THEN RAISE(ABORT,'تسوية الرواتب خارج نطاق المسيرة أو الموظف') END;
+                SELECT CASE WHEN NOT EXISTS (
+                    SELECT 1 FROM employee_payments ep
+                    WHERE ep.id=NEW.source_employee_payment_id AND ep.station_id=NEW.station_id
+                      AND ep.payroll_id=NEW.payroll_id AND ep.employee_id=NEW.employee_id
+                      AND ep.journal_entry_id=NEW.journal_entry_id AND ep.is_deleted=0
+                      AND ((NEW.adjustment_type='deduction' AND ep.status IN ('completed','paid'))
+                        OR (NEW.adjustment_type='deduction_reversal' AND ep.status='reversed'))
+                ) THEN RAISE(ABORT,'مصدر تسوية الرواتب غير صالح') END;
+                SELECT CASE WHEN NEW.adjustment_type='deduction' AND NOT EXISTS (
+                    SELECT 1 FROM employee_payments ep WHERE ep.id=NEW.source_employee_payment_id
+                      AND ep.type IN ('deduction','penalty') AND ABS(ep.amount-NEW.amount)<0.000001
+                ) THEN RAISE(ABORT,'مصدر الخصم لا يطابق مبلغ التسوية') END;
+                SELECT CASE WHEN NEW.adjustment_type='deduction_reversal' AND NOT EXISTS (
+                    SELECT 1 FROM payroll_adjustments original
+                    JOIN employee_payments ep ON ep.id=original.source_employee_payment_id
+                    WHERE original.id=NEW.related_adjustment_id
+                      AND original.adjustment_type='deduction'
+                      AND original.station_id=NEW.station_id AND original.payroll_id=NEW.payroll_id
+                      AND original.payroll_item_id=NEW.payroll_item_id AND original.employee_id=NEW.employee_id
+                      AND original.amount=NEW.amount AND ep.reversed_payment_id=NEW.source_employee_payment_id
+                ) THEN RAISE(ABORT,'عكس الخصم لا يرتبط بخصم أصلي مطابق') END;
+            END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_adjustments_no_update
+            BEFORE UPDATE ON payroll_adjustments BEGIN
+                SELECT RAISE(ABORT,'سجل تسويات الرواتب غير قابل للتعديل');
+            END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_adjustments_no_delete
+            BEFORE DELETE ON payroll_adjustments BEGIN
+                SELECT RAISE(ABORT,'سجل تسويات الرواتب غير قابل للحذف');
+            END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_items_snapshot_immutable
+            BEFORE UPDATE OF work_days,absent_days,overtime_hours,late_hours,basic_salary,
+                housing_allowance,transport_allowance,food_allowance,overtime_pay,bonus,
+                other_earnings,total_earnings,absence_deduction,late_deduction,insurance,
+                tax,loan_deduction,other_deductions,total_deductions,net_salary,payroll_id,employee_id
+            ON payroll_items
+            WHEN EXISTS (SELECT 1 FROM payroll p WHERE p.id=OLD.payroll_id AND p.status IN ('approved','paid','closed'))
+            BEGIN SELECT RAISE(ABORT,'لقطة بند مسيرة الرواتب المعتمدة غير قابلة للتعديل'); END
+        """.trimIndent())
+        db.execSQL("""
+            CREATE TRIGGER IF NOT EXISTS trg_payroll_header_snapshot_immutable
+            BEFORE UPDATE OF total_employees,total_basic_salary,total_allowances,total_deductions,total_net_salary,
+                payroll_year,payroll_month,period_start,period_end
+            ON payroll
+            WHEN OLD.status IN ('approved','paid','closed')
+            BEGIN SELECT RAISE(ABORT,'إجماليات مسيرة الرواتب المعتمدة غير قابلة للتعديل'); END
+        """.trimIndent())
+    }
+
+    private fun effectivePayrollNet(db: SQLiteDatabase, payrollItemId: Long): Double {
+        require(payrollItemId > 0L) { "بند مسيرة الرواتب غير صالح" }
+        return db.rawQuery(
+            """SELECT ROUND(pi.net_salary + COALESCE((SELECT SUM(pa.signed_net_delta)
+                 FROM payroll_adjustments pa WHERE pa.payroll_item_id=pi.id),0),2)
+               FROM payroll_items pi WHERE pi.id=?""",
+            arrayOf(payrollItemId.toString())
+        ).use { c ->
+            require(c.moveToFirst()) { "بند مسيرة الرواتب غير موجود" }
+            financialMoney(c.getDouble(0))
+        }.also { require(it >= 0.0) { "صافي استحقاق الموظف أصبح سالباً" } }
+    }
+
+    private fun insertPayrollAdjustment(
+        db: SQLiteDatabase, stationId: Int, payrollId: Long, payrollItemId: Long,
+        employeeId: Long, sourcePaymentId: Long, relatedAdjustmentId: Long,
+        type: String, amount: Double, reason: String, effectiveDate: String,
+        actorId: Long, journalEntryId: Long
+    ): Long {
+        require(type in setOf("deduction","deduction_reversal") && amount > 0.0)
+        require(reason.isNotBlank() && journalEntryId > 0L)
+        return db.insertOrThrow("payroll_adjustments", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("station_id", stationId)
+            put("payroll_id", payrollId); put("payroll_item_id", payrollItemId); put("employee_id", employeeId)
+            put("source_employee_payment_id", sourcePaymentId)
+            if (relatedAdjustmentId > 0L) put("related_adjustment_id", relatedAdjustmentId) else putNull("related_adjustment_id")
+            put("adjustment_type", type)
+            put("signed_net_delta", if (type == "deduction") -financialMoney(amount) else financialMoney(amount))
+            put("amount", financialMoney(amount)); put("reason", reason.trim()); put("effective_date", effectiveDate)
+            put("created_at", getCurrentDateTime()); put("created_by", actorId); put("journal_entry_id", journalEntryId)
+        })
     }
 
     /**
@@ -16830,7 +16967,11 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         data.optString("to_date").trim().takeIf{it.isNotEmpty()}?.let{where+="date(p.period_end)<=date(?)";args+=it}
         val w=where.joinToString(" AND "); val db=readableDatabase
         val total=db.rawQuery("SELECT COUNT(*) FROM payroll p WHERE $w",args.toTypedArray()).use{if(it.moveToFirst())it.getInt(0)else 0}
-        val rows=db.rawQuery("SELECT p.* FROM payroll p WHERE $w ORDER BY p.period_end DESC,p.id DESC LIMIT $limit OFFSET $offset",args.toTypedArray()).use{cursorToJsonArray(it)}
+        val rows=db.rawQuery("""SELECT p.*,
+            ROUND(COALESCE((SELECT SUM(pi.net_salary + COALESCE((SELECT SUM(pa.signed_net_delta)
+                FROM payroll_adjustments pa WHERE pa.payroll_item_id=pi.id),0))
+                FROM payroll_items pi WHERE pi.payroll_id=p.id),0),2) AS effective_total_net_salary
+            FROM payroll p WHERE $w ORDER BY p.period_end DESC,p.id DESC LIMIT $limit OFFSET $offset""",args.toTypedArray()).use{cursorToJsonArray(it)}
         return module010Page(rows,total,limit,offset)
     }
 
@@ -16926,17 +17067,19 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 var payrollItemId = 0L
                 var payrollNet = 0.0
                 var payrollPaid = 0.0
+                var payrollEffectiveNet = 0.0
                 if (payrollId > 0L) {
                     db.rawQuery(
                         "SELECT pi.id,pi.net_salary,pi.paid_amount FROM payroll_items pi JOIN payroll p ON p.id=pi.payroll_id WHERE pi.payroll_id=? AND pi.employee_id=? AND p.station_id=? AND p.is_deleted=0 LIMIT 1",
                         arrayOf(payrollId.toString(), employeeId.toString(), stationScopeId.toString())
                     ).use { c ->
                         require(c.moveToFirst()) { "مسيرة الرواتب غير مرتبطة بهذا الموظف أو المحطة" }
-                        payrollItemId = c.getLong(0); payrollNet = financialMoney(c.getDouble(1)); payrollPaid = financialMoney(c.getDouble(2))
+                        payrollItemId = c.getLong(0); payrollNet = financialMoney(c.getDouble(1)); payrollPaid = financialMoney(c.getDouble(2)); payrollEffectiveNet = effectivePayrollNet(db, payrollItemId)
                     }
                     if (status == "completed" && (type == "salary" || isDeduction)) {
                         require(hasPostedPayrollAccrual(db, payrollId, stationScopeId)) { "لا يمكن صرف أو تسوية راتب/خصم مرتبط دون قيد استحقاق مرحل للمسيرة" }
-                        require(financialMoney(payrollPaid + amount) <= payrollNet) { "المبلغ يتجاوز المتبقي من صافي مسيرة الرواتب" }
+                        if (type == "salary") require(financialMoney(payrollPaid + amount) <= payrollEffectiveNet) { "المبلغ يتجاوز المتبقي من صافي مسيرة الرواتب بعد التسويات" }
+                        if (isDeduction) require(financialMoney(payrollEffectiveNet - amount) >= payrollPaid) { "الخصم يتجاوز المتبقي غير المدفوع من مسيرة الرواتب" }
                     }
                 } else require(!isDeduction || status != "completed") { "اربط الخصم بمسيرة رواتب حتى يُسوى الاستحقاق الصحيح دون حركة نقدية" }
 
@@ -17014,18 +17157,26 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         appendBankLedgerEntry(db, bankId, "employee_payment", id, reference.ifBlank { "EMP-PAY-$id" }, 0.0, amount, after, label, actorId)
                     }
                     if (payrollItemId > 0L && type == "salary") {
-                        val updated = db.compileStatement("UPDATE payroll_items SET paid_amount=paid_amount+?,payment_status=CASE WHEN paid_amount+?>=net_salary THEN 'paid' ELSE 'pending' END,paid_at=? WHERE id=? AND paid_amount+?<=net_salary").apply {
-                            bindDouble(1, amount); bindDouble(2, amount); bindString(3, getCurrentDateTime()); bindLong(4, payrollItemId); bindDouble(5, amount)
+                        val updated = db.compileStatement("UPDATE payroll_items SET paid_amount=paid_amount+?,payment_status=CASE WHEN paid_amount+?>=? THEN 'paid' ELSE 'pending' END,paid_at=? WHERE id=? AND paid_amount+?<=?").apply {
+                            bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, payrollEffectiveNet)
+                            bindString(4, getCurrentDateTime()); bindLong(5, payrollItemId); bindDouble(6, amount); bindDouble(7, payrollEffectiveNet)
                         }.executeUpdateDelete()
                         require(updated == 1) { "تجاوز المبلغ المتبقي في مسيرة الرواتب أو تغير أثناء الصرف" }
                         db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items WHERE payroll_id=? AND payment_status!='paid') THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=?", arrayOf(payrollId, getCurrentDateTime(), payrollId, stationScopeId))
                     }
                     if (isDeduction && payrollItemId > 0L) {
-                        val adjusted = db.compileStatement("UPDATE payroll_items SET net_salary=net_salary-?,total_deductions=total_deductions+?,payment_status=CASE WHEN paid_amount>=net_salary-? THEN 'paid' ELSE 'pending' END WHERE id=? AND net_salary-paid_amount>=?").apply {
-                            bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollItemId); bindDouble(5, amount)
+                        val adjustedNet = financialMoney(payrollEffectiveNet - amount)
+                        require(adjustedNet >= payrollPaid) { "الخصم يتجاوز المتبقي غير المدفوع من مسيرة الرواتب" }
+                        val updated = db.compileStatement("UPDATE payroll_items SET payment_status=CASE WHEN paid_amount>=? THEN 'paid' ELSE 'pending' END WHERE id=?").apply {
+                            bindDouble(1, adjustedNet); bindLong(2, payrollItemId)
                         }.executeUpdateDelete()
-                        require(adjusted == 1) { "الخصم يتجاوز المتبقي غير المدفوع من مسيرة الرواتب" }
-                        db.execSQL("UPDATE payroll SET total_net_salary=MAX(0,total_net_salary-?),total_deductions=total_deductions+?,updated_at=? WHERE id=? AND station_id=?", arrayOf(amount, amount, getCurrentDateTime(), payrollId, stationScopeId))
+                        require(updated == 1) { "تعذر تحديث حالة سداد بند الرواتب" }
+                        val journalId = db.rawQuery("SELECT journal_entry_id FROM employee_payments WHERE id=? AND station_id=?", arrayOf(id.toString(), stationScopeId.toString())).use { c ->
+                            require(c.moveToFirst() && !c.isNull(0)) { "قيد الخصم غير موجود" }; c.getLong(0)
+                        }
+                        insertPayrollAdjustment(db, stationScopeId, payrollId, payrollItemId, employeeId, id, 0L,
+                            "deduction", amount, data.optString("deduction_reason", data.optString("description", type)),
+                            data.optString("date").trim().ifBlank { getCurrentDate() }, actorId, journalId)
                     }
                 }
                 db.setTransactionSuccessful()
@@ -17121,31 +17272,39 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     arrayOf(reversalPaymentId.toString(), stationScopeId.toString())) == 1) {
                     "تعذر ربط قيد العكس بسجل دفعة العكس"
                 }
+                require(db.update("employee_payments", ContentValues().apply {
+                    put("status", "reversed"); put("notes", reversalReason); put("reversal_reason", reversalReason)
+                    put("reversed_at", reversedAt); put("reversed_by", actorId); put("reversed_payment_id", reversalPaymentId)
+                    put("updated_by", actorId); put("updated_at", reversedAt)
+                }, "id=? AND station_id=? AND is_deleted=0 AND status IN ('completed','paid') AND reversed_at IS NULL AND reversed_payment_id IS NULL",
+                    arrayOf(id.toString(), stationScopeId.toString())) == 1) { "تم عكس الدفعة مسبقاً أو تغيرت حالتها" }
                 val payrollId = row.optLong("payroll_id")
                 if (payrollId > 0L && row.optString("type") == "salary") {
-                    val changedPayroll = db.compileStatement("UPDATE payroll_items SET paid_amount=MAX(0,paid_amount-?),payment_status=CASE WHEN MAX(0,paid_amount-?)>=net_salary THEN 'paid' ELSE 'pending' END,paid_at=CASE WHEN MAX(0,paid_amount-?)=0 THEN NULL ELSE paid_at END WHERE payroll_id=? AND employee_id=?").apply {
-                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollId); bindLong(5, row.optLong("employee_id"))
+                    val payrollItemId = db.rawQuery("SELECT id FROM payroll_items WHERE payroll_id=? AND employee_id=?", arrayOf(payrollId.toString(), row.optLong("employee_id").toString())).use { c -> require(c.moveToFirst()) { "بند مسيرة الرواتب غير موجود" }; c.getLong(0) }
+                    val effectiveNet = effectivePayrollNet(db, payrollItemId)
+                    val changedPayroll = db.compileStatement("UPDATE payroll_items SET paid_amount=MAX(0,paid_amount-?),payment_status=CASE WHEN MAX(0,paid_amount-?)>=? THEN 'paid' ELSE 'pending' END,paid_at=CASE WHEN MAX(0,paid_amount-?)=0 THEN NULL ELSE paid_at END WHERE id=?").apply {
+                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, effectiveNet); bindDouble(4, amount); bindLong(5, payrollItemId)
                     }.executeUpdateDelete()
                     require(changedPayroll == 1) { "تعذرت إعادة مزامنة دفعة مسيرة الرواتب" }
                     db.execSQL("UPDATE payroll SET status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(getCurrentDateTime(), payrollId, stationScopeId))
                 } else if (payrollId > 0L && (row.optString("type") == "deduction" || row.optString("type") == "penalty")) {
-                    val restored = db.compileStatement("UPDATE payroll_items SET net_salary=net_salary+?,total_deductions=MAX(0,total_deductions-?),payment_status=CASE WHEN paid_amount>=net_salary+? THEN 'paid' ELSE 'pending' END WHERE payroll_id=? AND employee_id=? AND net_salary+?<=total_earnings").apply {
-                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, amount); bindLong(4, payrollId); bindLong(5, row.optLong("employee_id")); bindDouble(6, amount)
+                    val originalAdjustment = db.rawQuery(
+                        "SELECT id,payroll_item_id,amount FROM payroll_adjustments WHERE source_employee_payment_id=? AND station_id=? AND adjustment_type='deduction'",
+                        arrayOf(id.toString(), stationScopeId.toString())
+                    ).use { c ->
+                        require(c.moveToFirst()) { "لا يمكن عكس خصم قديم لا يملك تسوية موثقة؛ يلزم إجراء مطابقة تاريخية أولاً" }
+                        Triple(c.getLong(0), c.getLong(1), c.getDouble(2))
+                    }
+                    require(financialMoney(originalAdjustment.third) == amount) { "مبلغ الخصم الأصلي لا يطابق سجل التسوية" }
+                    val effectiveNet = financialMoney(effectivePayrollNet(db, originalAdjustment.second) + amount)
+                    val restored = db.compileStatement("UPDATE payroll_items SET payment_status=CASE WHEN paid_amount>=? THEN 'paid' ELSE 'pending' END WHERE id=?").apply {
+                        bindDouble(1, effectiveNet); bindLong(2, originalAdjustment.second)
                     }.executeUpdateDelete()
-                    require(restored == 1) { "تعذرت إعادة خصم الرواتب إلى قيم المسيرة الأصلية" }
-                    db.execSQL("UPDATE payroll SET total_net_salary=total_net_salary+?,total_deductions=MAX(0,total_deductions-?),status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(amount, amount, getCurrentDateTime(), payrollId, stationScopeId))
-                }
-                require(db.update("employee_payments", ContentValues().apply {
-                    put("status", "reversed")
-                    put("notes", reversalReason)
-                    put("reversal_reason", reversalReason)
-                    put("reversed_at", reversedAt)
-                    put("reversed_by", actorId)
-                    put("reversed_payment_id", reversalPaymentId)
-                    put("updated_by", actorId)
-                    put("updated_at", reversedAt)
-                }, "id=? AND station_id=? AND is_deleted=0 AND status IN ('completed','paid') AND reversed_at IS NULL AND reversed_payment_id IS NULL", arrayOf(id.toString(), stationScopeId.toString())) == 1) {
-                    "تم عكس الدفعة مسبقاً أو تغيرت حالتها"
+                    require(restored == 1) { "تعذر تحديث حالة سداد بند الرواتب بعد عكس الخصم" }
+                    insertPayrollAdjustment(db, stationScopeId, payrollId, originalAdjustment.second, row.optLong("employee_id"),
+                        reversalPaymentId, originalAdjustment.first, "deduction_reversal", amount, reversalReason,
+                        reversedAt, actorId, reversalJournalId)
+                    db.execSQL("UPDATE payroll SET status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(getCurrentDateTime(), payrollId, stationScopeId))
                 }
                 db.setTransactionSuccessful()
                 1

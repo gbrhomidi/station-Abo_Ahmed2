@@ -335,6 +335,52 @@ class EmployeePaymentLedgerRobolectricTest {
         }
     }
 
+
+    @Test
+    fun approvedPayrollDeductionUsesImmutableAdjustmentLedgerAndReversesExactlyOnce() {
+        installPayrollAccounts(includeWithholding = true)
+        val payrollId = insertPayrollFixture()
+        helper.postPayrollAccrual(payrollId, stationId.toInt(), actorId)
+        val itemId = scalar("SELECT id FROM payroll_items WHERE payroll_id=?", payrollId).toLong()
+
+        val originalNet = scalarDouble("SELECT net_salary FROM payroll_items WHERE id=?", itemId)
+        val originalDeductions = scalarDouble("SELECT total_deductions FROM payroll_items WHERE id=?", itemId)
+        val originalHeaderNet = scalarDouble("SELECT total_net_salary FROM payroll WHERE id=?", payrollId)
+        val originalHeaderDeductions = scalarDouble("SELECT total_deductions FROM payroll WHERE id=?", payrollId)
+
+        val deductionId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("payroll_id", payrollId); put("amount", 10.0)
+            put("type", "deduction"); put("status", "completed")
+            put("reference", "POST-APPROVAL-DED-" + UUID.randomUUID())
+            put("deduction_reason", "salary_reduction"); put("date", "2026-11-30")
+        }, stationId.toInt(), actorId)
+
+        assertEquals(originalNet, scalarDouble("SELECT net_salary FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalDeductions, scalarDouble("SELECT total_deductions FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalHeaderNet, scalarDouble("SELECT total_net_salary FROM payroll WHERE id=?", payrollId), 0.001)
+        assertEquals(originalHeaderDeductions, scalarDouble("SELECT total_deductions FROM payroll WHERE id=?", payrollId), 0.001)
+        assertEquals(-10.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE source_employee_payment_id=?", deductionId), 0.001)
+        assertEquals(105.0, scalarDouble("SELECT net_salary + COALESCE((SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_item_id=?),0) FROM payroll_items WHERE id=?", itemId, itemId), 0.001)
+
+        assertEquals(1, helper.reverseEmployeePaymentRecord(deductionId, stationId.toInt(), actorId, "عكس خصم الاختبار"))
+        assertEquals(0.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_item_id=?", itemId), 0.001)
+        assertEquals(2, scalar("SELECT COUNT(*) FROM payroll_adjustments WHERE payroll_item_id=?", itemId))
+        assertEquals(originalNet, scalarDouble("SELECT net_salary FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalDeductions, scalarDouble("SELECT total_deductions FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalHeaderNet, scalarDouble("SELECT total_net_salary FROM payroll WHERE id=?", payrollId), 0.001)
+        assertEquals(originalHeaderDeductions, scalarDouble("SELECT total_deductions FROM payroll WHERE id=?", payrollId), 0.001)
+        assertTrue(runCatching { helper.reverseEmployeePaymentRecord(deductionId, stationId.toInt(), actorId, "عكس مكرر") }.isFailure)
+        assertEquals(2, scalar("SELECT COUNT(*) FROM payroll_adjustments WHERE payroll_item_id=?", itemId))
+
+        assertTrue(runCatching {
+            database.execSQL("UPDATE payroll_items SET net_salary=net_salary+1 WHERE id=?", arrayOf(itemId))
+        }.isFailure)
+        assertTrue(runCatching {
+            database.execSQL("UPDATE payroll SET total_net_salary=total_net_salary+1 WHERE id=?", arrayOf(payrollId))
+        }.isFailure)
+        database.execSQL("UPDATE payroll_items SET payment_status='pending' WHERE id=?", arrayOf(itemId))
+    }
+
     private fun scalarDouble(sql: String, vararg values: Long): Double =
         database.rawQuery(sql, values.map(Long::toString).toTypedArray()).use { c -> check(c.moveToFirst()); c.getDouble(0) }
 
