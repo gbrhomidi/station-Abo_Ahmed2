@@ -23448,7 +23448,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             if (assetId > 0L) when (assetType) {
                 "pump" -> db.rawQuery("SELECT COALESCE(meter_current,0) FROM pumps WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
                 "nozzle" -> db.rawQuery("SELECT COALESCE(pn.meter_current,0) FROM pump_nozzles pn JOIN pumps p ON p.id=pn.pump_id WHERE pn.id=? AND p.station_id=? AND COALESCE(pn.is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
-                "generator", "building", "other" -> db.rawQuery("SELECT COALESCE(current_odometer,0) FROM fixed_assets WHERE id=? AND station_id=? AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
+                // fixed_assets has no authoritative meter/odometer column in the
+                // current schema. Do not query a nonexistent field or infer zero;
+                // these asset types remain unavailable until a real reading source
+                // is introduced through a schema migration and write workflow.
             }
             row.put("meter_current", meter)
             row.put("meter_reading_available", meterReadingAvailable)

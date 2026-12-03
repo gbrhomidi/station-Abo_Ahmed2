@@ -305,15 +305,19 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     @Test
     fun meterBasedScheduleUsesAbsoluteThresholdAndNeverResetsAfterMaintenance() {
         val db = helper.writableDatabase
-        val stationId = db.rawQuery("SELECT COALESCE(MAX(id),0)+2400 FROM stations", null).use { c -> check(c.moveToFirst()); c.getInt(0) }
-        insertStation(db, stationId, "TEST-METER-ABS-$stationId", "محطة عداد مطلق")
-        val assetId = insertFixedAsset(db, stationId, "METER-ABS-$stationId")
-        db.update("fixed_assets", ContentValues().apply { put("current_odometer", 999.0) }, "id=? AND station_id=?", arrayOf(assetId.toString(), stationId.toString()))
+        val pump = db.rawQuery(
+            "SELECT id, station_id FROM pumps WHERE is_deleted=0 ORDER BY id LIMIT 1",
+            null
+        ).use { c ->
+            check(c.moveToFirst()) { "لا توجد مضخة مهيأة لاختبار مصدر قراءة العداد" }
+            c.getLong(0) to c.getInt(1)
+        }
+        val (assetId, stationId) = pump
         fun evaluate(reading: Double, lastPerformed: String?): JSONObject {
-            db.update("fixed_assets", ContentValues().apply { put("current_odometer", reading) }, "id=? AND station_id=?", arrayOf(assetId.toString(), stationId.toString()))
+            db.update("pumps", ContentValues().apply { put("meter_current", reading) }, "id=? AND station_id=?", arrayOf(assetId.toString(), stationId.toString()))
             val row = JSONObject().apply {
                 put("frequency_type", "meter_based"); put("frequency_value", 500)
-                put("meter_trigger", 1000.0); put("asset_type", "generator")
+                put("meter_trigger", 1000.0); put("asset_type", "pump")
                 put("asset_id", assetId); put("station_id", stationId)
                 if (lastPerformed != null) put("last_performed_at", lastPerformed)
             }
