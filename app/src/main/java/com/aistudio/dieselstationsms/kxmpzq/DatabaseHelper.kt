@@ -23430,7 +23430,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         } finally { dbLock.unlock() }
     }
 
-    private fun enrichMaintenanceScheduleRows(db: SQLiteDatabase, rows: JSONArray) {
+    // Internal test seam: exercise schedule enrichment against real SQLite fixtures without widening the public API.
+    internal fun enrichMaintenanceScheduleRows(db: SQLiteDatabase, rows: JSONArray) {
         val today = LocalDate.parse(getCurrentDate())
         val dayNames = mapOf("saturday" to DayOfWeek.SATURDAY, "sunday" to DayOfWeek.SUNDAY, "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY, "wednesday" to DayOfWeek.WEDNESDAY, "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY)
         for (i in 0 until rows.length()) {
