@@ -39,8 +39,9 @@ const missingRuntime = screens.filter(name => {
 });
 assert(missingRuntime.length === 0, `Screens without shared navigation/offline runtime: ${missingRuntime.join(', ')}`);
 new vm.Script(runtime, { filename: 'navigation-runtime.js' });
-const inlineScripts = [...main.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
-  .map(match => match[1].trim()).filter(Boolean);
+const inlineScripts = main.split('<script').slice(1)
+  .map(part => part.slice(part.indexOf('>') + 1, part.indexOf('</script>')).trim())
+  .filter(Boolean);
 assert(inlineScripts.length > 0, 'Main dashboard must retain its application script');
 inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `main-inline-${index + 1}.js` }));
 
