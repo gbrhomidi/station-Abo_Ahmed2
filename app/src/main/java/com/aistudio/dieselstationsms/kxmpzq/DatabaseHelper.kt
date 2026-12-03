@@ -58,7 +58,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 81
+        const val VERSION = 82
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -404,6 +404,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     78 -> ensureMaintenanceRequestQueryIndexes(db)
                     79 -> ensureMaintenanceScheduleLifecycleSchema(db)
                     80 -> ensurePayrollMaintenanceIntegritySchema(db)
+                    81 -> ensurePayrollMaintenanceIntegritySchema(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -6770,19 +6771,42 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         AND p.reference = NEW.reference AND p.is_deleted = 0 AND p.id <> OLD.id)
             BEGIN SELECT RAISE(ABORT, 'مرجع دفعة الموظف مستخدم مسبقاً ضمن المحطة'); END
         """.trimIndent())
+        // Recreate these guards on every additive ensure pass so installed databases
+        // replace the former exact-period-only triggers with overlap protection.
+        db.execSQL("DROP TRIGGER IF EXISTS trg_payroll_period_unique_insert")
+        db.execSQL("DROP TRIGGER IF EXISTS trg_payroll_period_unique_update")
         db.execSQL("""
-            CREATE TRIGGER IF NOT EXISTS trg_payroll_period_unique_insert
+            CREATE TRIGGER trg_payroll_period_unique_insert
             BEFORE INSERT ON payroll
-            WHEN NEW.is_deleted = 0 AND EXISTS (SELECT 1 FROM payroll p WHERE p.station_id = NEW.station_id
-                 AND p.period_start = NEW.period_start AND p.period_end = NEW.period_end AND p.is_deleted = 0)
-            BEGIN SELECT RAISE(ABORT, 'توجد مسيرة رواتب للفترة نفسها ضمن المحطة'); END
+            WHEN NEW.is_deleted = 0 AND (
+                NEW.period_start IS NULL OR NEW.period_end IS NULL OR
+                TRIM(NEW.period_start) = '' OR TRIM(NEW.period_end) = '' OR
+                NEW.period_start > NEW.period_end OR
+                EXISTS (
+                    SELECT 1 FROM payroll p
+                    WHERE p.station_id = NEW.station_id AND p.is_deleted = 0
+                      AND p.period_start <= NEW.period_end
+                      AND p.period_end >= NEW.period_start
+                )
+            )
+            BEGIN SELECT RAISE(ABORT, 'فترة مسيرة الرواتب غير صالحة أو تتداخل مع مسيرة أخرى ضمن المحطة'); END
         """.trimIndent())
         db.execSQL("""
-            CREATE TRIGGER IF NOT EXISTS trg_payroll_period_unique_update
+            CREATE TRIGGER trg_payroll_period_unique_update
             BEFORE UPDATE OF station_id, period_start, period_end, is_deleted ON payroll
-            WHEN NEW.is_deleted = 0 AND EXISTS (SELECT 1 FROM payroll p WHERE p.station_id = NEW.station_id
-                 AND p.period_start = NEW.period_start AND p.period_end = NEW.period_end AND p.is_deleted = 0 AND p.id <> OLD.id)
-            BEGIN SELECT RAISE(ABORT, 'توجد مسيرة رواتب للفترة نفسها ضمن المحطة'); END
+            WHEN NEW.is_deleted = 0 AND (
+                NEW.period_start IS NULL OR NEW.period_end IS NULL OR
+                TRIM(NEW.period_start) = '' OR TRIM(NEW.period_end) = '' OR
+                NEW.period_start > NEW.period_end OR
+                EXISTS (
+                    SELECT 1 FROM payroll p
+                    WHERE p.station_id = NEW.station_id AND p.is_deleted = 0
+                      AND p.id <> OLD.id
+                      AND p.period_start <= NEW.period_end
+                      AND p.period_end >= NEW.period_start
+                )
+            )
+            BEGIN SELECT RAISE(ABORT, 'فترة مسيرة الرواتب غير صالحة أو تتداخل مع مسيرة أخرى ضمن المحطة'); END
         """.trimIndent())
         db.execSQL("""
             CREATE TRIGGER IF NOT EXISTS trg_maintenance_history_no_update
