@@ -387,6 +387,110 @@ class EmployeePaymentLedgerRobolectricTest {
         database.execSQL("UPDATE payroll_items SET payment_status='pending' WHERE id=?", arrayOf(itemId))
     }
 
+    @Test
+    fun payrollPartialSettlementsReverseAndRepayAgainstTheEffectiveBalance() {
+        installPayrollAccounts(includeWithholding = true)
+        val payrollId = insertPayrollFixture()
+        helper.postPayrollAccrual(payrollId, stationId.toInt(), actorId)
+        val cashBoxId = createPayrollCashBox()
+
+        fun pay(amount: Double, reference: String): Long = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("payroll_id", payrollId); put("amount", amount)
+            put("type", "salary"); put("status", "completed"); put("reference", reference)
+            put("cash_box_id", cashBoxId); put("date", "2026-11-30")
+        }, stationId.toInt(), actorId)
+
+        val firstPayment = pay(60.0, "PAYROLL-PART-1-" + UUID.randomUUID())
+        assertEquals("approved", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+        pay(55.0, "PAYROLL-PART-2-" + UUID.randomUUID())
+        assertEquals("paid", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+        assertEquals(0.0, scalarDouble("SELECT paid_amount FROM payroll_items WHERE payroll_id=?", payrollId), 0.001)
+        assertEquals("pending", scalarString("SELECT payment_status FROM payroll_items WHERE payroll_id=?", payrollId))
+
+        val overpayment = runCatching { pay(0.01, "PAYROLL-OVER-" + UUID.randomUUID()) }.exceptionOrNull()
+        assertTrue("salary settlement beyond effective net must be rejected", overpayment != null)
+        assertEquals(2, scalar("SELECT COUNT(*) FROM employee_payments WHERE payroll_id=? AND type='salary' AND status='completed'", payrollId))
+
+        assertEquals(1, helper.reverseEmployeePaymentRecord(firstPayment, stationId.toInt(), actorId, "عكس دفعة جزئية"))
+        assertEquals("approved", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+        assertEquals(55.0, scalarDouble(
+            "SELECT COALESCE(SUM(amount),0) FROM employee_payments WHERE payroll_id=? AND employee_id=? AND type='salary' AND status IN ('completed','paid') AND COALESCE(reversed_payment_id,0)=0 AND is_deleted=0",
+            payrollId, employeeId
+        ), 0.001)
+        pay(60.0, "PAYROLL-REPAY-" + UUID.randomUUID())
+        assertEquals("paid", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+        assertEquals(1, scalar("SELECT COUNT(*) FROM employee_payments WHERE id=? AND status='reversed' AND reversed_payment_id IS NOT NULL", firstPayment))
+        assertEquals(3, scalar("SELECT COUNT(*) FROM journal_entries WHERE reference_type='employee_payment' AND reference_id IN (SELECT id FROM employee_payments WHERE payroll_id=?)", payrollId))
+    }
+
+    @Test
+    fun closedPayrollCannotBeReopenedByReversingItsSalaryPayment() {
+        installPayrollAccounts(includeWithholding = true)
+        val payrollId = insertPayrollFixture()
+        helper.postPayrollAccrual(payrollId, stationId.toInt(), actorId)
+        val cashBoxId = createPayrollCashBox()
+        val paymentId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("payroll_id", payrollId); put("amount", 25.0)
+            put("type", "salary"); put("status", "completed"); put("reference", "CLOSED-PAY-" + UUID.randomUUID())
+            put("cash_box_id", cashBoxId); put("date", "2026-11-30")
+        }, stationId.toInt(), actorId)
+        database.update("payroll", ContentValues().apply { put("status", "closed") }, "id=?", arrayOf(payrollId.toString()))
+
+        val failure = runCatching {
+            helper.reverseEmployeePaymentRecord(paymentId, stationId.toInt(), actorId, "محاولة عكس بعد الإغلاق")
+        }.exceptionOrNull()
+
+        assertTrue("closed payroll reversal must require an explicit administrative reopen", failure != null)
+        assertEquals("closed", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+        assertEquals("completed", scalarString("SELECT status FROM employee_payments WHERE id=?", paymentId))
+        assertEquals(0, scalar("SELECT COUNT(*) FROM employee_payments WHERE payroll_id=? AND status='reversed'", payrollId))
+    }
+
+    @Test
+    fun sequentialPayrollDeductionsCannotConsumeMoreThanTheRemainingNetAndReverseCleanly() {
+        installPayrollAccounts(includeWithholding = true)
+        val payrollId = insertPayrollFixture()
+        helper.postPayrollAccrual(payrollId, stationId.toInt(), actorId)
+        val deductionId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId); put("payroll_id", payrollId); put("amount", 110.0)
+            put("type", "deduction"); put("status", "completed")
+            put("reference", "PAYROLL-DEDUCTION-LIMIT-" + UUID.randomUUID())
+            put("deduction_reason", "salary_reduction"); put("date", "2026-11-30")
+        }, stationId.toInt(), actorId)
+        assertEquals(-110.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_id=?", payrollId), 0.001)
+
+        val excess = runCatching {
+            helper.insertEmployeePayment(JSONObject().apply {
+                put("employee_id", employeeId); put("payroll_id", payrollId); put("amount", 6.0)
+                put("type", "deduction"); put("status", "completed")
+                put("reference", "PAYROLL-DEDUCTION-EXCESS-" + UUID.randomUUID())
+                put("deduction_reason", "salary_reduction"); put("date", "2026-11-30")
+            }, stationId.toInt(), actorId)
+        }.exceptionOrNull()
+        assertTrue("sequential deductions must not reduce effective net below zero", excess != null)
+        assertEquals(1, scalar("SELECT COUNT(*) FROM payroll_adjustments WHERE payroll_id=?", payrollId))
+
+        assertEquals(1, helper.reverseEmployeePaymentRecord(deductionId, stationId.toInt(), actorId, "عكس خصم حد الاستحقاق"))
+        assertEquals(0.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_id=?", payrollId), 0.001)
+        assertEquals(2, scalar("SELECT COUNT(*) FROM payroll_adjustments WHERE payroll_id=?", payrollId))
+        assertEquals("approved", scalarString("SELECT status FROM payroll WHERE id=?", payrollId))
+    }
+
+    private fun createPayrollCashBox(): Long {
+        val cashBoxId = database.insertOrThrow("cash_boxes", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("box_code", "PAY-CASH-" + UUID.randomUUID().toString().take(8))
+            put("box_name", "Payroll Settlement Cash"); put("station_id", stationId)
+            put("opening_balance", 1000.0); put("current_balance", 1000.0); put("status", "active"); put("is_deleted", 0)
+        })
+        database.insertOrThrow("accounts", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("account_code", "PAY-BOX-" + UUID.randomUUID().toString().take(8))
+            put("account_name", "Payroll cash settlement"); put("account_name_ar", "صندوق تسوية الرواتب")
+            put("level", 5); put("account_type", "asset"); put("normal_balance", "debit")
+            put("cash_box_id", cashBoxId); put("is_cash_account", 1); put("is_active", 1); put("is_deleted", 0)
+        })
+        return cashBoxId
+    }
+
     private fun scalarDouble(sql: String, vararg values: Long): Double =
         database.rawQuery(sql, values.map(Long::toString).toTypedArray()).use { c -> check(c.moveToFirst()); c.getDouble(0) }
 

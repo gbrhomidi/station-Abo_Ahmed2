@@ -237,6 +237,95 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
         assertTrue(nextPage.getJSONObject(0).getLong("id") < afterId)
     }
 
+    @Test
+    fun maintenanceHistoryPageRowsCountsAndReportsAreIsolatedAcrossStations() {
+        val db = helper.writableDatabase
+        val roleId = db.rawQuery("SELECT id FROM roles ORDER BY id LIMIT 1", null).use { c -> check(c.moveToFirst()); c.getLong(0) }
+        val stationA = db.rawQuery("SELECT COALESCE(MAX(id),0)+1800 FROM stations", null).use { c -> check(c.moveToFirst()); c.getInt(0) }
+        val stationB = stationA + 1
+        insertStation(db, stationA, "TEST-MH-PAGE-A-" + stationA, "محطة سجل صيانة أ")
+        insertStation(db, stationB, "TEST-MH-PAGE-B-" + stationB, "محطة سجل صيانة ب")
+        val userA = insertUser(db, "mh-page-a-" + stationA, roleId, stationA)
+        val userB = insertUser(db, "mh-page-b-" + stationB, roleId, stationB)
+        val assetA = insertFixedAsset(db, stationA, "MH-ASSET-A-" + stationA)
+        val assetB = insertFixedAsset(db, stationB, "MH-ASSET-B-" + stationB)
+        val requestA = insertMaintenanceRequest(db, "MRQ-MH-A-" + stationA, "high", "completed", userA, userA, userA, "2026-12-01", 10.0, stationA, assetA)
+        val requestB = insertMaintenanceRequest(db, "MRQ-MH-B-" + stationB, "high", "completed", userB, userB, userB, "2026-12-02", 20.0, stationB, assetB)
+        fun addHistory(requestId: Long, stationId: Int, assetId: Long, userId: Long) {
+            db.insertOrThrow("maintenance_history", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString()); put("maintenance_request_id", requestId)
+                put("station_id", stationId); put("asset_id", assetId); put("event_type", "completion")
+                put("event_description", "عينة عزل سجل"); put("performed_by", userId)
+            })
+        }
+        addHistory(requestA, stationA, assetA, userA)
+        addHistory(requestB, stationB, assetB, userB)
+
+        assertEquals(1, helper.getMaintenanceHistoryPage(stationA).length())
+        assertEquals(0, helper.getMaintenanceHistoryPage(stationA, assetB).length())
+        assertEquals(1, helper.getMaintenanceHistoryPage(stationB).length())
+        val stationARows = helper.getOperationalRows("maintenance_history", JSONObject().put("station_id", stationA).put("limit", 50))
+        val stationBRows = helper.getOperationalRows("maintenance_history", JSONObject().put("station_id", stationB).put("limit", 50))
+        assertEquals(1, stationARows.length())
+        assertEquals(1, stationBRows.length())
+        assertEquals(stationA, stationARows.getJSONObject(0).getInt("station_id"))
+        assertEquals(stationB, stationBRows.getJSONObject(0).getInt("station_id"))
+        val reportA = helper.getOperationalReport("maintenance_history", JSONObject().put("station_id", stationA).put("limit", 50))
+        val reportB = helper.getOperationalReport("maintenance_history", JSONObject().put("station_id", stationB).put("limit", 50))
+        assertEquals(1, reportA.getInt("total_count"))
+        assertEquals(1, reportA.getJSONArray("rows").length())
+        assertEquals(1, reportB.getInt("total_count"))
+        assertEquals(1, reportB.getJSONArray("rows").length())
+
+        val crossStationWrite = runCatching {
+            helper.saveOperationalRecord("maintenance_history", JSONObject().apply {
+                put("maintenance_request_id", requestB); put("station_id", stationA)
+                put("asset_id", assetB); put("event_type", "note")
+                put("event_description", "محاولة عبور محطة"); put("performed_by", userA)
+            }, userA)
+        }.exceptionOrNull()
+        assertTrue("history write must reject a request owned by another station", crossStationWrite != null)
+    }
+
+    @Test
+    fun meterBasedScheduleReportsMissingMeterSourceInsteadOfTreatingItAsZero() {
+        val rows = org.json.JSONArray().put(JSONObject().apply {
+            put("frequency_type", "meter_based"); put("frequency_value", 1)
+            put("meter_trigger", 100.0); put("asset_type", "pump")
+            put("asset_id", Long.MAX_VALUE); put("station_id", 1)
+        })
+        helper.enrichMaintenanceScheduleRows(helper.writableDatabase, rows)
+        val row = rows.getJSONObject(0)
+        assertTrue(!row.getBoolean("meter_reading_available"))
+        assertTrue(!row.getBoolean("meter_due"))
+        assertTrue(!row.getBoolean("is_due"))
+        assertEquals(0.0, row.getDouble("meter_current"), 0.001)
+    }
+
+    @Test
+    fun calendarScheduleEngineHandlesWeeklyMonthlyAndLeapYearBoundaries() {
+        val rows = org.json.JSONArray()
+            .put(JSONObject().apply {
+                put("frequency_type", "weekly"); put("frequency_value", 2)
+                put("day_of_week", "friday"); put("start_date", "2026-11-02")
+            })
+            .put(JSONObject().apply {
+                put("frequency_type", "monthly"); put("frequency_value", 1)
+                put("day_of_month", 31); put("start_date", "2026-01-31")
+            })
+            .put(JSONObject().apply {
+                put("frequency_type", "yearly"); put("frequency_value", 1)
+                put("month", 2); put("day_of_month", 29); put("start_date", "2024-02-29")
+            })
+        helper.enrichMaintenanceScheduleRows(helper.writableDatabase, rows)
+        assertEquals("2026-11-20", rows.getJSONObject(0).getString("next_due_date"))
+        assertEquals("2026-02-28", rows.getJSONObject(1).getString("next_due_date"))
+        assertEquals("2025-02-28", rows.getJSONObject(2).getString("next_due_date"))
+        assertTrue(rows.getJSONObject(0).has("days_until_due"))
+        assertTrue(rows.getJSONObject(1).has("is_due"))
+        assertTrue(rows.getJSONObject(2).has("is_due"))
+    }
+
     private fun explainPlan(db: android.database.sqlite.SQLiteDatabase, sql: String, vararg args: Any): String =
         db.rawQuery("EXPLAIN QUERY PLAN $sql", args.map { it.toString() }.toTypedArray()).use { cursor ->
             buildString {
@@ -268,11 +357,11 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     private fun insertMaintenanceRequest(
         db: android.database.sqlite.SQLiteDatabase, code: String, priority: String, status: String,
         reporterId: Long, assignedId: Long?, approvedId: Long?, scheduledDate: String?,
-        laborCost: Double, stationId: Int
+        laborCost: Double, stationId: Int, assetId: Long = 1L
     ): Long {
         return db.insertOrThrow("maintenance_requests", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString()); put("request_code", code); put("asset_type", "pump")
-            put("asset_id", 1); put("request_type", "inspection"); put("priority", priority)
+            put("asset_id", assetId); put("request_type", "inspection"); put("priority", priority)
             put("title", code); put("description", "سجل اختبار"); put("reported_by", reporterId)
             if (assignedId == null) putNull("assigned_to") else put("assigned_to", assignedId)
             if (approvedId == null) putNull("approved_by") else put("approved_by", approvedId)
@@ -281,6 +370,13 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
             put("status", status); put("station_id", stationId); put("is_deleted", 0)
         })
     }
+
+    private fun insertFixedAsset(db: android.database.sqlite.SQLiteDatabase, stationId: Int, code: String): Long =
+        db.insertOrThrow("fixed_assets", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString()); put("station_id", stationId)
+            put("asset_code", code); put("asset_name", "مضخة اختبار " + code); put("asset_type", "pump")
+            put("status", "active"); put("current_value", 1000.0); put("salvage_value", 0.0)
+        })
 
     private fun insertStation(db: android.database.sqlite.SQLiteDatabase, id: Int, code: String, name: String) {
         db.insertOrThrow("stations", null, ContentValues().apply {

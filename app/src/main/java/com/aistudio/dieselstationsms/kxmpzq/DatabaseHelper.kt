@@ -6862,14 +6862,14 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
 
     private fun effectivePayrollPaid(db: SQLiteDatabase, payrollId: Long, employeeId: Long): Double {
         return db.rawQuery(
-            "SELECT COALESCE(SUM(CASE WHEN status IN ('completed','paid') AND COALESCE(reversed_payment_id,0)=0 THEN amount ELSE 0 END),0) FROM employee_payments WHERE payroll_id=? AND employee_id=? AND type='salary' AND station_id=(SELECT station_id FROM payroll WHERE id=?)",
+            "SELECT COALESCE(SUM(CASE WHEN ep.status IN ('completed','paid') AND COALESCE(ep.reversed_payment_id,0)=0 THEN ep.amount ELSE 0 END),0) FROM employee_payments ep WHERE ep.payroll_id=? AND ep.employee_id=? AND ep.type='salary' AND ep.station_id=(SELECT station_id FROM payroll WHERE id=?) AND ep.is_deleted=0",
             arrayOf(payrollId.toString(), employeeId.toString(), payrollId.toString())
         ).use { c -> if (c.moveToFirst()) financialMoney(c.getDouble(0)) else 0.0 }
     }
 
     private fun refreshPayrollPaymentState(db: SQLiteDatabase, payrollId: Long, stationId: Int) {
         // Only workflow status is mutable. Snapshot totals and payroll_items remain immutable.
-        db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items pi WHERE pi.payroll_id=? AND COALESCE((SELECT SUM(CASE WHEN ep.status IN ('completed','paid') AND COALESCE(ep.reversed_payment_id,0)=0 THEN ep.amount ELSE 0 END) FROM employee_payments ep WHERE ep.payroll_id=pi.payroll_id AND ep.employee_id=pi.employee_id AND ep.type='salary'),0) < ROUND(pi.net_salary + COALESCE((SELECT SUM(pa.signed_net_delta) FROM payroll_adjustments pa WHERE pa.payroll_item_id=pi.id),0),2)) THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=?", arrayOf(payrollId, getCurrentDateTime(), payrollId, stationId))
+        db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items pi WHERE pi.payroll_id=? AND COALESCE((SELECT SUM(CASE WHEN ep.station_id=? AND ep.is_deleted=0 AND ep.status IN ('completed','paid') AND COALESCE(ep.reversed_payment_id,0)=0 THEN ep.amount ELSE 0 END) FROM employee_payments ep WHERE ep.payroll_id=pi.payroll_id AND ep.employee_id=pi.employee_id AND ep.type='salary'),0) < ROUND(pi.net_salary + COALESCE((SELECT SUM(pa.signed_net_delta) FROM payroll_adjustments pa WHERE pa.payroll_item_id=pi.id),0),2)) THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=? AND status IN ('approved','paid')", arrayOf(payrollId, stationId, getCurrentDateTime(), payrollId, stationId))
     }
 
     private fun insertPayrollAdjustment(
@@ -17228,6 +17228,19 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         put("notes", c.getString(14)); put("reversed_payment_id", c.getLong(15)); put("reversal_reason", c.getString(16))
                     }
                 }
+                val linkedPayrollId = row.optLong("payroll_id")
+                if (linkedPayrollId > 0L && row.optString("type") in setOf("salary", "deduction", "penalty")) {
+                    val payrollStatus = db.rawQuery(
+                        "SELECT status FROM payroll WHERE id=? AND station_id=? AND is_deleted=0",
+                        arrayOf(linkedPayrollId.toString(), stationScopeId.toString())
+                    ).use { c ->
+                        require(c.moveToFirst()) { "مسيرة الرواتب المرتبطة غير موجودة ضمن المحطة" }
+                        c.getString(0).orEmpty()
+                    }
+                    require(payrollStatus != "closed") {
+                        "لا يمكن عكس دفعة مرتبطة بمسيرة رواتب مغلقة؛ افتح المسيرة بإجراء إداري موثق أولاً"
+                    }
+                }
                 require(row.optString("status") in setOf("completed", "paid")) { "لا يمكن عكس دفعة موظف غير مكتملة أو معكوسة" }
                 require(row.optLong("reversed_payment_id") == 0L && row.optString("reversal_reason").isBlank()) {
                     "تم عكس دفعة الموظف مسبقاً؛ لا يجوز إنشاء عكس ثانٍ"
@@ -23427,16 +23440,21 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val assetType = row.optString("asset_type").lowercase(Locale.ROOT)
             val assetId = row.optLong("asset_id", 0L)
             var meter = 0.0
+            var meterReadingAvailable = false
             if (assetId > 0L) when (assetType) {
-                "pump" -> db.rawQuery("SELECT COALESCE(meter_current,0) FROM pumps WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
-                "nozzle" -> db.rawQuery("SELECT COALESCE(pn.meter_current,0) FROM pump_nozzles pn JOIN pumps p ON p.id=pn.pump_id WHERE pn.id=? AND p.station_id=? AND COALESCE(pn.is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
-                "generator", "building", "other" -> db.rawQuery("SELECT COALESCE(current_odometer,0) FROM fixed_assets WHERE id=? AND station_id=? AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
+                "pump" -> db.rawQuery("SELECT COALESCE(meter_current,0) FROM pumps WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
+                "nozzle" -> db.rawQuery("SELECT COALESCE(pn.meter_current,0) FROM pump_nozzles pn JOIN pumps p ON p.id=pn.pump_id WHERE pn.id=? AND p.station_id=? AND COALESCE(pn.is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
+                "generator", "building", "other" -> db.rawQuery("SELECT COALESCE(current_odometer,0) FROM fixed_assets WHERE id=? AND station_id=? AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) { meter=it.getDouble(0); meterReadingAvailable=true } }
             }
             row.put("meter_current", meter)
+            row.put("meter_reading_available", meterReadingAvailable)
             if (frequency == "meter_based") {
                 val trigger = row.optDouble("meter_trigger", 0.0)
-                row.put("meter_due", trigger > 0.0 && meter >= trigger)
-                row.put("is_due", trigger > 0.0 && meter >= trigger)
+                // Preserve meter_trigger's existing absolute-threshold semantics. A missing
+                // or out-of-scope source must never masquerade as a valid zero reading.
+                val meterDue = meterReadingAvailable && trigger > 0.0 && meter >= trigger
+                row.put("meter_due", meterDue)
+                row.put("is_due", meterDue)
                 row.put("next_due_date", JSONObject.NULL)
                 row.put("days_until_due", JSONObject.NULL)
                 continue
