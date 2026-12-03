@@ -1090,6 +1090,13 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         return value === null || value === undefined || value === '' ? null : Number(value);
     }
     function dueBadge(row) {
+        if (String(row?.frequency_type || '').toLowerCase() === 'meter_based') {
+            if (row.meter_status === 'reading_unavailable') return '<span class="payment-status pending"><i class="fas fa-gauge"></i> قراءة العداد غير متاحة</span>';
+            if (row.meter_status === 'invalid_threshold') return '<span class="payment-status cancelled"><i class="fas fa-triangle-exclamation"></i> حد العداد غير صالح</span>';
+            if (row.meter_due === true) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> بلغ حد العداد</span>';
+            if (row.meter_remaining !== null && row.meter_remaining !== undefined) return '<span class="payment-status pending"><i class="fas fa-gauge"></i> متبقي ' + fmtNum(row.meter_remaining) + '</span>';
+            return '';
+        }
         const days = daysUntilDue(row);
         if (days === null) return '';
         if (days < 0) return '<span class="payment-status failed"><i class="fas fa-exclamation-triangle"></i> متأخر</span>';

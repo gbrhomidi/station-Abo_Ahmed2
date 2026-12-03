@@ -303,6 +303,41 @@ class MaintenanceScheduleStationIsolationRobolectricTest {
     }
 
     @Test
+    fun meterBasedScheduleUsesAbsoluteThresholdAndNeverResetsAfterMaintenance() {
+        val db = helper.writableDatabase
+        val stationId = db.rawQuery("SELECT COALESCE(MAX(id),0)+2400 FROM stations", null).use { c -> check(c.moveToFirst()); c.getInt(0) }
+        insertStation(db, stationId, "TEST-METER-ABS-$stationId", "محطة عداد مطلق")
+        val assetId = insertFixedAsset(db, stationId, "METER-ABS-$stationId")
+        db.update("fixed_assets", ContentValues().apply { put("current_odometer", 999.0) }, "id=? AND station_id=?", arrayOf(assetId.toString(), stationId.toString()))
+        fun evaluate(reading: Double, lastPerformed: String?): JSONObject {
+            db.update("fixed_assets", ContentValues().apply { put("current_odometer", reading) }, "id=? AND station_id=?", arrayOf(assetId.toString(), stationId.toString()))
+            val row = JSONObject().apply {
+                put("frequency_type", "meter_based"); put("frequency_value", 500)
+                put("meter_trigger", 1000.0); put("asset_type", "generator")
+                put("asset_id", assetId); put("station_id", stationId)
+                if (lastPerformed != null) put("last_performed_at", lastPerformed)
+            }
+            helper.enrichMaintenanceScheduleRows(db, org.json.JSONArray().put(row))
+            return row
+        }
+        val below = evaluate(999.0, null)
+        assertTrue(below.getBoolean("meter_reading_available"))
+        assertTrue(!below.getBoolean("meter_due"))
+        assertEquals(1.0, below.getDouble("meter_remaining"), 0.001)
+        assertEquals("not_due", below.getString("meter_status"))
+
+        val atThreshold = evaluate(1000.0, null)
+        assertTrue(atThreshold.getBoolean("meter_due"))
+        assertEquals(0.0, atThreshold.getDouble("meter_remaining"), 0.001)
+        assertEquals("due", atThreshold.getString("meter_status"))
+
+        val aboveAfterMaintenance = evaluate(1001.0, "2026-12-01")
+        assertTrue("completion date must not reset an absolute meter threshold", aboveAfterMaintenance.getBoolean("meter_due"))
+        assertEquals(1.0, aboveAfterMaintenance.getDouble("meter_overdue_by"), 0.001)
+        assertEquals(1000.0, aboveAfterMaintenance.getDouble("meter_trigger"), 0.001)
+    }
+
+    @Test
     fun calendarScheduleEngineHandlesWeeklyMonthlyAndLeapYearBoundaries() {
         val rows = org.json.JSONArray()
             .put(JSONObject().apply {

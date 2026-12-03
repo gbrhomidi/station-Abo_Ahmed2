@@ -23453,11 +23453,22 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             row.put("meter_current", meter)
             row.put("meter_reading_available", meterReadingAvailable)
             if (frequency == "meter_based") {
-                val trigger = row.optDouble("meter_trigger", 0.0)
-                // Preserve meter_trigger's existing absolute-threshold semantics. A missing
-                // or out-of-scope source must never masquerade as a valid zero reading.
-                val meterDue = meterReadingAvailable && trigger > 0.0 && meter >= trigger
+                val trigger = row.optDouble("meter_trigger", Double.NaN)
+                // meter_trigger is an absolute lifetime/current-meter reading, never an interval.
+                // last_performed_at and frequency_value must not reset or offset this threshold.
+                val validTrigger = trigger.isFinite() && trigger > 0.0
+                val validReading = meterReadingAvailable && meter.isFinite() && meter >= 0.0
+                val meterDue = validTrigger && validReading && meter >= trigger
+                row.put("meter_trigger", if (validTrigger) trigger else JSONObject.NULL)
                 row.put("meter_due", meterDue)
+                row.put("meter_remaining", if (validTrigger && validReading) (trigger - meter).coerceAtLeast(0.0) else JSONObject.NULL)
+                row.put("meter_overdue_by", if (meterDue) meter - trigger else 0.0)
+                row.put("meter_status", when {
+                    !validTrigger -> "invalid_threshold"
+                    !validReading -> "reading_unavailable"
+                    meterDue -> "due"
+                    else -> "not_due"
+                })
                 row.put("is_due", meterDue)
                 row.put("next_due_date", JSONObject.NULL)
                 row.put("days_until_due", JSONObject.NULL)
