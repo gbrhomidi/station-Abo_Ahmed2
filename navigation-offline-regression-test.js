@@ -15,7 +15,8 @@ function assert(condition, message) {
 assert(main.includes('collapseSidebarGroups'), 'Main menu must collapse other screen groups when opening one group');
 assert(main.includes('restoreHomeReturnSelection'), 'Main menu must restore the home-return screen selection');
 assert(main.includes('current-screen'), 'Main menu must provide a highlighted current screen state');
-assert(!main.slice(main.indexOf('function restoreHomeReturnSelection'), main.indexOf('// ================================================================\\n        // المفضلة والمستخدمة مؤخراً')).includes('openSidebar()'), 'Returning home must not automatically open the sidebar');
+const restoreSelectionBlock = main.slice(main.indexOf('function restoreHomeReturnSelection'), main.indexOf('function addToRecent'));
+assert(!restoreSelectionBlock.includes('openSidebar()'), 'Returning home must not automatically open the sidebar');
 assert(main.includes('function focusCurrentScreenInSidebar()'), 'Manual drawer opening must focus and reveal the highlighted screen');
 assert(main.includes("scrollIntoView({ block: 'center'"), 'Highlighted screen must be centered in the drawer');
 assert(main.includes('max-height: min(70vh, 900px)'), 'Long screen groups must have a scrollable, viewport-bounded expanded area');
@@ -38,6 +39,10 @@ const missingRuntime = screens.filter(name => {
 });
 assert(missingRuntime.length === 0, `Screens without shared navigation/offline runtime: ${missingRuntime.join(', ')}`);
 new vm.Script(runtime, { filename: 'navigation-runtime.js' });
+const inlineScripts = [...main.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/gi)]
+  .map(match => match[1].trim()).filter(Boolean);
+assert(inlineScripts.length > 0, 'Main dashboard must retain its application script');
+inlineScripts.forEach((source, index) => new vm.Script(source, { filename: `main-inline-${index + 1}.js` }));
 
 async function verifyOfflineSuppressionIsScoped() {
   const { JSDOM } = require('jsdom');
