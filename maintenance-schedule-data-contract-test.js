@@ -1,6 +1,7 @@
 'use strict';
 const fs = require('fs');
 const html = fs.readFileSync('app/src/main/assets/screens/maintenance-schedule.html', 'utf8');
+const db = fs.readFileSync('app/src/main/java/com/aistudio/dieselstationsms/kxmpzq/DatabaseHelper.kt', 'utf8');
 const checks = [
   ['bounded server page size', /const LIST_PAGE_SIZE = 100/.test(html)],
   ['SQLite report used for list retrieval', /invoke\('generate'\+suffix\+'Report',\[JSON\.stringify\(payload\)\]\)/.test(html)],
@@ -15,7 +16,10 @@ const checks = [
   ['export validates complete result count', /if\(rows\.length!==total\)/.test(html)],
   ['export has explicit safety cap', /const MAX_EXPORT_ROWS = 100000/.test(html)],
   ['CSV fields are escaped and rows use CRLF', /text\.replace\(\/"\/g,'""'\)/.test(html) && /join\('\\r\\n'\)/.test(html)],
-  ['existing CRUD bridge config retained', /"listMethod":"getMaintenanceScheduleRecords"/.test(html) && /"reportKind":"operational:MaintenanceSchedule"/.test(html)]
+  ['existing CRUD bridge config retained', /"listMethod":"getMaintenanceScheduleRecords"/.test(html) && /"reportKind":"operational:MaintenanceSchedule"/.test(html)],
+  ['native schedule enrichment exposes due fields', /enrichMaintenanceScheduleRows\(db, result\)/.test(db) && /next_due_date/.test(db) && /days_until_due/.test(db) && /meter_due/.test(db) && /is_due/.test(db)],
+  ['native engine supports meter and weekly day rules', /frequency == "meter_based"/.test(db) && /TemporalAdjusters\.nextOrSame/.test(db) && /dayNames/.test(db)],
+  ['schedule UI consumes native due fields without local date arithmetic', /row\.next_due_date/.test(html) && /row\.days_until_due/.test(html) && !/function nextDueDate\(row\) \{[\s\S]*plusWeeks/.test(html)]
 ];
 for(const [name,ok] of checks)console.log((ok?'PASS ':'FAIL ')+name);
 if(checks.some(x=>!x[1]))process.exit(1);

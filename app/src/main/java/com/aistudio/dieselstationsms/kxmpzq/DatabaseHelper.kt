@@ -20,6 +20,9 @@ import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.Instant
+import java.time.LocalDate
+import java.time.DayOfWeek
+import java.time.temporal.TemporalAdjusters
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -58,7 +61,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 83
+        const val VERSION = 84
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -407,6 +410,12 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     80 -> ensurePayrollMaintenanceIntegritySchema(db)
                     81 -> ensurePayrollMaintenanceIntegritySchema(db)
                     82 -> ensurePayrollAdjustmentsSchema(db)
+                    83 -> {
+                        // V83 -> V84: settlement remains ledger-derived and maintenance
+                        // due fields are served by the native engine.
+                        ensurePayrollMaintenanceIntegritySchema(db)
+                        ensurePayrollAdjustmentsSchema(db)
+                    }
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -6849,6 +6858,18 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             require(c.moveToFirst()) { "بند مسيرة الرواتب غير موجود" }
             financialMoney(c.getDouble(0))
         }.also { require(it >= 0.0) { "صافي استحقاق الموظف أصبح سالباً" } }
+    }
+
+    private fun effectivePayrollPaid(db: SQLiteDatabase, payrollId: Long, employeeId: Long): Double {
+        return db.rawQuery(
+            "SELECT COALESCE(SUM(CASE WHEN status IN ('completed','paid') AND COALESCE(reversed_payment_id,0)=0 THEN amount ELSE 0 END),0) FROM employee_payments WHERE payroll_id=? AND employee_id=? AND type='salary' AND station_id=(SELECT station_id FROM payroll WHERE id=?)",
+            arrayOf(payrollId.toString(), employeeId.toString(), payrollId.toString())
+        ).use { c -> if (c.moveToFirst()) financialMoney(c.getDouble(0)) else 0.0 }
+    }
+
+    private fun refreshPayrollPaymentState(db: SQLiteDatabase, payrollId: Long, stationId: Int) {
+        // Only workflow status is mutable. Snapshot totals and payroll_items remain immutable.
+        db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items pi WHERE pi.payroll_id=? AND COALESCE((SELECT SUM(CASE WHEN ep.status IN ('completed','paid') AND COALESCE(ep.reversed_payment_id,0)=0 THEN ep.amount ELSE 0 END) FROM employee_payments ep WHERE ep.payroll_id=pi.payroll_id AND ep.employee_id=pi.employee_id AND ep.type='salary'),0) < ROUND(pi.net_salary + COALESCE((SELECT SUM(pa.signed_net_delta) FROM payroll_adjustments pa WHERE pa.payroll_item_id=pi.id),0),2)) THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=?", arrayOf(payrollId, getCurrentDateTime(), payrollId, stationId))
     }
 
     private fun insertPayrollAdjustment(
@@ -17065,7 +17086,6 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     }
                 }
                 var payrollItemId = 0L
-                var payrollNet = 0.0
                 var payrollPaid = 0.0
                 var payrollEffectiveNet = 0.0
                 if (payrollId > 0L) {
@@ -17074,7 +17094,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         arrayOf(payrollId.toString(), employeeId.toString(), stationScopeId.toString())
                     ).use { c ->
                         require(c.moveToFirst()) { "مسيرة الرواتب غير مرتبطة بهذا الموظف أو المحطة" }
-                        payrollItemId = c.getLong(0); payrollNet = financialMoney(c.getDouble(1)); payrollPaid = financialMoney(c.getDouble(2)); payrollEffectiveNet = effectivePayrollNet(db, payrollItemId)
+                        payrollItemId = c.getLong(0); payrollPaid = effectivePayrollPaid(db, payrollId, employeeId); payrollEffectiveNet = effectivePayrollNet(db, payrollItemId)
                     }
                     if (status == "completed" && (type == "salary" || isDeduction)) {
                         require(hasPostedPayrollAccrual(db, payrollId, stationScopeId)) { "لا يمكن صرف أو تسوية راتب/خصم مرتبط دون قيد استحقاق مرحل للمسيرة" }
@@ -17157,20 +17177,18 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         appendBankLedgerEntry(db, bankId, "employee_payment", id, reference.ifBlank { "EMP-PAY-$id" }, 0.0, amount, after, label, actorId)
                     }
                     if (payrollItemId > 0L && type == "salary") {
-                        val updated = db.compileStatement("UPDATE payroll_items SET paid_amount=paid_amount+?,payment_status=CASE WHEN paid_amount+?>=? THEN 'paid' ELSE 'pending' END,paid_at=? WHERE id=? AND paid_amount+?<=?").apply {
-                            bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, payrollEffectiveNet)
-                            bindString(4, getCurrentDateTime()); bindLong(5, payrollItemId); bindDouble(6, amount); bindDouble(7, payrollEffectiveNet)
-                        }.executeUpdateDelete()
-                        require(updated == 1) { "تجاوز المبلغ المتبقي في مسيرة الرواتب أو تغير أثناء الصرف" }
-                        db.execSQL("UPDATE payroll SET status=CASE WHEN NOT EXISTS(SELECT 1 FROM payroll_items WHERE payroll_id=? AND payment_status!='paid') THEN 'paid' ELSE 'approved' END,updated_at=? WHERE id=? AND station_id=?", arrayOf(payrollId, getCurrentDateTime(), payrollId, stationScopeId))
+                        // Payroll items are an immutable accrual snapshot. Actual settlement is
+                        // derived from employee_payments, never written back to paid_amount.
+                        require(financialMoney(effectivePayrollPaid(db, payrollId, employeeId) + amount) <= payrollEffectiveNet) {
+                            "تجاوز المبلغ المتبقي الفعلي من صافي مسيرة الرواتب"
+                        }
+                        refreshPayrollPaymentState(db, payrollId, stationScopeId)
                     }
                     if (isDeduction && payrollItemId > 0L) {
                         val adjustedNet = financialMoney(payrollEffectiveNet - amount)
                         require(adjustedNet >= payrollPaid) { "الخصم يتجاوز المتبقي غير المدفوع من مسيرة الرواتب" }
-                        val updated = db.compileStatement("UPDATE payroll_items SET payment_status=CASE WHEN paid_amount>=? THEN 'paid' ELSE 'pending' END WHERE id=?").apply {
-                            bindDouble(1, adjustedNet); bindLong(2, payrollItemId)
-                        }.executeUpdateDelete()
-                        require(updated == 1) { "تعذر تحديث حالة سداد بند الرواتب" }
+                        // A deduction is an immutable compensating ledger entry. Never
+                        // rewrite payroll_items (including payment_status or paid_amount).
                         val journalId = db.rawQuery("SELECT journal_entry_id FROM employee_payments WHERE id=? AND station_id=?", arrayOf(id.toString(), stationScopeId.toString())).use { c ->
                             require(c.moveToFirst() && !c.isNull(0)) { "قيد الخصم غير موجود" }; c.getLong(0)
                         }
@@ -17280,13 +17298,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     arrayOf(id.toString(), stationScopeId.toString())) == 1) { "تم عكس الدفعة مسبقاً أو تغيرت حالتها" }
                 val payrollId = row.optLong("payroll_id")
                 if (payrollId > 0L && row.optString("type") == "salary") {
-                    val payrollItemId = db.rawQuery("SELECT id FROM payroll_items WHERE payroll_id=? AND employee_id=?", arrayOf(payrollId.toString(), row.optLong("employee_id").toString())).use { c -> require(c.moveToFirst()) { "بند مسيرة الرواتب غير موجود" }; c.getLong(0) }
-                    val effectiveNet = effectivePayrollNet(db, payrollItemId)
-                    val changedPayroll = db.compileStatement("UPDATE payroll_items SET paid_amount=MAX(0,paid_amount-?),payment_status=CASE WHEN MAX(0,paid_amount-?)>=? THEN 'paid' ELSE 'pending' END,paid_at=CASE WHEN MAX(0,paid_amount-?)=0 THEN NULL ELSE paid_at END WHERE id=?").apply {
-                        bindDouble(1, amount); bindDouble(2, amount); bindDouble(3, effectiveNet); bindDouble(4, amount); bindLong(5, payrollItemId)
-                    }.executeUpdateDelete()
-                    require(changedPayroll == 1) { "تعذرت إعادة مزامنة دفعة مسيرة الرواتب" }
-                    db.execSQL("UPDATE payroll SET status='approved',updated_at=? WHERE id=? AND station_id=?", arrayOf(getCurrentDateTime(), payrollId, stationScopeId))
+                    // Reversal is a compensating payment/journal entry. The payroll snapshot
+                    // and its paid_amount are never mutated; the effective balance is derived.
+                    refreshPayrollPaymentState(db, payrollId, stationScopeId)
                 } else if (payrollId > 0L && (row.optString("type") == "deduction" || row.optString("type") == "penalty")) {
                     val originalAdjustment = db.rawQuery(
                         "SELECT id,payroll_item_id,amount FROM payroll_adjustments WHERE source_employee_payment_id=? AND station_id=? AND adjustment_type='deduction'",
@@ -17296,11 +17310,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         Triple(c.getLong(0), c.getLong(1), c.getDouble(2))
                     }
                     require(financialMoney(originalAdjustment.third) == amount) { "مبلغ الخصم الأصلي لا يطابق سجل التسوية" }
-                    val effectiveNet = financialMoney(effectivePayrollNet(db, originalAdjustment.second) + amount)
-                    val restored = db.compileStatement("UPDATE payroll_items SET payment_status=CASE WHEN paid_amount>=? THEN 'paid' ELSE 'pending' END WHERE id=?").apply {
-                        bindDouble(1, effectiveNet); bindLong(2, originalAdjustment.second)
-                    }.executeUpdateDelete()
-                    require(restored == 1) { "تعذر تحديث حالة سداد بند الرواتب بعد عكس الخصم" }
+                    // The reversal ledger entry restores the effective net; no snapshot column
+                    // (including payment_status) is rewritten.
                     insertPayrollAdjustment(db, stationScopeId, payrollId, originalAdjustment.second, row.optLong("employee_id"),
                         reversalPaymentId, originalAdjustment.first, "deduction_reversal", amount, reversalReason,
                         reversedAt, actorId, reversalJournalId)
@@ -21711,7 +21722,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             )
             "maintenance_history" -> OperationalTableSpec(
                 table = "maintenance_history",
-                columns = listOf("maintenance_request_id", "event_type", "event_description", "old_value", "new_value", "performed_by", "performed_at"),
+                columns = listOf("maintenance_request_id", "event_type", "event_description", "old_value", "new_value", "performed_by", "performed_at", "station_id", "asset_id"),
                 required = listOf("maintenance_request_id", "event_type", "event_description", "performed_by"),
                 searchColumns = listOf("event_type", "event_description", "old_value", "new_value"),
                 softDeleted = false,
@@ -23288,6 +23299,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             } else if (stationId > 0 && screenKey == "deliveries") {
                 where += "EXISTS (SELECT 1 FROM sales_transactions scope_sale WHERE scope_sale.id = deliveries.sale_id AND scope_sale.station_id = ? AND scope_sale.is_deleted = 0)"
                 args += stationId.toString()
+            } else if (stationId > 0 && screenKey == "maintenance_history") {
+                where += "EXISTS (SELECT 1 FROM maintenance_requests mh_request WHERE mh_request.id = maintenance_history.maintenance_request_id AND mh_request.station_id = ? AND mh_request.is_deleted = 0)"
+                args += stationId.toString()
             }
 
             val includeArchived = params.optBoolean("include_archived", false)
@@ -23397,8 +23411,56 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val sql = "SELECT id, ${selectedColumns.joinToString(", ")} FROM ${operationalFromClause(screenKey, params, spec.table)}$whereSql ORDER BY $orderBy"
             val boundedSql = if (limit > 0) sql + " LIMIT ? OFFSET ?" else sql
             if (limit > 0) { pageArgs.add(limit.toString()); pageArgs.add(offset.toString()) }
-            db.rawQuery(boundedSql, pageArgs.toTypedArray()).use { cursor -> cursorToJsonArray(cursor) }
+            val result = db.rawQuery(boundedSql, pageArgs.toTypedArray()).use { cursor -> cursorToJsonArray(cursor) }
+            if (screenKey == "maintenance_schedule") enrichMaintenanceScheduleRows(db, result)
+            result
         } finally { dbLock.unlock() }
+    }
+
+    private fun enrichMaintenanceScheduleRows(db: SQLiteDatabase, rows: JSONArray) {
+        val today = LocalDate.parse(getCurrentDate())
+        val dayNames = mapOf("saturday" to DayOfWeek.SATURDAY, "sunday" to DayOfWeek.SUNDAY, "monday" to DayOfWeek.MONDAY, "tuesday" to DayOfWeek.TUESDAY, "wednesday" to DayOfWeek.WEDNESDAY, "thursday" to DayOfWeek.THURSDAY, "friday" to DayOfWeek.FRIDAY)
+        for (i in 0 until rows.length()) {
+            val row = rows.optJSONObject(i) ?: continue
+            val frequency = row.optString("frequency_type").lowercase(Locale.ROOT)
+            val interval = row.optInt("frequency_value", 1).coerceAtLeast(1)
+            val assetType = row.optString("asset_type").lowercase(Locale.ROOT)
+            val assetId = row.optLong("asset_id", 0L)
+            var meter = 0.0
+            if (assetId > 0L) when (assetType) {
+                "pump" -> db.rawQuery("SELECT COALESCE(meter_current,0) FROM pumps WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
+                "nozzle" -> db.rawQuery("SELECT COALESCE(pn.meter_current,0) FROM pump_nozzles pn JOIN pumps p ON p.id=pn.pump_id WHERE pn.id=? AND p.station_id=? AND COALESCE(pn.is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
+                "generator", "building", "other" -> db.rawQuery("SELECT COALESCE(current_odometer,0) FROM fixed_assets WHERE id=? AND station_id=? AND COALESCE(is_deleted,0)=0", arrayOf(assetId.toString(), row.optInt("station_id").toString())).use { if (it.moveToFirst()) meter=it.getDouble(0) }
+            }
+            row.put("meter_current", meter)
+            if (frequency == "meter_based") {
+                val trigger = row.optDouble("meter_trigger", 0.0)
+                row.put("meter_due", trigger > 0.0 && meter >= trigger)
+                row.put("is_due", trigger > 0.0 && meter >= trigger)
+                row.put("next_due_date", JSONObject.NULL)
+                row.put("days_until_due", JSONObject.NULL)
+                continue
+            }
+            val baseText = row.optString("last_performed_at").ifBlank { row.optString("start_date") }.take(10)
+            val base = runCatching { LocalDate.parse(baseText) }.getOrNull() ?: continue
+            val due = when (frequency) {
+                "daily" -> base.plusDays(interval.toLong())
+                "weekly" -> {
+                    val target = dayNames[row.optString("day_of_week").lowercase(Locale.ROOT)]
+                    val anchor = base.plusWeeks(interval.toLong())
+                    if (target == null) anchor else anchor.with(TemporalAdjusters.nextOrSame(target))
+                }
+                "monthly" -> base.plusMonths(interval.toLong()).withDayOfMonth(minOf(row.optInt("day_of_month", base.dayOfMonth).coerceAtLeast(1), base.plusMonths(interval.toLong()).lengthOfMonth()))
+                "yearly" -> {
+                    val year = base.plusYears(interval.toLong())
+                    val month = row.optInt("month", base.monthValue).coerceIn(1,12)
+                    val first = LocalDate.of(year.year, month, 1)
+                    first.withDayOfMonth(minOf(row.optInt("day_of_month", base.dayOfMonth).coerceAtLeast(1), first.lengthOfMonth()))
+                }
+                else -> null
+            }
+            if (due != null) { row.put("next_due_date", due.toString()); row.put("days_until_due", java.time.temporal.ChronoUnit.DAYS.between(today, due)); row.put("is_due", !due.isAfter(today)) }
+        }
     }
 
     private fun getOperationalTotalCount(screenKey: String, params: JSONObject = JSONObject()): Int {
@@ -23437,6 +23499,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 where += "EXISTS (SELECT 1 FROM tank_refills scope_tr JOIN tanks scope_t ON scope_t.id = scope_tr.tank_id WHERE scope_tr.id = fuel_quality_tests.refill_id AND scope_t.station_id = ${stationId} AND scope_t.is_deleted = 0)"
             } else if (stationId > 0 && screenKey == "deliveries") {
                 where += "EXISTS (SELECT 1 FROM sales_transactions scope_sale WHERE scope_sale.id = deliveries.sale_id AND scope_sale.station_id = ? AND scope_sale.is_deleted = 0)"
+                args += stationId.toString()
+            } else if (stationId > 0 && screenKey == "maintenance_history") {
+                where += "EXISTS (SELECT 1 FROM maintenance_requests mh_request WHERE mh_request.id = maintenance_history.maintenance_request_id AND mh_request.station_id = ? AND mh_request.is_deleted = 0)"
                 args += stationId.toString()
             }
 
@@ -24644,6 +24709,18 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         require(valid) { "الأصل المحدد غير موجود أو لا يتبع المحطة الحالية أو لا يطابق نوع الأصل" }
     }
 
+    private fun requireMaintenanceHistoryRequestInStation(db: SQLiteDatabase, data: JSONObject) {
+        val requestId = data.optLong("maintenance_request_id", 0L)
+        val stationId = data.optInt("station_id", 0)
+        require(requestId > 0L && stationId > 0) { "طلب الصيانة ونطاق المحطة مطلوبان لسجل الصيانة" }
+        db.rawQuery("SELECT asset_id FROM maintenance_requests WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(requestId.toString(), stationId.toString())).use { c ->
+            require(c.moveToFirst()) { "طلب الصيانة خارج نطاق محطة الجلسة الحالية" }
+            val requestAsset = c.getLong(0)
+            if (!data.has("asset_id") || data.optLong("asset_id", 0L) <= 0L) data.put("asset_id", requestAsset)
+            require(data.optLong("asset_id", requestAsset) == requestAsset) { "أصل سجل الصيانة لا يطابق الطلب المرتبط" }
+        }
+    }
+
     fun saveOperationalRecord(screenKey: String, input: JSONObject, actorId: Long = 0L): Long {
         if (screenKey == "tank_refills") return saveTankRefillRecord(input, input.optInt("station_id", 0), actorId)
         val spec = operationalSpec(screenKey) ?: error("مسار الشاشة غير مسجل: $screenKey")
@@ -24652,6 +24729,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         if (screenKey == "employees") validateEmployeeRecord(data)
         requireOperationalData(spec, data)
         if (screenKey == "maintenance_schedule") requireMaintenanceScheduleAssetInStation(readableDatabase, data)
+        if (screenKey == "maintenance_history") requireMaintenanceHistoryRequestInStation(readableDatabase, data)
         validateFleetRecord(screenKey, data)
         if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests", "calibration_records")) validateModule006Record(screenKey, data)
         dbLock.lock()
@@ -24721,6 +24799,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         if (screenKey == "attendance") validateAttendanceRecord(data, id)
         if (screenKey == "employees") validateEmployeeRecord(data)
         if (screenKey == "maintenance_schedule") requireMaintenanceScheduleAssetInStation(readableDatabase, data)
+        if (screenKey == "maintenance_history") requireMaintenanceHistoryRequestInStation(readableDatabase, data)
         validateFleetRecord(screenKey, data)
         if (screenKey in setOf("tanks", "pumps", "meter_readings", "tank_level_log", "fuel_quality_tests", "calibration_records")) validateModule006Record(screenKey, data)
         dbLock.lock()

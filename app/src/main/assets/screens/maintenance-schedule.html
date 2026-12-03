@@ -1083,33 +1083,11 @@ select.form-input option{background:var(--bg-card);color:var(--text-primary);}
         const last = new Date(first.getFullYear(), first.getMonth()+1, 0).getDate();
         return new Date(first.getFullYear(), first.getMonth(), Math.min(day || date.getDate(), last));
     }
-    function nextDueDate(row) {
-        const freq = String(row.frequency_type || '').toLowerCase();
-        const interval = Math.max(1, Number(row.frequency_value) || 1);
-        // The cycle starts at the server-recorded business date, then resets only
-        // when a linked maintenance request is actually completed.
-        const base = parseBusinessDate(row.last_performed_at || row.start_date);
-        if (!base || freq === 'meter_based') return null;
-        try {
-            if (freq === 'daily') return dateOnly(new Date(base.getFullYear(), base.getMonth(), base.getDate() + interval));
-            if (freq === 'weekly') return dateOnly(new Date(base.getFullYear(), base.getMonth(), base.getDate() + interval * 7));
-            if (freq === 'monthly') return dateOnly(addMonthsClamped(base, interval, Number(row.day_of_month) || base.getDate()));
-            if (freq === 'yearly') {
-                const month = Math.min(12, Math.max(1, Number(row.month) || (base.getMonth()+1)));
-                const year = base.getFullYear() + interval;
-                const last = new Date(year, month, 0).getDate();
-                return dateOnly(new Date(year, month-1, Math.min(Number(row.day_of_month) || base.getDate(), last)));
-            }
-        } catch (_) { return null; }
-        return null;
-    }
+    // Due dates and meter status are authoritative SQLite/Kotlin fields.
+    function nextDueDate(row) { return row && row.next_due_date ? String(row.next_due_date).slice(0, 10) : null; }
     function daysUntilDue(row) {
-        const due = nextDueDate(row);
-        if (!due) return null;
-        const todayDate = parseBusinessDate(typeof businessDayDate === 'function' ? businessDayDate() : '');
-        if (!todayDate) return null;
-        const dueDate = parseBusinessDate(due);
-        return dueDate ? Math.round((dueDate - todayDate) / 86400000) : null;
+        const value = row && row.days_until_due;
+        return value === null || value === undefined || value === '' ? null : Number(value);
     }
     function dueBadge(row) {
         const days = daysUntilDue(row);

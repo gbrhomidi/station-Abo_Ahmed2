@@ -345,6 +345,8 @@ class EmployeePaymentLedgerRobolectricTest {
 
         val originalNet = scalarDouble("SELECT net_salary FROM payroll_items WHERE id=?", itemId)
         val originalDeductions = scalarDouble("SELECT total_deductions FROM payroll_items WHERE id=?", itemId)
+        val originalPaid = scalarDouble("SELECT paid_amount FROM payroll_items WHERE id=?", itemId)
+        val originalPaymentStatus = scalarString("SELECT payment_status FROM payroll_items WHERE id=?", itemId)
         val originalHeaderNet = scalarDouble("SELECT total_net_salary FROM payroll WHERE id=?", payrollId)
         val originalHeaderDeductions = scalarDouble("SELECT total_deductions FROM payroll WHERE id=?", payrollId)
 
@@ -361,10 +363,14 @@ class EmployeePaymentLedgerRobolectricTest {
         assertEquals(originalHeaderDeductions, scalarDouble("SELECT total_deductions FROM payroll WHERE id=?", payrollId), 0.001)
         assertEquals(-10.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE source_employee_payment_id=?", deductionId), 0.001)
         assertEquals(105.0, scalarDouble("SELECT net_salary + COALESCE((SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_item_id=?),0) FROM payroll_items WHERE id=?", itemId, itemId), 0.001)
+        assertEquals(originalPaid, scalarDouble("SELECT paid_amount FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalPaymentStatus, scalarString("SELECT payment_status FROM payroll_items WHERE id=?", itemId))
 
         assertEquals(1, helper.reverseEmployeePaymentRecord(deductionId, stationId.toInt(), actorId, "عكس خصم الاختبار"))
         assertEquals(0.0, scalarDouble("SELECT SUM(signed_net_delta) FROM payroll_adjustments WHERE payroll_item_id=?", itemId), 0.001)
         assertEquals(2, scalar("SELECT COUNT(*) FROM payroll_adjustments WHERE payroll_item_id=?", itemId))
+        assertEquals(originalPaid, scalarDouble("SELECT paid_amount FROM payroll_items WHERE id=?", itemId), 0.001)
+        assertEquals(originalPaymentStatus, scalarString("SELECT payment_status FROM payroll_items WHERE id=?", itemId))
         assertEquals(originalNet, scalarDouble("SELECT net_salary FROM payroll_items WHERE id=?", itemId), 0.001)
         assertEquals(originalDeductions, scalarDouble("SELECT total_deductions FROM payroll_items WHERE id=?", itemId), 0.001)
         assertEquals(originalHeaderNet, scalarDouble("SELECT total_net_salary FROM payroll WHERE id=?", payrollId), 0.001)
