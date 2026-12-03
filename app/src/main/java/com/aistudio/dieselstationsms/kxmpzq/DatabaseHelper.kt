@@ -36266,7 +36266,7 @@ private fun postSalesReversalJournal(
         dbLock.lock()
         try {
             val db = readableDatabase
-            var query = "SELECT h.*, a.asset_name FROM maintenance_history h INNER JOIN maintenance_requests m ON h.maintenance_request_id = m.id INNER JOIN fixed_assets a ON m.asset_id = a.id WHERE a.station_id = ?"
+            var query = "SELECT h.*, a.asset_name FROM maintenance_history h INNER JOIN maintenance_requests m ON h.maintenance_request_id = m.id INNER JOIN fixed_assets a ON m.asset_id = a.id WHERE h.station_id = ? AND m.station_id = ? AND a.station_id = ? AND (h.asset_id IS NULL OR h.asset_id = 0 OR h.asset_id = a.id)"
             val args = mutableListOf(stationId.toString())
 
             if (assetId != null && assetId > 0) { query += " AND a.id = ?"; args.add(assetId.toString()) }
