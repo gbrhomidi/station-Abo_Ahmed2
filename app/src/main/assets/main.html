@@ -930,7 +930,10 @@
         }
 
         .nav-children.open {
-            max-height: 600px;
+            max-height: min(70vh, 900px);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            -webkit-overflow-scrolling: touch;
             padding: 6px 10px 12px;
         }
 
@@ -2058,7 +2061,7 @@
         let notificationsEnabled = true;
         let activeBubbles = new Map(); // Map<type, { element }>
         let notificationsReenableTimer = null;
-        let dashboardCache = null;
+        let dashboardCache = readDashboardCache();
         let androidInterface = null;
         let useAndroidInterface = false;
         let isRefreshing = false;
@@ -3173,15 +3176,12 @@
                 if (children) children.classList.add('open');
                 if (arrow) arrow.classList.add('open');
 
-                // Returning home restores the navigation context, not just the color.
-                openSidebar();
-                requestAnimationFrame(() => {
-                    selected.focus({ preventScroll: true });
-                    selected.scrollIntoView({ block: 'nearest', behavior: 'auto' });
-                    try {
-                        localStorage.removeItem(window.__stationHomeReturnKey || 'station-home-return-target');
-                    } catch (_) {}
-                });
+                // Restore only the highlighted destination. Returning home must never
+                // force the drawer open; the user controls drawer visibility explicitly.
+                selected.setAttribute('aria-current', 'page');
+                try {
+                    localStorage.removeItem(window.__stationHomeReturnKey || 'station-home-return-target');
+                } catch (_) {}
             }
         }
 
@@ -3415,6 +3415,35 @@
         // ================================================================
         // التحكم في القائمة الجانبية
         // ================================================================
+        function focusCurrentScreenInSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            if (!sidebar || !sidebar.classList.contains('open')) return;
+            const selected = sidebar.querySelector('#sidebarNav .nav-child.current-screen');
+            if (!selected) return;
+
+            const reveal = () => {
+                if (!sidebar.classList.contains('open') || !selected.isConnected) return;
+                // Keep focus on the selected destination without invoking the keyboard.
+                selected.focus({ preventScroll: true });
+                selected.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'auto' });
+            };
+            requestAnimationFrame(() => {
+                reveal();
+                // Re-align after the drawer's elastic entrance and viewport/inset changes.
+                setTimeout(reveal, 220);
+                if (window.visualViewport) {
+                    const viewport = window.visualViewport;
+                    const onViewportChange = () => {
+                        reveal();
+                        viewport.removeEventListener('resize', onViewportChange);
+                        viewport.removeEventListener('scroll', onViewportChange);
+                    };
+                    viewport.addEventListener('resize', onViewportChange, { once: true });
+                    viewport.addEventListener('scroll', onViewportChange, { once: true });
+                }
+            });
+        }
+
         function openSidebar() {
             const sidebar = document.getElementById('sidebar');
             const overlay = document.getElementById('sidebarOverlay');
@@ -3428,6 +3457,7 @@
             if (sideTab) sideTab.classList.add('hidden');
 
             animateElasticPath(currentLeadX, SIDEBAR_OPEN, 700);
+            focusCurrentScreenInSidebar();
         }
 
         function closeSidebar() {
@@ -3446,7 +3476,17 @@
             notificationsEnabled = true;
 
             animateElasticPath(currentLeadX, SIDEBAR_CLOSED, 620);
-        }
+            // Rebuild the bubble queue from the last valid dashboard snapshot;
+            // opening the drawer intentionally clears transient bubble DOM.
+            if (dashboardCache) {
+                setTimeout(() => {
+                    const currentSidebar = document.getElementById('sidebar');
+                    if (!currentSidebar || !currentSidebar.classList.contains('open')) {
+                        notificationsEnabled = true;
+                        showRealNotifications(dashboardCache);
+                    }
+                }, 220);
+            }
 
         function toggleSidebar() {
             const sidebar = document.getElementById('sidebar');
@@ -4516,6 +4556,10 @@
         // تهيئة التطبيق
         // ================================================================
         document.addEventListener('DOMContentLoaded', async function() {
+            // Paint the last successful dashboard snapshot immediately, before
+            // menu loading or Android bridge/authentication round-trips complete.
+            if (dashboardCache) updateStatsCards(dashboardCache);
+            else renderSkeletons();
             await loadMenuData();
 
             currentLeadX = SIDEBAR_CLOSED;

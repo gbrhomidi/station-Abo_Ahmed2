@@ -15,6 +15,12 @@ function assert(condition, message) {
 assert(main.includes('collapseSidebarGroups'), 'Main menu must collapse other screen groups when opening one group');
 assert(main.includes('restoreHomeReturnSelection'), 'Main menu must restore the home-return screen selection');
 assert(main.includes('current-screen'), 'Main menu must provide a highlighted current screen state');
+assert(!main.slice(main.indexOf('function restoreHomeReturnSelection'), main.indexOf('// ================================================================\\n        // المفضلة والمستخدمة مؤخراً')).includes('openSidebar()'), 'Returning home must not automatically open the sidebar');
+assert(main.includes('function focusCurrentScreenInSidebar()'), 'Manual drawer opening must focus and reveal the highlighted screen');
+assert(main.includes("scrollIntoView({ block: 'center'"), 'Highlighted screen must be centered in the drawer');
+assert(main.includes('max-height: min(70vh, 900px)'), 'Long screen groups must have a scrollable, viewport-bounded expanded area');
+assert(main.includes('if (dashboardCache) updateStatsCards(dashboardCache);'), 'Cached dashboard cards must paint before asynchronous startup');
+assert(main.includes('showRealNotifications(dashboardCache);'), 'Closing the drawer must restore notification bubbles from the cached snapshot');
 assert(main.includes('hideAllBubbles();'), 'Opening the main menu must hide notification bubbles');
 assert(main.includes("sidebar && sidebar.classList.contains('open')"), 'Notification queue must stay suppressed while the main menu is open');
 assert(runtime.includes('rememberHomeReturnTarget'), 'Shared navigation must persist the screen that requested home');
