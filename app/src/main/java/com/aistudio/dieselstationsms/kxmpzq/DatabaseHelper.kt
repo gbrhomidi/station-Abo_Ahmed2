@@ -26222,7 +26222,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             put("total_debit", original.optDouble("total_credit",0.0)); put("total_credit", original.optDouble("total_debit",0.0)); put("is_balanced",1); put("status","posted"); put("posted_at",getCurrentDateTime()); put("posted_by",userId); put("reversed_entry_id",id); put("reversal_reason",reason.trim()); put("fiscal_year",Calendar.getInstance().get(Calendar.YEAR)); put("fiscal_period",Calendar.getInstance().get(Calendar.MONTH)+1); put("station_id",stationScopeId); put("created_at",getCurrentDateTime()); put("updated_at",getCurrentDateTime()); put("created_by",userId); put("updated_by",userId); put("is_deleted",0)
         })
         for (i in 0 until items.length()) {
-            val item=items.getJSONObject(i); db.insertOrThrow("journal_entry_items",null,ContentValues().apply{put("uuid",UUID.randomUUID().toString());put("journal_entry_id",reverseId);put("line_number",i+1);put("account_id",item.optLong("account_id"));put("debit",item.optDouble("credit",0.0));put("credit",item.optDouble("debit",0.0));if(item.optLong("currency_id",0)>0)put("currency_id",item.optLong("currency_id"));put("exchange_rate",item.optDouble("exchange_rate",1.0));put("description","عكس: "+item.optString("description",""));put("description_ar","عكس: "+item.optString("description_ar",""))})
+            val item=items.getJSONObject(i); db.insertOrThrow("journal_entry_items",null,ContentValues().apply{put("uuid",UUID.randomUUID().toString());put("journal_entry_id",reverseId);put("line_number",i+1);put("account_id",item.optLong("account_id"));put("debit",item.optDouble("credit",0.0));put("credit",item.optDouble("debit",0.0));if(item.optLong("currency_id",0)>0)put("currency_id",item.optLong("currency_id"));put("exchange_rate",item.optDouble("exchange_rate",1.0));put("description","عكس: "+item.optString("description",""));put("description_ar","عكس: "+item.optString("description_ar","")); if(item.optLong("employee_id",0)>0)put("employee_id",item.optLong("employee_id")); if(item.optLong("customer_party_id",0)>0)put("customer_party_id",item.optLong("customer_party_id")); if(item.optLong("supplier_party_id",0)>0)put("supplier_party_id",item.optLong("supplier_party_id")); put("cost_center",item.optString("cost_center","")); put("project_code",item.optString("project_code",""))})
         }
         db.update("journal_entries",ContentValues().apply{put("status","reversed");put("reversed_entry_id",reverseId);put("reversal_reason",reason.trim());put("updated_at",getCurrentDateTime());put("updated_by",userId)},"id=? AND station_id=? AND is_deleted=0",arrayOf(id.toString(),stationScopeId.toString()))
         writeJournalAudit(db,userId,"reverse",id,original,journalEntryRow(db,id,stationScopeId))
@@ -37982,6 +37982,75 @@ private fun postSalesReversalJournal(
             }
             require(status !in setOf("completed", "paid", "reversed")) { "لا يمكن حذف دفعة مالية مرحّلة أو معكوسة؛ استخدم مسار العكس والسجل المحاسبي" }
             db.delete("employee_payments", "id = ? AND station_id = ? AND is_deleted = 0", arrayOf(id.toString(), stationScopeId.toString()))
+        } finally { dbLock.unlock() }
+    }
+
+
+    /** Read-only employee sub-ledger sourced from posted journal lines. */
+    fun getEmployeeAccountingStatement(employeeId: Long, stationScopeId: Int): JSONObject {
+        require(employeeId > 0L && stationScopeId > 0) { "معرف الموظف أو نطاق المحطة غير صالح" }
+        dbLock.lock()
+        return try {
+            val db = readableDatabase
+            val employee = db.rawQuery("SELECT id, COALESCE(NULLIF(full_name_ar,''),full_name,'') employee_name, employee_code FROM employees WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(employeeId.toString(),stationScopeId.toString())).use { c ->
+                require(c.moveToFirst()) { "الموظف غير موجود ضمن المحطة الحالية" }
+                JSONObject().put("id",c.getLong(0)).put("name",c.getString(1)).put("employee_code",c.getString(2))
+            }
+            val ids = mutableListOf<Long>()
+            db.rawQuery("""
+                SELECT DISTINCT je.id FROM journal_entries je
+                WHERE je.station_id=? AND je.is_deleted=0 AND je.status='posted'
+                AND (EXISTS(SELECT 1 FROM journal_entry_items x WHERE x.journal_entry_id=je.id AND x.employee_id=?)
+                  OR EXISTS(SELECT 1 FROM employee_payments ep WHERE ep.station_id=? AND ep.employee_id=? AND ep.is_deleted=0 AND ep.journal_entry_id=je.id)
+                  OR EXISTS(SELECT 1 FROM employee_payments ep JOIN journal_entries o ON o.id=ep.journal_entry_id
+                            WHERE ep.station_id=? AND ep.employee_id=? AND ep.is_deleted=0 AND o.reversed_entry_id=je.id))
+                ORDER BY date(je.entry_date),je.id
+            """.trimIndent(),arrayOf(stationScopeId.toString(),employeeId.toString(),stationScopeId.toString(),employeeId.toString(),stationScopeId.toString(),employeeId.toString())).use { q -> while(q.moveToNext()) ids += q.getLong(0) }
+            val entries=JSONArray()
+            var debit=0.0; var credit=0.0
+            for(id in ids){
+                val header=journalEntryRow(db,id,stationScopeId)?:continue
+                val all=journalItemsForEntry(db,id)
+                val own=JSONArray(); val others=JSONArray()
+                for(i in 0 until all.length()){
+                    val line=all.optJSONObject(i)?:continue
+                    if(line.optLong("employee_id",0L)==employeeId){
+                        own.put(line); debit+=line.optDouble("debit",0.0); credit+=line.optDouble("credit",0.0)
+                    } else others.put(line)
+                }
+                // Older reversal routines did not copy employee_id to the reversing line.
+                // Recover the employee line from its original journal and invert it once.
+                if(own.length()==0 && header.optLong("reversed_entry_id",0L)>0L){
+                    val original=journalItemsForEntry(db,header.optLong("reversed_entry_id"))
+                    for(i in 0 until original.length()){
+                        val src=original.optJSONObject(i)?:continue
+                        if(src.optLong("employee_id",0L)!=employeeId)continue
+                        val recovered=JSONObject(src.toString()).put("journal_entry_id",id)
+                            .put("debit",src.optDouble("credit",0.0)).put("credit",src.optDouble("debit",0.0))
+                            .put("is_legacy_reversal_employee_line",true)
+                        own.put(recovered); debit+=recovered.optDouble("debit",0.0); credit+=recovered.optDouble("credit",0.0)
+                    }
+                }
+                if(own.length()==0)continue
+                header.put("items",all); header.put("employee_lines",own); header.put("counterpart_lines",others)
+                header.put("is_reversal",header.optLong("reversed_entry_id",0L)>0L || header.optString("reference_type")=="reversal")
+                entries.put(header)
+            }
+            val pending=db.rawQuery("""
+                SELECT COUNT(DISTINCT je.id) FROM journal_entries je
+                WHERE je.station_id=? AND je.is_deleted=0 AND je.status IN ('draft','cancelled')
+                AND (EXISTS(SELECT 1 FROM journal_entry_items x WHERE x.journal_entry_id=je.id AND x.employee_id=?)
+                  OR EXISTS(SELECT 1 FROM employee_payments ep WHERE ep.station_id=? AND ep.employee_id=? AND ep.is_deleted=0 AND ep.journal_entry_id=je.id))
+            """.trimIndent(),arrayOf(stationScopeId.toString(),employeeId.toString(),stationScopeId.toString(),employeeId.toString())).use{if(it.moveToFirst())it.getInt(0)else 0}
+            val net=debit-credit
+            JSONObject().apply{
+                put("employee",employee);put("entries",entries);put("entry_count",entries.length())
+                put("debit_total",debit);put("credit_total",credit)
+                put("net_debit",if(net>0)net else 0.0);put("net_credit",if(net<0)-net else 0.0);put("net_balance",net)
+                put("pending_or_cancelled_entry_count",pending)
+                put("basis","posted journal_entry_items.employee_id")
+                put("reversal_policy","reversed originals excluded; posted reversal included once")
+            }
         } finally { dbLock.unlock() }
     }
 
