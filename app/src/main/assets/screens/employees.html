@@ -151,13 +151,15 @@ button{
 }
 
 .header-actions{
-    display:flex;
+    display:flex!important;
     align-items:center;
     gap:7px;
     flex-shrink:0;
-    position:absolute;
-    left:10px;
-    top:12px;
+    position:absolute!important;
+    left:10px!important;
+    right:auto!important;
+    top:12px!important;
+    z-index:2;
 }
 
 .icon-btn{
@@ -328,6 +330,19 @@ button{
     font-size:.98rem;
     font-weight:950;
 }
+.employee-view-tools{display:flex;align-items:center;gap:5px;flex:0 0 auto;}
+.employee-view-btn{border:1px solid var(--border);background:var(--surface-2);color:var(--muted);border-radius:9px;padding:6px 9px;font:800 .68rem var(--font-sans);white-space:nowrap;}
+.employee-view-btn[aria-pressed="true"]{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);}
+#cards.view-table{display:block;overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
+.employee-table{width:100%;min-width:760px;border-collapse:collapse;font-size:.72rem;}
+.employee-table th,.employee-table td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap;}
+.employee-table th{background:var(--primary-soft);color:var(--primary);font-weight:950;}
+.employee-tree{display:grid;gap:10px;}
+.employee-tree-group{border:1px solid var(--border);border-radius:13px;padding:10px;background:var(--surface-2);}
+.employee-tree-group>summary{font-weight:950;color:var(--primary);cursor:pointer;text-align:right;}
+.employee-tree-items{display:grid;gap:7px;margin-top:9px;padding-right:12px;}
+.employee-tree-item{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:8px;border-right:3px solid var(--primary);background:var(--surface);border-radius:8px;text-align:right;}
+.employee-tree-item small{color:var(--muted);}
 
 .badge{
     padding:5px 10px;
@@ -877,6 +892,10 @@ button{
    ========================================================= */
 
 @media(max-width:760px){
+    .panel-head{gap:6px;flex-wrap:nowrap;}
+    .panel-head h2{font-size:.78rem;white-space:nowrap;}
+    .employee-view-tools{gap:3px;}
+    .employee-view-btn{padding:5px 6px;font-size:.62rem;}
     .stats{
         grid-template-columns:repeat(2,1fr);
     }
@@ -1116,14 +1135,14 @@ button{
 <section class="panel">
 
     <div class="panel-head">
-        <h2>
-            <i class="fas fa-address-card"></i>
-            سجلات الموظفين
-        </h2>
-
+        <h2><i class="fas fa-address-card"></i> سجلات الموظفين</h2>
+        <div class="employee-view-tools" role="group" aria-label="طريقة عرض سجلات الموظفين">
+            <button type="button" class="employee-view-btn" data-employee-view="table" aria-pressed="false">جدول</button>
+            <button type="button" class="employee-view-btn" data-employee-view="tree" aria-pressed="false">شجرة</button>
+            <button type="button" class="employee-view-btn" data-employee-view="cards" aria-pressed="true">بطاقة</button>
+        </div>
         <span class="badge" id="count">0</span>
     </div>
-
     <div class="cards" id="cards"></div>
 
 </section>
@@ -1336,7 +1355,9 @@ const $ = id => document.getElementById(id);
 
 const state = {
     rows: [],
+    drivers: [],
     filtered: [],
+    viewMode: 'cards',
     editing: null,
     filter: 'all',
     parties: [],
@@ -2718,8 +2739,9 @@ RENDER
 
 function render(){
 
-const rows =
-    state.filtered;
+const rows = state.filtered;
+$('cards').className = 'cards' + (state.viewMode === 'table' ? ' view-table' : state.viewMode === 'tree' ? ' employee-tree' : '');
+document.querySelectorAll('[data-employee-view]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.employeeView === state.viewMode)));
 
 $('kTotal').textContent =
     rows.length.toLocaleString('ar');
@@ -2775,6 +2797,15 @@ if(!rows.length){
     return;
 }
 
+if(state.viewMode === 'table'){
+    $('cards').innerHTML = `<table class="employee-table"><thead><tr><th>الاسم</th><th>رقم الموظف/السائق</th><th>القسم</th><th>المسمى</th><th>الهاتف</th><th>الحالة</th><th>الراتب</th><th>النوع</th></tr></thead><tbody>${rows.map((x,i)=>`<tr><td>${esc(x.full_name_ar||x.full_name||'—')}</td><td>${esc(x.employee_code||'—')}</td><td>${esc(x.department||'—')}</td><td>${esc(x.job_title||'—')}</td><td>${esc(x.phone||'—')}</td><td>${esc(x.status||'—')}</td><td>${esc(x.total_salary||0)}</td><td>${x.__driverRecord?'سائق':'موظف'}</td></tr>`).join('')}</tbody></table>`;
+    return;
+}
+if(state.viewMode === 'tree'){
+    const groups = new Map(); rows.forEach(row=>{const key=String(row.department||'غير محدد');if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row);});
+    $('cards').innerHTML = `<div class="employee-tree">${Array.from(groups.entries()).sort((a,b)=>a[0].localeCompare(b[0],'ar')).map(([group,items])=>`<details class="employee-tree-group" open><summary>${esc(group)} (${items.length.toLocaleString('ar')})</summary><div class="employee-tree-items">${items.map(row=>`<div class="employee-tree-item"><span><b>${esc(row.full_name_ar||row.full_name||'—')}</b><br><small>${esc(row.job_title||'—')} · ${row.__driverRecord?'سائق':'موظف'}</small></span><small>${esc(row.phone||'')}</small></div>`).join('')}</div></details>`).join('')}</div>`;
+    return;
+}
 $('cards').innerHTML =
     rows
         .map(
@@ -2796,6 +2827,9 @@ $('cards').innerHTML =
                     )?.[1] ??
                     x.status;
 
+                if(x.__driverRecord){
+                    return `<article class="employee-card" style="animation-delay:${i*35}ms"><div class="avatar"><i class="fas fa-truck"></i></div><div class="employee-name">${esc(x.full_name_ar||x.full_name||'سائق')}</div><div class="employee-code">${esc(x.employee_code)} · سجل السائقين</div><span class="status ${x.status==='active'?'active':'inactive'}">${esc(x.status==='active'?'نشط':x.status||'—')}</span><div class="card-grid">${[['القسم','النقل واللوجستيات'],['المسمى',x.job_title||'سائق'],['الهاتف',x.phone],['رقم الرخصة',x.license_number],['انتهاء الرخصة',x.license_expiry_date],['المركبة',x.vehicle_id],['الراتب',x.salary]].map(a=>`<div class="info"><small>${esc(a[0])}</small><b>${esc(a[1])}</b></div>`).join('')}</div><div class="actions"><button class="btn primary" onclick="location.href='drivers.html'">إدارة سجل السائق</button></div></article>`;
+                }
                 return `
                 <article
                     class="employee-card"
@@ -2919,19 +2953,20 @@ try{
         rowsOf(
             await invoke(
                 'getEmployeeRecords',
-                [
-                    JSON.stringify({
-                        limit:500,
-                        search:''
-                    })
-                ]
+                [JSON.stringify({limit:5000,offset:0,search:''})]
             )
         );
 
-    $('offline')
-        .classList
-        .remove('show');
-
+    state.drivers = rowsOf(await invoke('getDriverRecords', [JSON.stringify({limit:5000,offset:0,search:''})]));
+    const employeeKeys = new Set(state.rows.map(row => [String(row.full_name_ar||row.full_name||'').trim().toLocaleLowerCase(),String(row.phone||'').replace(/\\D/g,'')].join('|')).filter(key=>key!=='|'));
+    const driverEmployees = state.drivers.filter(driver => {
+        const key = [String(driver.full_name_ar||driver.full_name||'').trim().toLocaleLowerCase(),String(driver.phone||'').replace(/\\D/g,'')].join('|');
+        if(key!=='|' && employeeKeys.has(key)) return false;
+        if(key!=='|') employeeKeys.add(key);
+        return true;
+    }).map(driver => ({...driver,id:driver.id,employee_code:driver.driver_code||('DRV-'+driver.id),department:'النقل واللوجستيات',job_title:driver.job_title||'سائق',employment_type:'full_time',total_salary:driver.salary||0,status:driver.status||'active',__driverRecord:true,__driverId:driver.id}));
+    state.rows = state.rows.concat(driverEmployees);
+    $('offline').classList.remove('show');
     apply();
 
 }catch(e){
@@ -3019,7 +3054,7 @@ const row =
     );
 
 if(row){
-
+    if(row.__driverRecord){ location.href='drivers.html'; return; }
     buildForm(row);
 
     openModal('formModal');
@@ -3488,6 +3523,7 @@ EVENTS
 
 $('themeBtn').onclick =
 toggleTheme;
+document.querySelectorAll('[data-employee-view]').forEach(button=>button.addEventListener('click',()=>{state.viewMode=button.dataset.employeeView;render();}));
 
 $('search').oninput =
 apply;

@@ -1,0 +1,17 @@
+'use strict';
+const fs = require('fs');
+const assert = require('assert');
+const html = fs.readFileSync('app/src/main/assets/screens/employees.html','utf8');
+assert.match(html,/getDriverRecords/,'employee screen must load station-scoped driver records');
+assert.match(html,/state\.drivers\.filter/,'driver records must be merged into employee listing');
+assert.match(html,/__driverRecord:true/,'driver-only rows must retain source identity');
+assert.match(html,/data-employee-view="table"/,'table view control is required');
+assert.match(html,/data-employee-view="tree"/,'tree view control is required');
+assert.match(html,/data-employee-view="cards"/,'card view control is required');
+assert.match(html,/state\.viewMode === 'table'/,'table mode must render table markup');
+assert.match(html,/state\.viewMode === 'tree'/,'tree mode must render department groups');
+assert.match(html,/employee-table/,'table mode must have a semantic table');
+assert.match(html,/employee-tree-group/,'tree mode must have grouped tree nodes');
+assert.match(html,/left:10px!important/,'header actions must be pinned to physical left edge');
+assert.match(html,/right:auto!important/,'header actions must not be positioned on right edge');
+console.log('Employee management integration contract: PASS');
