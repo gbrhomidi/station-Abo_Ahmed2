@@ -24,11 +24,14 @@ assert.match(nav,/new URL\('employees\.html', window\.location\.href\)/,'employe
 assert.match(nav,/new URL\('\.\.\/main\.html', window\.location\.href\)/,'default home must remain the main dashboard');
 
 const kotlin=fs.readFileSync('app/src/main/java/com/aistudio/dieselstationsms/kxmpzq/MainActivity.kt','utf8');
-const nav=fs.readFileSync('app/src/main/assets/assets-local/js/navigation-runtime.js','utf8');
+// nav was declared above; reuse the same source string.
 assert.doesNotMatch(html,/<section class=\"performance-panel\"/,'performance panel must not remain below employee list');
 assert.match(html,/getEmployeePerformance/,'saved evaluations must load from SQLite');
 assert.match(html,/performanceRecords/,'evaluation rows must be stored in screen state');
 assert.match(html,/performanceManagerModal/,'performance manager must use a modal');
+assert.match(html,/performanceEmployeeSelect/,'new performance review must select a real employee');
+assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
+assert.match(html,/employee_performance/,'performance storage must be the dedicated SQLite table');
 assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
 assert.match(html,/exportPerformanceCSV/,'evaluations must export CSV');
 assert.match(html,/printPerformance/,'evaluations must be printable');
