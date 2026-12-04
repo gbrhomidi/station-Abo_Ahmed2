@@ -83,9 +83,13 @@ class EmployeeAccountingStatementRobolectricTest {
 
         val report = helper.getEmployeeAccountingStatement(employeeId, 1)
         assertEquals(2, report.getInt("entry_count"))
-        assertEquals(175.0, report.getDouble("debit_total"), 0.000001)
+        // The reversed original is intentionally excluded. Only the posted reversal
+        // (credit 100) and the independent posted employee entry (debit 75) count.
+        assertEquals(75.0, report.getDouble("debit_total"), 0.000001)
         assertEquals(100.0, report.getDouble("credit_total"), 0.000001)
-        assertEquals(75.0, report.getDouble("net_balance"), 0.000001)
+        assertEquals(0.0, report.getDouble("net_debit"), 0.000001)
+        assertEquals(25.0, report.getDouble("net_credit"), 0.000001)
+        assertEquals(-25.0, report.getDouble("net_balance"), 0.000001)
         assertEquals(1, report.getInt("pending_or_cancelled_entry_count"))
         val entries = report.getJSONArray("entries")
         assertTrue((0 until entries.length()).any { entries.getJSONObject(it).getLong("id") == reversal })
