@@ -2098,6 +2098,7 @@ body {
                 case 'getJournalEntryDetails': raw = bridge.getJournalEntryDetails(Number(p.id)); break;
                 case 'getEmployees': raw = bridge.getEmployees(); break;
                 case 'getEmployeePaymentReport': raw = bridge.getEmployeePaymentReport(JSON.stringify(p)); break;
+                case 'getEmployeeAccountingStatement': raw = bridge.getEmployeeAccountingStatement(Number(p.employee_id)); break;
                 default:
                     return Promise.reject({ success: false, error: 'عملية Bridge غير مدعومة: ' + action });
             }
@@ -2503,24 +2504,22 @@ body {
     }
     async function loadEmployeeStatement(employeeId){
       var id=Number(employeeId);if(!Number.isInteger(id)||id<=0)return;
-      var target=document.getElementById('employeeStatementContent');target.innerHTML='<div class="empty-state">جارٍ جلب كشف الموظف من SQLite...</div>';
+      var target=document.getElementById('employeeStatementContent');
+      target.innerHTML='<div class="empty-state">جارٍ تحميل الأستاذ الفرعي من القيود المرحلة...</div>';
       try{
-        var res=await apiCall('getEmployeePaymentReport',{employee_id:id,limit:1000,offset:0});if(res.success===false)throw new Error(res.message||res.error||'تعذر تحميل كشف الموظف');
-        var rows=Array.isArray(res.data)?res.data:(Array.isArray(res)?res:[]);employeeStatementState.rows=rows;
-        var emp=employeeStatementState.employees.find(function(e){return Number(e.id)===id;})||{},name=emp.full_name_ar||emp.full_name||emp.employee_name||('موظف #'+id);
-        var valid=rows.filter(function(r){return !['rejected','reversed'].includes(String(r.status||'').toLowerCase());});
-        var due=valid.filter(function(r){return ['salary','bonus','allowance'].includes(String(r.type||r.payment_type||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
-        var against=valid.filter(function(r){return ['advance','deduction','penalty'].includes(String(r.type||r.payment_type||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
-        var paid=valid.filter(function(r){return ['paid','completed'].includes(String(r.status||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
-        var pending=valid.filter(function(r){return ['pending','under_review'].includes(String(r.status||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
-        var keys=Array.from(new Set(rows.reduce(function(a,r){return a.concat(Object.keys(r||{}));},[])));
-        var priority=['id','date','type','amount','status','description','period_from','period_to','reference','payroll_id','payment_method','cash_box_id','bank_account_id','journal_entry_id','reversed_payment_id','operator_name','notes'];
-        var cols=priority.filter(function(k){return keys.includes(k);}).concat(keys.filter(function(k){return !priority.includes(k);}));
-        var typeNames={salary:'راتب',advance:'سلفة',bonus:'مكافأة',deduction:'خصم',allowance:'بدل',penalty:'جزاء',other:'أخرى'};
-        var statusNames={paid:'مدفوعة',completed:'مرحّلة/مدفوعة',pending:'معلقة',under_review:'قيد المراجعة',rejected:'مرفوضة',reversed:'معكوسة'};
-        var table=rows.length?'<div style="overflow:auto;margin-top:14px"><table style="width:100%;min-width:760px;border-collapse:collapse"><thead><tr>'+cols.map(function(k){return '<th style="padding:9px;border-bottom:2px solid var(--border);white-space:nowrap">'+employeeStatementEsc(employeeStatementLabels[k]||k)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(k){var v=r[k];if(k==='type'||k==='payment_type')v=typeNames[String(v)]||v;if(k==='status')v=statusNames[String(v)]||v;if(k==='amount')v=employeeStatementMoney(v);return '<td style="padding:8px;border-bottom:1px solid var(--border);text-align:center">'+employeeStatementEsc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">لا توجد حركات مالية مسجلة لهذا الموظف.</div>';
-        target.innerHTML='<section style="padding:12px;border:1px solid var(--border);border-radius:14px"><h3 style="margin-bottom:10px">كشف حساب: '+employeeStatementEsc(name)+'</h3><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px"><div class="kpi"><b>'+employeeStatementMoney(due)+'</b><span>رواتب وبدلات ومكافآت</span></div><div class="kpi"><b>'+employeeStatementMoney(against)+'</b><span>سلف وخصومات وجزاءات</span></div><div class="kpi"><b>'+employeeStatementMoney(paid)+'</b><span>مدفوع/مرحّل</span></div><div class="kpi"><b>'+employeeStatementMoney(pending)+'</b><span>معلق/قيد المراجعة</span></div><div class="kpi"><b>'+rows.length+'</b><span>عدد الحركات</span></div></div><p style="margin-top:10px;color:var(--text-muted);font-size:.78rem">الأرقام أعلاه إجماليات تصنيفية لحركات الموظف المسجلة في employee_payments، وليست رصيداً صافياً محاسبياً؛ يظهر رقم القيد والمرجع وحالة العكس ضمن تفاصيل كل حركة عند توفرها.</p>'+table+'</section>';
-      }catch(err){target.textContent=err.message||'تعذر تحميل كشف الموظف';showToast(target.textContent,'error');}
+        var res=await apiCall('getEmployeeAccountingStatement',{employee_id:id});
+        if(res.success===false)throw new Error(res.message||res.error||'تعذر تحميل كشف الموظف المحاسبي');
+        var report=res.data&&typeof res.data==='object'?res.data:res;
+        var entries=Array.isArray(report.entries)?report.entries:[];
+        var emp=report.employee||employeeStatementState.employees.find(function(e){return Number(e.id)===id;})||{};
+        var name=emp.name||emp.full_name_ar||emp.full_name||('موظف #'+id), money=employeeStatementMoney;
+        var rows=[];
+        entries.forEach(function(e){(Array.isArray(e.employee_lines)?e.employee_lines:[]).forEach(function(l){rows.push({e:e,l:l,other:Array.isArray(e.counterpart_lines)?e.counterpart_lines:[]});});});
+        var table=rows.length?'<div style="overflow:auto;margin-top:14px"><table style="width:100%;min-width:1050px;border-collapse:collapse"><thead><tr><th>التاريخ/رقم القيد</th><th>البيان والمرجع</th><th>حساب الموظف</th><th>مدين</th><th>دائن</th><th>الحسابات المقابلة</th><th>الحالة</th></tr></thead><tbody>'+
+        rows.map(function(x){var e=x.e,l=x.l,others=x.other.map(function(c){return '<div style="padding:4px;border-bottom:1px dashed var(--border)"><b>'+employeeStatementEsc((c.account_code||'')+' '+(c.account_name||''))+'</b><br>'+employeeStatementEsc(c.description_ar||c.description||'')+'<br>مدين: '+money(c.debit)+' | دائن: '+money(c.credit)+'</div>';}).join('')||'—';
+        return '<tr><td>'+employeeStatementEsc(e.entry_date||'')+'<br><b>'+employeeStatementEsc(e.entry_number||('#'+e.id))+'</b></td><td>'+employeeStatementEsc(e.description_ar||e.description||'')+'<br>'+employeeStatementEsc(e.reference_code||e.reference_type||'')+'</td><td><b>'+employeeStatementEsc((l.account_code||'')+' '+(l.account_name||''))+'</b><br>'+employeeStatementEsc(l.description_ar||l.description||'')+'</td><td>'+money(l.debit)+'</td><td>'+money(l.credit)+'</td><td style="text-align:right">'+others+'</td><td>'+employeeStatementEsc(e.status||'posted')+(e.is_reversal?' — عكس':'')+'</td></tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">لا توجد قيود يومية مرحلة مرتبطة بهذا الموظف.</div>';
+        target.innerHTML='<section style="padding:12px;border:1px solid var(--border);border-radius:14px"><h3>كشف حساب محاسبي: '+employeeStatementEsc(name)+'</h3><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px"><div class="kpi"><b>'+money(report.debit_total)+'</b><span>إجمالي المدين</span></div><div class="kpi"><b>'+money(report.credit_total)+'</b><span>إجمالي الدائن</span></div><div class="kpi"><b>'+money(report.net_debit)+'</b><span>رصيد مدين</span></div><div class="kpi"><b>'+money(report.net_credit)+'</b><span>رصيد دائن</span></div><div class="kpi"><b>'+Number(report.entry_count||0)+'</b><span>قيود مرحلة</span></div></div><p style="margin:10px 0;color:var(--text-muted);font-size:.78rem">الرصيد محسوب من سطور الموظف في القيود المرحلة فقط، لا من تصنيفات الرواتب. القيد الأصلي المعكوس مستبعد ويُحتسب قيد العكس المرحّل مرة واحدة. القيود المسودة/الملغاة المستبعدة: '+Number(report.pending_or_cancelled_entry_count||0)+'.</p>'+table+'</section>';
+      }catch(err){target.textContent=err.message||'تعذر تحميل كشف الموظف المحاسبي';showToast(target.textContent,'error');}
     }
     function closeEmployeeStatement(event){if(event&&event.target!==event.currentTarget)return;document.getElementById('employeeStatementModal').classList.remove('show');document.body.style.overflow='';}
     document.addEventListener('change',function(e){if(e.target&&e.target.id==='employeeStatementSelect')loadEmployeeStatement(e.target.value);});
