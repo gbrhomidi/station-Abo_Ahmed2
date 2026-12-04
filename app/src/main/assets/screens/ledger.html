@@ -1880,7 +1880,7 @@ body {
             <i class="fas fa-chart-pie"></i>
             <span>ملخص</span>
         </button>
-        <button class="nav-item" onclick="openReport('ledger')">
+        <button class="nav-item" onclick="openEmployeeStatement()">
             <i class="fas fa-book"></i>
             <span>كشف حساب</span>
         </button>
@@ -1898,6 +1898,13 @@ body {
         </button>
     </nav>
 
+    <div id="employeeStatementModal" class="report-modal-overlay" style="z-index:1200" onclick="closeEmployeeStatement(event)">
+      <div class="report-modal" style="max-width:1100px;width:96%;max-height:92vh;overflow:auto" onclick="event.stopPropagation()">
+        <div class="modal-header"><h3 class="modal-title"><i class="fas fa-user-tie"></i> كشف حساب الموظف</h3><button class="modal-close" onclick="closeEmployeeStatement()"><i class="fas fa-times"></i></button></div>
+        <div class="form-group" style="margin:12px 0"><label class="form-label" for="employeeStatementSelect">اختر الموظف</label><select class="form-input" id="employeeStatementSelect"><option value="">جارٍ تحميل الموظفين...</option></select></div>
+        <div id="employeeStatementContent" aria-live="polite"><div class="empty-state">اختر موظفاً لعرض كشف حسابه.</div></div>
+      </div>
+    </div>
     <!-- ============================================================
          مودال التقارير
          ============================================================ -->
@@ -2089,6 +2096,8 @@ body {
                 case 'getLedgerEntries':      raw = bridge.getLedgerEntries(JSON.stringify(p)); break;
                 case 'generateLedgerReport':  raw = bridge.generateLedgerReport(JSON.stringify(p)); break;
                 case 'getJournalEntryDetails': raw = bridge.getJournalEntryDetails(Number(p.id)); break;
+                case 'getEmployees': raw = bridge.getEmployees(); break;
+                case 'getEmployeePaymentReport': raw = bridge.getEmployeePaymentReport(JSON.stringify(p)); break;
                 default:
                     return Promise.reject({ success: false, error: 'عملية Bridge غير مدعومة: ' + action });
             }
@@ -2472,6 +2481,49 @@ body {
     // ============================================================
     let currentReportType = 'trial_balance';
     let reportData = [];
+
+    const employeeStatementState = { employees: [], rows: [] };
+    const employeeStatementLabels = {id:'رقم الحركة',employee_id:'رقم الموظف',employee_name:'اسم الموظف',employee_name_ar:'اسم الموظف',employee_code:'الرقم الوظيفي',department:'القسم',job_title:'المسمى الوظيفي',type:'نوع الحركة',payment_type:'نوع الحركة',amount:'المبلغ',date:'التاريخ',payment_date:'التاريخ',period_from:'بداية الفترة',period_to:'نهاية الفترة',status:'الحالة',description:'البيان',notes:'ملاحظات',reference:'المرجع',payroll_id:'مسيرة الرواتب',operator:'منفذ العملية',operator_name:'اسم المنفذ',cash_box_id:'الصندوق',bank_account_id:'الحساب البنكي',payment_method:'طريقة الصرف',journal_entry_id:'رقم القيد المحاسبي',reversed_payment_id:'الحركة المعكوسة',deduction_reason:'سبب الخصم',created_at:'تاريخ الإنشاء',updated_at:'آخر تحديث'};
+    function employeeStatementEsc(v){return String(v==null?'—':v).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+    function employeeStatementMoney(v){return (Number(v)||0).toLocaleString('ar-YE',{minimumFractionDigits:2,maximumFractionDigits:2});}
+    async function openEmployeeStatement(){
+      var modal=document.getElementById('employeeStatementModal');modal.classList.add('show');document.body.style.overflow='hidden';
+      document.querySelectorAll('.bottom-nav .nav-item').forEach(function(b){b.classList.remove('active');});
+      var active=document.querySelector('.bottom-nav .nav-item[onclick="openEmployeeStatement()"]');if(active)active.classList.add('active');
+      var select=document.getElementById('employeeStatementSelect'),target=document.getElementById('employeeStatementContent');
+      if(employeeStatementState.employees.length)return;
+      select.innerHTML='<option value="">جارٍ تحميل الموظفين...</option>';target.textContent='جارٍ تحميل قائمة الموظفين...';
+      try{
+        var res=await apiCall('getEmployees',{});if(res.success===false)throw new Error(res.message||res.error||'تعذر تحميل الموظفين');
+        var list=Array.isArray(res.data)?res.data:(Array.isArray(res)?res:[]);
+        employeeStatementState.employees=list.filter(function(e){return e&&Number(e.id)>0;});
+        select.innerHTML='<option value="">-- اختر الموظف --</option>'+employeeStatementState.employees.map(function(e){var n=e.full_name_ar||e.full_name||e.employee_name||('موظف #'+e.id);return '<option value="'+Number(e.id)+'">'+employeeStatementEsc(n)+(e.employee_code?' — '+employeeStatementEsc(e.employee_code):'')+'</option>';}).join('');
+        target.innerHTML=employeeStatementState.employees.length?'<div class="empty-state">اختر موظفاً لعرض كشف حسابه المالي.</div>':'<div class="empty-state">لا يوجد موظفون مسجلون في المحطة الحالية.</div>';
+      }catch(err){select.innerHTML='<option value="">تعذر تحميل الموظفين</option>';target.textContent=err.message||'تعذر تحميل الموظفين';showToast(target.textContent,'error');}
+    }
+    async function loadEmployeeStatement(employeeId){
+      var id=Number(employeeId);if(!Number.isInteger(id)||id<=0)return;
+      var target=document.getElementById('employeeStatementContent');target.innerHTML='<div class="empty-state">جارٍ جلب كشف الموظف من SQLite...</div>';
+      try{
+        var res=await apiCall('getEmployeePaymentReport',{employee_id:id,limit:1000,offset:0});if(res.success===false)throw new Error(res.message||res.error||'تعذر تحميل كشف الموظف');
+        var rows=Array.isArray(res.data)?res.data:(Array.isArray(res)?res:[]);employeeStatementState.rows=rows;
+        var emp=employeeStatementState.employees.find(function(e){return Number(e.id)===id;})||{},name=emp.full_name_ar||emp.full_name||emp.employee_name||('موظف #'+id);
+        var valid=rows.filter(function(r){return !['rejected','reversed'].includes(String(r.status||'').toLowerCase());});
+        var due=valid.filter(function(r){return ['salary','bonus','allowance'].includes(String(r.type||r.payment_type||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
+        var against=valid.filter(function(r){return ['advance','deduction','penalty'].includes(String(r.type||r.payment_type||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
+        var paid=valid.filter(function(r){return ['paid','completed'].includes(String(r.status||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
+        var pending=valid.filter(function(r){return ['pending','under_review'].includes(String(r.status||'').toLowerCase());}).reduce(function(a,r){return a+(Number(r.amount)||0);},0);
+        var keys=Array.from(new Set(rows.reduce(function(a,r){return a.concat(Object.keys(r||{}));},[])));
+        var priority=['id','date','type','amount','status','description','period_from','period_to','reference','payroll_id','payment_method','cash_box_id','bank_account_id','journal_entry_id','reversed_payment_id','operator_name','notes'];
+        var cols=priority.filter(function(k){return keys.includes(k);}).concat(keys.filter(function(k){return !priority.includes(k);}));
+        var typeNames={salary:'راتب',advance:'سلفة',bonus:'مكافأة',deduction:'خصم',allowance:'بدل',penalty:'جزاء',other:'أخرى'};
+        var statusNames={paid:'مدفوعة',completed:'مرحّلة/مدفوعة',pending:'معلقة',under_review:'قيد المراجعة',rejected:'مرفوضة',reversed:'معكوسة'};
+        var table=rows.length?'<div style="overflow:auto;margin-top:14px"><table style="width:100%;min-width:760px;border-collapse:collapse"><thead><tr>'+cols.map(function(k){return '<th style="padding:9px;border-bottom:2px solid var(--border);white-space:nowrap">'+employeeStatementEsc(employeeStatementLabels[k]||k)+'</th>';}).join('')+'</tr></thead><tbody>'+rows.map(function(r){return '<tr>'+cols.map(function(k){var v=r[k];if(k==='type'||k==='payment_type')v=typeNames[String(v)]||v;if(k==='status')v=statusNames[String(v)]||v;if(k==='amount')v=employeeStatementMoney(v);return '<td style="padding:8px;border-bottom:1px solid var(--border);text-align:center">'+employeeStatementEsc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</tbody></table></div>':'<div class="empty-state">لا توجد حركات مالية مسجلة لهذا الموظف.</div>';
+        target.innerHTML='<section style="padding:12px;border:1px solid var(--border);border-radius:14px"><h3 style="margin-bottom:10px">كشف حساب: '+employeeStatementEsc(name)+'</h3><div class="kpis" style="grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px"><div class="kpi"><b>'+employeeStatementMoney(due)+'</b><span>رواتب وبدلات ومكافآت</span></div><div class="kpi"><b>'+employeeStatementMoney(against)+'</b><span>سلف وخصومات وجزاءات</span></div><div class="kpi"><b>'+employeeStatementMoney(paid)+'</b><span>مدفوع/مرحّل</span></div><div class="kpi"><b>'+employeeStatementMoney(pending)+'</b><span>معلق/قيد المراجعة</span></div><div class="kpi"><b>'+rows.length+'</b><span>عدد الحركات</span></div></div><p style="margin-top:10px;color:var(--text-muted);font-size:.78rem">الأرقام أعلاه إجماليات تصنيفية لحركات الموظف المسجلة في employee_payments، وليست رصيداً صافياً محاسبياً؛ يظهر رقم القيد والمرجع وحالة العكس ضمن تفاصيل كل حركة عند توفرها.</p>'+table+'</section>';
+      }catch(err){target.textContent=err.message||'تعذر تحميل كشف الموظف';showToast(target.textContent,'error');}
+    }
+    function closeEmployeeStatement(event){if(event&&event.target!==event.currentTarget)return;document.getElementById('employeeStatementModal').classList.remove('show');document.body.style.overflow='';}
+    document.addEventListener('change',function(e){if(e.target&&e.target.id==='employeeStatementSelect')loadEmployeeStatement(e.target.value);});
 
     function openReport(type) {
         currentReportType = type;
@@ -3624,6 +3676,8 @@ body {
     window.toggleTheme = toggleTheme;
     window.loadLedger = loadLedger;
     window.openReport = openReport;
+    window.openEmployeeStatement = openEmployeeStatement;
+    window.closeEmployeeStatement = closeEmployeeStatement;
     window.closeReportModal = closeReportModal;
     window.generateReport = generateReport;
     window.exportReportExcel = exportReportExcel;
