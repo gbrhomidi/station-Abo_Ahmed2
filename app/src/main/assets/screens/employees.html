@@ -1150,12 +1150,7 @@ button{
 <!-- =========================================================
      PERFORMANCE PANEL - إدارة الأداء والتقييمات الشهرية (منقول)
      ========================================================= -->
-<section class="performance-panel" id="performancePanel">
-  <div class="performance-head"><div><h3><i class="fas fa-chart-line"></i> إدارة الأداء والتقييمات الشهرية</h3><p>سجّل تقييمًا شهريًا لكل موظف، واحفظه فعليًا داخل الحقل <code>extra_data</code> في سجل الموظف.</p></div><span class="performance-badge"><i class="fas fa-database"></i> SQLite / Android Bridge</span></div>
-  <div class="performance-toolbar"><div class="form-group"><label for="performanceMonth">شهر التقييم</label><input class="form-input" id="performanceMonth" type="month"></div><div class="form-group"><label for="performanceEmployeeSelect">الموظف</label><select class="form-input" id="performanceEmployeeSelect"><option value="">اختر الموظف</option></select></div><button type="button" class="btn primary" id="openPerformanceBtn"><i class="fas fa-pen-to-square"></i> إضافة تقييم</button></div>
-  <div class="performance-summary"><div class="performance-kpi"><strong id="performanceReviewed">0</strong><span>تقييمات الشهر</span></div><div class="performance-kpi"><strong id="performanceAverage">—</strong><span>متوسط التقييم</span></div><div class="performance-kpi"><strong id="performanceTop">—</strong><span>أفضل تقييم</span></div></div>
-  <div id="performanceResults"><div class="performance-empty">لا توجد تقييمات محفوظة للشهر المحدد.</div></div>
-</section>
+
 
 </main><!-- =========================================================
      BOTTOM NAV
@@ -1178,6 +1173,8 @@ button{
     <span>تقارير</span>
 
 </button>
+<button type="button" class="nav-item" onclick="openPerformanceManager()"><i class="fas fa-chart-line"></i><span>الأداء والتقييمات</span></button>
+<button type="button" class="nav-item" onclick="openEmployeeStatement()"><i class="fas fa-file-invoice-dollar"></i><span>كشف حساب</span></button>
 
 </nav><!-- =========================================================
      ADD / EDIT EMPLOYEE MODAL
@@ -1343,7 +1340,7 @@ button{
 <!-- =========================================================
      PERFORMANCE MODAL - تقييم الموظف الشهري (منقول)
      ========================================================= -->
-<div class="modal-bg" id="performanceModal"><div class="modal"><div class="modal-head"><h3>تقييم الموظف الشهري</h3><button type="button" class="close" onclick="closeModal('performanceModal')">×</button></div><div class="modal-body"><div class="performance-note"><i class="fas fa-circle-info"></i> التقييم يُحفظ كتاريخ شهري داخل <code>employees.extra_data</code> عبر `updateEmployeeRecord`، ولا يُعرض كتقييم ناجح قبل عودة نتيجة Android.</div><div class="performance-form-grid" style="margin-top:12px"><div class="field"><label>الموظف</label><select class="form-input" id="reviewEmployee" required></select></div><div class="field"><label>شهر التقييم</label><input class="form-input" id="reviewMonth" type="month" required></div><div class="field"><label>التقييم العام (من 5)</label><input class="form-input" id="reviewScore" type="number" min="1" max="5" step="0.1" required></div><div class="field"><label>الالتزام والانضباط (من 5)</label><input class="form-input" id="reviewDiscipline" type="number" min="1" max="5" step="0.1"></div><div class="field"><label>الإنتاجية (من 5)</label><input class="form-input" id="reviewProductivity" type="number" min="1" max="5" step="0.1"></div><div class="field"><label>التعاون (من 5)</label><input class="form-input" id="reviewTeamwork" type="number" min="1" max="5" step="0.1"></div><div class="field full"><label>أهداف الشهر التالي</label><textarea class="form-input" id="reviewGoals" rows="2"></textarea></div><div class="field full"><label>ملاحظات المدير</label><textarea class="form-input" id="reviewNotes" rows="3"></textarea></div></div><div class="performance-history" id="performanceHistory"></div></div><div class="modal-foot"><button type="button" class="btn primary" id="savePerformanceBtn"><i class="fas fa-save"></i> حفظ التقييم فعليًا</button><button type="button" class="btn" onclick="closeModal('performanceModal')">إلغاء</button></div></div></div>
+<div class="modal-bg" id="employeeStatementModal"><div class="modal"><div class="modal-head"><h3>كشف حساب الموظف</h3><button type="button" class="close" onclick="closeModal('employeeStatementModal')">×</button></div><div class="modal-body"><div class="performance-note">تم تأجيل الربط المحاسبي وقراءة قيود دفتر الأستاذ إلى مرحلة لاحقة. لا تُعرض أرصدة أو حركات غير متحققة.</div><label for="statementEmployee">اختيار الموظف</label><select class="form-input" id="statementEmployee"></select><div class="performance-empty">سيتم تفعيل كشف الحساب بعد استكمال المطابقة المحاسبية الفعلية.</div></div><div class="modal-foot"><button type="button" class="btn" onclick="closeModal('employeeStatementModal')">إغلاق</button></div></div></div><div class="modal-bg" id="performanceManagerModal"><div class="modal"><div class="modal-head"><h3>إدارة الأداء والتقييمات الشهرية</h3><button type="button" class="close" onclick="closeModal('performanceManagerModal')">×</button></div><div class="modal-body"><div class="performance-toolbar"><div class="form-group"><label for="performanceMonth">شهر التقييم</label><input class="form-input" id="performanceMonth" type="month"></div><div class="form-group"><label for="performanceSearch">بحث</label><input class="form-input" id="performanceSearch" type="search" placeholder="اسم الموظف أو الشهر"></div></div><div class="performance-summary"><div class="performance-kpi"><strong id="performanceReviewed">0</strong><span>التقييمات</span></div><div class="performance-kpi"><strong id="performanceAverage">—</strong><span>متوسط التقييم</span></div><div class="performance-kpi"><strong id="performanceTop">—</strong><span>أفضل تقييم</span></div></div><div id="performanceResults"></div></div><div class="modal-foot"><button type="button" class="btn primary" onclick="openPerformanceModal('')">إضافة تقييم</button><button type="button" class="btn" onclick="exportPerformanceCSV()">تصدير CSV</button><button type="button" class="btn" onclick="printPerformance()">طباعة</button></div></div></div><div class="modal-bg" id="performanceModal"><div class="modal"><div class="modal-head"><h3>تقييم الموظف الشهري</h3><button type="button" class="close" onclick="closeModal('performanceModal')">×</button></div><div class="modal-body"><div class="performance-note"><i class="fas fa-circle-info"></i> التقييم يُحفظ كتاريخ شهري داخل <code>employees.extra_data</code> عبر `updateEmployeeRecord`، ولا يُعرض كتقييم ناجح قبل عودة نتيجة Android.</div><div class="performance-form-grid" style="margin-top:12px"><div class="field"><label>الموظف</label><select class="form-input" id="reviewEmployee" required></select></div><div class="field"><label>شهر التقييم</label><input class="form-input" id="reviewMonth" type="month" required></div><div class="field"><label>التقييم العام (من 5)</label><input class="form-input" id="reviewScore" type="number" min="1" max="5" step="0.1" required></div><div class="field"><label>الالتزام والانضباط (من 5)</label><input class="form-input" id="reviewDiscipline" type="number" min="1" max="5" step="0.1"></div><div class="field"><label>الإنتاجية (من 5)</label><input class="form-input" id="reviewProductivity" type="number" min="1" max="5" step="0.1"></div><div class="field"><label>التعاون (من 5)</label><input class="form-input" id="reviewTeamwork" type="number" min="1" max="5" step="0.1"></div><div class="field full"><label>أهداف الشهر التالي</label><textarea class="form-input" id="reviewGoals" rows="2"></textarea></div><div class="field full"><label>ملاحظات المدير</label><textarea class="form-input" id="reviewNotes" rows="3"></textarea></div></div><div class="performance-history" id="performanceHistory"></div></div><div class="modal-foot"><button type="button" class="btn primary" id="savePerformanceBtn"><i class="fas fa-save"></i> حفظ التقييم فعليًا</button><button type="button" class="btn" onclick="closeModal('performanceModal')">إلغاء</button></div></div></div>
 
 <div class="toast" id="toast"></div><script>
 (() => {
@@ -1356,6 +1353,7 @@ const $ = id => document.getElementById(id);
 const state = {
     rows: [],
     drivers: [],
+    performanceRecords: [],
     filtered: [],
     viewMode: 'cards',
     editing: null,
@@ -1876,6 +1874,11 @@ function buildForm(row=null){
             const val =
                 row?.[k] ?? '';
 
+            if(['photo_path','contract_path','id_doc_path'].includes(k)){
+                const kind = k === 'photo_path' ? 'employee_photo' : (k === 'contract_path' ? 'employee_contract' : 'employee_identity');
+                return `<div class="${cls}"><label>${esc(labels[k])}</label><input data-key="${k}" type="text" value="${esc(val)}" readonly placeholder="اختر صورة من مدير ملفات Android" onclick="pickEmployeeImage('${kind}','${k}')"><button type="button" class="btn" onclick="pickEmployeeImage('${kind}','${k}')">اختيار صورة</button><img data-preview-for="${k}" alt="معاينة" style="display:none;max-width:100%;max-height:180px;object-fit:contain;border-radius:12px;margin-top:8px"></div>`;
+            }
+
             if(t === 'textarea'){
 
                 return `
@@ -1969,9 +1972,14 @@ function buildForm(row=null){
     $('employeeForm').innerHTML = fieldsMarkup;
     groupEmployeeFieldsIntoRows();
     configureForm(row);
+    refreshEmployeeImagePreviews();
 
 }
 
+function pickEmployeeImage(kind,key){try{if(!bridge||typeof bridge.openStationFilePicker!=='function')throw Error('مدير ملفات Android غير متاح');parse(bridge.openStationFilePicker(kind))}catch(err){toast(err.message||'تعذر فتح مدير الملفات','bad')}}
+window.onStationFileSelected=function(kind,uri,name,mime,dataUrl){const key=kind==='employee_photo'?'photo_path':(kind==='employee_contract'?'contract_path':(kind==='employee_identity'?'id_doc_path':''));if(!key)return;const input=document.querySelector('#employeeForm [data-key="'+key+'"]');if(!input)return;input.value=uri;const preview=document.querySelector('[data-preview-for="'+key+'"]');if(preview&&dataUrl){preview.src=dataUrl;preview.style.display='block'}toast('تم اختيار '+name)};
+window.onStationFileSelectionError=function(message){toast(message||'تعذر قراءة الصورة','bad')};
+function refreshEmployeeImagePreviews(){['photo_path','contract_path','id_doc_path'].forEach(key=>{const input=document.querySelector('#employeeForm [data-key="'+key+'"]'),preview=document.querySelector('[data-preview-for="'+key+'"]');if(!input||!preview||!input.value||!bridge||!bridge.getStationFilePreviewDataUrl)return;try{const result=parse(bridge.getStationFilePreviewDataUrl(input.value));const url=result&&result.data&&result.data.dataUrl;if(url){preview.src=url;preview.style.display='block'}}catch(_){preview.style.display='none'}})}
 /* =========================================================
 FORM CONFIGURATION
 ========================================================= */
@@ -2737,6 +2745,7 @@ document
 RENDER
 ========================================================= */
 
+function hydrateEmployeePhotoCards(rows){if(!bridge||typeof bridge.getStationFilePreviewDataUrl!=='function')return;document.querySelectorAll('[data-employee-avatar]').forEach(node=>{const row=(rows||[]).find(x=>String(idOf(x))===String(node.dataset.employeeAvatar));if(!row||!row.photo_path)return;try{const result=parse(bridge.getStationFilePreviewDataUrl(String(row.photo_path)));const src=result&&result.data&&result.data.dataUrl;if(src){const img=document.createElement('img');img.src=src;img.alt='صورة الموظف';img.style.cssText='width:100%;height:100%;object-fit:cover;border-radius:50%';node.replaceChildren(img)}}catch(_){}})}
 function render(){
 
 const rows = state.filtered;
@@ -2835,7 +2844,7 @@ $('cards').innerHTML =
                     class="employee-card"
                     style="animation-delay:${i*35}ms">
 
-                    <div class="avatar">
+                    <div class="avatar" data-employee-avatar="${esc(idOf(x,i))}">
                         <i class="fas fa-user-tie"></i>
                     </div>
 
@@ -2923,6 +2932,7 @@ $('cards').innerHTML =
             }
         )
         .join('');
+    hydrateEmployeePhotoCards(rows);
 
 }
 
@@ -2958,6 +2968,7 @@ try{
         );
 
     state.drivers = rowsOf(await invoke('getDriverRecords', [JSON.stringify({limit:5000,offset:0,search:''})]));
+    state.performanceRecords = rowsOf(await invoke('getEmployeePerformance',[JSON.stringify({employee_id:0,review_month:''})]));
     const employeeKeys = new Set(state.rows.map(row => [String(row.full_name_ar||row.full_name||'').trim().toLocaleLowerCase(),String(row.phone||'').replace(/\\D/g,'')].join('|')).filter(key=>key!=='|'));
     const driverEmployees = state.drivers.filter(driver => {
         const key = [String(driver.full_name_ar||driver.full_name||'').trim().toLocaleLowerCase(),String(driver.phone||'').replace(/\\D/g,'')].join('|');
@@ -3479,16 +3490,21 @@ function employeeLabel(row){return field(row,['full_name_ar','full_name','employ
 
 function employeeExtra(row){if(!row)return {};const raw=row.extra_data;if(!raw)return {};if(typeof raw==='object'&&raw!==null)return raw;try{const value=JSON.parse(raw);return value&&typeof value==='object'?value:{legacy_extra_data:String(raw)}}catch(e){return {legacy_extra_data:String(raw)}}}
 
-function reviewsFor(row){const data=employeeExtra(row);return Array.isArray(data.performance_reviews)?data.performance_reviews.filter(x=>x&&x.month):[]}
+function reviewsFor(row){const id=String(row?.employee_id??row?.id??'');return (state.performanceRecords||[]).filter(x=>String(x.employee_id??'')===id&&x.review_month).map(x=>({id:x.id,month:x.review_month,score:x.score,discipline:x.discipline,productivity:x.productivity,teamwork:x.teamwork,goals:x.goals,notes:x.notes,status:x.status,updated_at:x.updated_at}));}
 
+function openEmployeeStatement(){populatePerformanceEmployees();openModal('employeeStatementModal')}
+function openPerformanceManager(){populatePerformanceEmployees();if($('performanceMonth'))$('performanceMonth').value=performanceMonthDefault();renderPerformancePanel();openModal('performanceManagerModal')}
+function exportPerformanceCSV(){const rows=[];(state.performanceRecords||[]).forEach(r=>{const emp=state.rows.find(x=>String(idOf(x))===String(r.employee_id));if(emp)rows.push([employeeLabel(emp),r.review_month,r.score,r.discipline,r.productivity,r.teamwork,r.goals,r.notes])});const quote=v=>'"'+String(v??'').replace(/"/g,'""')+'"';const csv='\ufeff'+[['employee','month','score','discipline','productivity','teamwork','goals','notes'].join(','),...rows.map(r=>r.map(quote).join(','))].join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='employee-performance.csv';a.click();URL.revokeObjectURL(url)}
+function printPerformance(){const w=window.open('','_blank');if(!w){toast('اسمح بفتح نافذة الطباعة','bad');return}w.document.write('<html dir="rtl"><meta charset="utf-8"><body>'+$('performanceResults').innerHTML+'</body></html>');w.document.close();w.print()}
 function scoreClass(score){return num(score)>=4?'score-high':num(score)>=3?'score-mid':'score-low'}
 
 function field(row, names){for (const name of (names||[])){if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];}return '';}
 
-function populatePerformanceEmployees(){const opts=state.rows.map((row,i)=>{const id=idOf(row)||i;return `<option value="${esc(id)}">${esc(employeeLabel(row))}${row.employee_code?' · '+esc(row.employee_code):''}</option>`}).join('');['performanceEmployeeSelect','reviewEmployee'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML='<option value="">اختر الموظف</option>'+opts;if(old)el.value=old}})}
+function populatePerformanceEmployees(){const opts=state.rows.map((row,i)=>{const id=idOf(row)||i;return `<option value="${esc(id)}">${esc(employeeLabel(row))}${row.employee_code?' · '+esc(row.employee_code):''}</option>`}).join('');['performanceEmployeeSelect','reviewEmployee','statementEmployee'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML='<option value="">اختر الموظف</option>'+opts;if(old)el.value=old}})}
 
-function renderPerformancePanel(){const month=$('performanceMonth')?.value||performanceMonthDefault();if($('performanceMonth')&&!$('performanceMonth').value)$('performanceMonth').value=month;populatePerformanceEmployees();const records=[];(state.rows||[]).forEach((row,i)=>reviewsFor(row).filter(x=>x.month===month).forEach(review=>records.push({row,review,id:idOf(row)||i})));const count=records.length;const avg=count?records.reduce((s,x)=>s+num(x.review.score),0)/count:0;const best=records.slice().sort((a,b)=>num(b.review.score)-num(a.review.score))[0];$('performanceReviewed').textContent=count.toLocaleString('ar');$('performanceAverage').textContent=count?avg.toFixed(2)+' / 5':'—';$('performanceTop').textContent=best?employeeLabel(best.row):'—';$('performanceResults').innerHTML=count?'<div class="performance-table-wrap"><table class="performance-table"><thead><tr><th>الموظف</th><th>الشهر</th><th>التقييم العام</th><th>الانضباط</th><th>الإنتاجية</th><th>التعاون</th><th>آخر تحديث</th></tr></thead><tbody>'+records.map(x=>'<tr><td>'+esc(employeeLabel(x.row))+'</td><td>'+esc(x.review.month)+'</td><td><span class="score-pill '+scoreClass(x.review.score)+'">'+num(x.review.score).toFixed(1)+'/5</span></td><td>'+esc(x.review.discipline||'—')+'</td><td>'+esc(x.review.productivity||'—')+'</td><td>'+esc(x.review.teamwork||'—')+'</td><td>'+esc(x.review.updated_at||'—')+'</td></tr>').join('')+'</tbody></table></div>':'<div class="performance-empty">لا توجد تقييمات محفوظة للشهر المحدد.</div>'}
+function renderPerformancePanel(){const month=$('performanceMonth')?.value||performanceMonthDefault();if($('performanceMonth')&&!$('performanceMonth').value)$('performanceMonth').value=month;populatePerformanceEmployees();const records=[];(state.rows||[]).forEach((row,i)=>reviewsFor(row).filter(x=>x.month===month).forEach(review=>records.push({row,review,id:idOf(row)||i})));const count=records.length;const avg=count?records.reduce((s,x)=>s+num(x.review.score),0)/count:0;const best=records.slice().sort((a,b)=>num(b.review.score)-num(a.review.score))[0];$('performanceReviewed').textContent=count.toLocaleString('ar');$('performanceAverage').textContent=count?avg.toFixed(2)+' / 5':'—';$('performanceTop').textContent=best?employeeLabel(best.row):'—';$('performanceResults').innerHTML=count?'<div class="performance-table-wrap"><table class="performance-table"><thead><tr><th>الموظف</th><th>الشهر</th><th>التقييم العام</th><th>الانضباط</th><th>الإنتاجية</th><th>التعاون</th><th>آخر تحديث</th><th>إجراء</th></tr></thead><tbody>'+records.map(x=>'<tr><td>'+esc(employeeLabel(x.row))+'</td><td>'+esc(x.review.month)+'</td><td><span class="score-pill '+scoreClass(x.review.score)+'">'+num(x.review.score).toFixed(1)+'/5</span></td><td>'+esc(x.review.discipline||'—')+'</td><td>'+esc(x.review.productivity||'—')+'</td><td>'+esc(x.review.teamwork||'—')+'</td><td>'+esc(x.review.updated_at||'—')+'</td><td><button type="button" class="btn" onclick="editPerformanceReview('+Number(x.id)+',\''+esc(x.review.month)+'\')">تعديل</button></td></tr>').join('')+'</tbody></table></div>':'<div class="performance-empty">لا توجد تقييمات محفوظة للشهر المحدد.</div>'}
 
+function editPerformanceReview(employeeId,month){const r=(state.performanceRecords||[]).find(x=>String(x.employee_id)===String(employeeId)&&String(x.review_month)===String(month));if(!r)return;populatePerformanceEmployees();$('reviewEmployee').value=String(employeeId);$('reviewMonth').value=month;$('reviewScore').value=r.score??'';$('reviewDiscipline').value=r.discipline??'';$('reviewProductivity').value=r.productivity??'';$('reviewTeamwork').value=r.teamwork??'';$('reviewGoals').value=r.goals||'';$('reviewNotes').value=r.notes||'';renderPerformanceHistory();openModal('performanceModal')}
 function openPerformanceModal(id){populatePerformanceEmployees();const month=$('performanceMonth')?.value||performanceMonthDefault();$('reviewEmployee').value=id?String(id):($('performanceEmployeeSelect').value||'');$('reviewMonth').value=month;$('reviewScore').value='';$('reviewDiscipline').value='';$('reviewProductivity').value='';$('reviewTeamwork').value='';$('reviewGoals').value='';$('reviewNotes').value='';renderPerformanceHistory();openModal('performanceModal')}
 
 function renderPerformanceHistory(){const row=state.rows.find((x,i)=>String(idOf(x)||i)===String($('reviewEmployee')?.value||''));const reviews=reviewsFor(row).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month)));$('performanceHistory').innerHTML=reviews.length?'<h4><i class="fas fa-clock-rotate-left"></i> السجل السابق</h4>'+reviews.slice(0,6).map(x=>'<div class="performance-history-item"><strong>'+esc(x.month)+'</strong><span>'+num(x.score).toFixed(1)+'/5</span></div>').join(''):''}
@@ -3511,6 +3527,7 @@ async function savePerformanceReview(){const id=$('reviewEmployee').value;const 
         const selected = $('performanceEmployeeSelect')?.value || '';
         openPerformanceModal(selected);
     });
+    $('performanceSearch')?.addEventListener('input', function(){const q=this.value.trim().toLowerCase();document.querySelectorAll('#performanceResults tbody tr').forEach(row=>row.style.display=row.textContent.toLowerCase().includes(q)?'':'none')});
     const reviewEmp = $('reviewEmployee');
     if (reviewEmp) reviewEmp.addEventListener('change', renderPerformanceHistory);
     const savePerfBtn = $('savePerformanceBtn');
@@ -3674,6 +3691,11 @@ openForm:() => {
     toggleAllowances,
     openReport,
     openPerformanceModal,
+    openPerformanceManager,
+    openEmployeeStatement,
+    editPerformanceReview,
+    exportPerformanceCSV,
+    printPerformance,
     savePerformanceReview,
     renderPerformancePanel
 }

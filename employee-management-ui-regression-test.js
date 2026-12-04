@@ -22,3 +22,22 @@ for (const page of ['attendance.html','whitelist.html','payroll.html','documents
 assert.match(nav,/params\.get\('returnTo'\) === 'employees'/,'home navigation must honor only the explicit employees return target');
 assert.match(nav,/new URL\('employees\.html', window\.location\.href\)/,'employee return must resolve within the current screens directory');
 assert.match(nav,/new URL\('\.\.\/main\.html', window\.location\.href\)/,'default home must remain the main dashboard');
+
+const kotlin=fs.readFileSync('app/src/main/java/com/aistudio/dieselstationsms/kxmpzq/MainActivity.kt','utf8');
+const nav=fs.readFileSync('app/src/main/assets/assets-local/js/navigation-runtime.js','utf8');
+assert.doesNotMatch(html,/<section class=\"performance-panel\"/,'performance panel must not remain below employee list');
+assert.match(html,/getEmployeePerformance/,'saved evaluations must load from SQLite');
+assert.match(html,/performanceRecords/,'evaluation rows must be stored in screen state');
+assert.match(html,/performanceManagerModal/,'performance manager must use a modal');
+assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
+assert.match(html,/exportPerformanceCSV/,'evaluations must export CSV');
+assert.match(html,/printPerformance/,'evaluations must be printable');
+assert.match(html,/performanceSearch/,'evaluations must be searchable');
+assert.match(html,/pickEmployeeImage/,'employee documents must open native file picker');
+assert.match(html,/employee_photo/);assert.match(html,/employee_contract/);assert.match(html,/employee_identity/);
+assert.match(html,/getStationFilePreviewDataUrl/,'saved SAF URIs must support preview restoration');
+assert.match(html,/hydrateEmployeePhotoCards/,'employee cards must show stored photos');
+assert.match(kotlin,/normalized == \"employee_photo\"/);assert.match(kotlin,/normalized == \"employee_contract\"/);assert.match(kotlin,/normalized == \"employee_identity\"/);
+assert.match(kotlin,/takePersistableUriPermission/,'SAF access must be persisted');
+assert.match(nav,/params\.get\('returnTo'\) === 'employees'/,'explicit employee return route must be honored');
+assert.match(html,/تم تأجيل الربط المحاسبي/,'employee ledger linkage must remain explicitly deferred');

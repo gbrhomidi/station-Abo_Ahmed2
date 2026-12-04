@@ -15359,7 +15359,10 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                     normalized == "sleep_image" ||
                     normalized == "lock_bg_image" ||
                     normalized == "maintenance_before" ||
-                    normalized == "maintenance_after"
+                    normalized == "maintenance_after" ||
+                    normalized == "employee_photo" ||
+                    normalized == "employee_contract" ||
+                    normalized == "employee_identity"
                 ) { "نوع ملف المحطة غير صالح" }
                 pendingStationFileKind = normalized
                 val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
@@ -15371,7 +15374,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 activity.stationFilePickerLauncher.launch(
                     Intent.createChooser(
                         intent,
-                        when (normalized) { "station_photo" -> "اختيار صورة المحطة"; "maintenance_before" -> "اختيار صورة قبل الصيانة"; "maintenance_after" -> "اختيار صورة بعد الصيانة"; "sleep_image" -> "اختيار صورة وضع السكون"; "lock_bg_image" -> "اختيار خلفية القفل"; else -> "اختيار مخطط المحطة" }
+                        when (normalized) { "station_photo" -> "اختيار صورة المحطة"; "maintenance_before" -> "اختيار صورة قبل الصيانة"; "maintenance_after" -> "اختيار صورة بعد الصيانة"; "sleep_image" -> "اختيار صورة وضع السكون"; "lock_bg_image" -> "اختيار خلفية القفل"; "employee_photo" -> "اختيار صورة الموظف"; "employee_contract" -> "اختيار صورة العقد"; "employee_identity" -> "اختيار صورة وثيقة الهوية"; else -> "اختيار مخطط المحطة" }
                     )
                 )
                 successResponse(1, "تم فتح مدير ملفات الهاتف")
