@@ -100,6 +100,7 @@ class EmployeeAccountingStatementRobolectricTest {
         line(original, 1, 101, 40.0, 0.0, employeeId)
         line(original, 2, 202, 0.0, 40.0)
         val reversal = journal("EMP-LEGACY-REVERSAL", "posted", original)
+        db.update("journal_entries", ContentValues().apply { put("reversed_entry_id", reversal) }, "id=?", arrayOf(original.toString()))
         line(reversal, 1, 101, 0.0, 40.0) // legacy missing employee_id
         line(reversal, 2, 202, 40.0, 0.0)
         db.insertOrThrow("employee_payments", null, ContentValues().apply {
