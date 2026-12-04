@@ -15598,7 +15598,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
-                dataResponseObject(db.getEmployeeAccountingStatement(employeeId, requireCurrentStationId(db, activity.currentUserId)))
+                dataResponseObject(db.getEmployeeAccountingStatement(employeeId, requireCurrentStationId(db, activity.currentUserId))).toString()
             } catch (e: Exception) {
                 DebugLogger.logException("EmployeeAccountingStatement", e)
                 errorResponse(e.message)
