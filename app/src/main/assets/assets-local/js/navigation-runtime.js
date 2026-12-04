@@ -158,7 +158,12 @@
         }
         rememberHomeReturnTarget();
         if (!beginPageExit()) return false;
-        var destination = new URL('../main.html', window.location.href).href;
+        // Employee sub-pages opened from employees.html carry an explicit, allowlisted return target.
+        // All other entry points continue to return to the main dashboard.
+        var params = new URLSearchParams(window.location.search || '');
+        var destination = params.get('returnTo') === 'employees'
+            ? new URL('employees.html', window.location.href).href
+            : new URL('../main.html', window.location.href).href;
         window.setTimeout(function () {
             window.location.replace(destination);
         }, EXIT_MS);

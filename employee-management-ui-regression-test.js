@@ -15,3 +15,10 @@ assert.match(html,/employee-tree-group/,'tree mode must have grouped tree nodes'
 assert.match(html,/left:10px!important/,'header actions must be pinned to physical left edge');
 assert.match(html,/right:auto!important/,'header actions must not be positioned on right edge');
 console.log('Employee management integration contract: PASS');
+const nav = fs.readFileSync('app/src/main/assets/assets-local/js/navigation-runtime.js','utf8');
+for (const page of ['attendance.html','whitelist.html','payroll.html','documents.html','contracts.html','employee-payments.html']) {
+  assert.ok(html.includes('data-screen="'+page+'?returnTo=employees"'), page+' must carry employee return context');
+}
+assert.match(nav,/params\.get\('returnTo'\) === 'employees'/,'home navigation must honor only the explicit employees return target');
+assert.match(nav,/new URL\('employees\.html', window\.location\.href\)/,'employee return must resolve within the current screens directory');
+assert.match(nav,/new URL\('\.\.\/main\.html', window\.location\.href\)/,'default home must remain the main dashboard');
