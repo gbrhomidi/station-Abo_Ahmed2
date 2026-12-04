@@ -2093,19 +2093,64 @@ object DeliveryFeeAccounting {
     }
 
     private fun createPayrollDeduction(db: SQLiteDatabase, stationId: Int, driverId: Long, amount: Double, deliveryId: Long): Long {
+        if (stationId <= 0 || driverId <= 0L || !amount.isFinite() || amount <= 0.0) return 0L
         if (!tableExists(db, "drivers") || !tableExists(db, "employees") || !tableExists(db, "employee_payments")) return 0L
+
         val driverCols = columns(db, "drivers")
-        if ("employee_id" !in driverCols || "station_id" !in driverCols) return 0L
-        val employeeId = db.rawQuery(
-            "SELECT COALESCE(employee_id,0) FROM drivers WHERE id=? AND station_id=? LIMIT 1",
-            arrayOf(driverId.toString(), stationId.toString())
-        ).use { if (it.moveToFirst()) it.getLong(0) else 0L }
-        if (employeeId <= 0L) return 0L
+        if ("station_id" !in driverCols || "id" !in driverCols) return 0L
         val employeeCols = columns(db, "employees")
-        if ("station_id" in employeeCols) {
-            val exists = db.rawQuery("SELECT 1 FROM employees WHERE id=? AND station_id=? LIMIT 1", arrayOf(employeeId.toString(), stationId.toString())).use { it.moveToFirst() }
-            if (!exists) return 0L
+        if (!setOf("id", "station_id").all { it in employeeCols }) return 0L
+
+        // The canonical drivers schema is linked to HR through party_id; it does not
+        // define employee_id. Keep support for installations that added an explicit
+        // employee_id, but resolve the standard relationship through the shared party.
+        val driverSelect = buildList {
+            add("id")
+            if ("employee_id" in driverCols) add("COALESCE(employee_id,0) AS linked_employee_id")
+            if ("party_id" in driverCols) add("COALESCE(party_id,0) AS linked_party_id")
         }
+        val driver = db.rawQuery(
+            "SELECT ${driverSelect.joinToString(",")} FROM drivers WHERE id=? AND station_id=? " +
+                (if ("is_deleted" in driverCols) "AND COALESCE(is_deleted,0)=0 " else "") +
+                (if ("deleted_at" in driverCols) "AND deleted_at IS NULL " else "") +
+                "LIMIT 1",
+            arrayOf(driverId.toString(), stationId.toString())
+        ).use { cursor ->
+            if (!cursor.moveToFirst()) null else {
+                var index = 1
+                val linkedEmployeeId = if ("employee_id" in driverCols) cursor.getLong(index++) else 0L
+                val linkedPartyId = if ("party_id" in driverCols) cursor.getLong(index) else 0L
+                linkedEmployeeId to linkedPartyId
+            }
+        } ?: return 0L
+
+        var employeeId = driver.first
+        if (employeeId <= 0L && driver.second > 0L && "party_id" in employeeCols) {
+            val employeePredicates = mutableListOf("party_id=?", "station_id=?")
+            if ("is_deleted" in employeeCols) employeePredicates += "COALESCE(is_deleted,0)=0"
+            if ("deleted_at" in employeeCols) employeePredicates += "deleted_at IS NULL"
+            val matches = db.rawQuery(
+                "SELECT id FROM employees WHERE ${employeePredicates.joinToString(" AND ")} ORDER BY id LIMIT 2",
+                arrayOf(driver.second.toString(), stationId.toString())
+            ).use { cursor ->
+                buildList { while (cursor.moveToNext()) add(cursor.getLong(0)) }
+            }
+            // Ambiguous party-to-employee mappings must never create a deduction
+            // against an arbitrary employee.
+            if (matches.size != 1) return 0L
+            employeeId = matches.single()
+        }
+        if (employeeId <= 0L) return 0L
+
+        val employeePredicates = mutableListOf("id=?", "station_id=?")
+        if ("is_deleted" in employeeCols) employeePredicates += "COALESCE(is_deleted,0)=0"
+        if ("deleted_at" in employeeCols) employeePredicates += "deleted_at IS NULL"
+        val employeeExists = db.rawQuery(
+            "SELECT 1 FROM employees WHERE ${employeePredicates.joinToString(" AND ")} LIMIT 1",
+            arrayOf(employeeId.toString(), stationId.toString())
+        ).use { it.moveToFirst() }
+        if (!employeeExists) return 0L
+
         val payCols = columns(db, "employee_payments")
         if (!setOf("employee_id", "station_id", "amount", "type").all { it in payCols }) return 0L
         val values = ContentValues()
@@ -2117,7 +2162,9 @@ object DeliveryFeeAccounting {
         putIfColumn(db, "employee_payments", values, "status", "pending")
         putIfColumn(db, "employee_payments", values, "is_deleted", 0)
         val memo = "رسوم خدمة التوصيل رقم $deliveryId"
-        listOf("notes", "description", "remarks", "reference").firstOrNull { it in payCols }?.let { putIfColumn(db, "employee_payments", values, it, memo) }
+        if ("description" in payCols) putIfColumn(db, "employee_payments", values, "description", memo)
+        if ("notes" in payCols) putIfColumn(db, "employee_payments", values, "notes", memo)
+        if ("reference" in payCols) putIfColumn(db, "employee_payments", values, "reference", "delivery_fee:$deliveryId")
         return runCatching { db.insertOrThrow("employee_payments", null, values) }.getOrDefault(0L)
     }
 
