@@ -30,6 +30,8 @@ assert.match(html,/getEmployeePerformance/,'saved evaluations must load from SQL
 assert.match(html,/performanceRecords/,'evaluation rows must be stored in screen state');
 assert.match(html,/performanceManagerModal/,'performance manager must use a modal');
 assert.match(html,/performanceEmployeeSelect/,'new performance review must select a real employee');
+assert.match(html,/performanceEmployeeSelect'\)\?\.value/,'empty employee selection must not dereference a missing selector');
+assert.match(html,/filter\(row=>!row\.__driverRecord/,'driver-only rows must not receive employee performance reviews');
 assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
 assert.match(html,/employee_performance/,'performance storage must be the dedicated SQLite table');
 assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
