@@ -13,6 +13,7 @@ import org.robolectric.annotation.Config
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
@@ -47,8 +48,11 @@ class DatabaseHelperSessionSecurityTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
     }
 
-    private fun expiry() = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
-        .format(Date(System.currentTimeMillis() + 120_000L))
+    private fun expiry(): String = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
+        // DatabaseHelper compares persisted session timestamps in Asia/Aden,
+        // independently of the CI runner default timezone.
+        timeZone = TimeZone.getTimeZone("Asia/Aden")
+    }.format(Date(System.currentTimeMillis() + 120_000L))
 
     @Test fun activeSessionResolvesItsPrincipalAndRejectsUnknownTokens() {
         val token = UUID.randomUUID().toString()
