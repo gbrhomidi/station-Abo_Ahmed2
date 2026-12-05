@@ -16019,8 +16019,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
   val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
   val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
   return try {
-      val currentUserId = activity.currentUserId
-      if (currentUserId <= 0L) return errorResponse("لا توجد جلسة مستخدم صالحة")
+      val currentUserId = requireBridgeSessionUserId()
       val stationId = requireCurrentStationId(db, currentUserId).toLong()
       val id = db.closeOpenShiftForManagement(stationId, currentUserId)
       successResponse(true, "تم إغلاق الوردية $id فعلياً في SQLite")
