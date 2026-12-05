@@ -84,21 +84,70 @@ class MapPickerActivity : AppCompatActivity() {
         binding.mapWebView.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true
+            // The bridge is trusted only by the bundled map asset. Keep file loading
+            // for android_asset, but never let file-origin scripts read other files
+            // or access arbitrary origins.
             allowFileAccess = true
-            allowContentAccess = true
+            allowFileAccessFromFileURLs = false
+            allowUniversalAccessFromFileURLs = false
+            allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
+            geolocationEnabled = false
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            safeBrowsingEnabled = true
             cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
             setSupportMultipleWindows(false)
         }
         binding.mapWebView.webChromeClient = WebChromeClient()
         binding.mapWebView.webViewClient = object : WebViewClient() {
-            override fun onPageFinished(view: WebView, url: String) {
+            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                if (!isTrustedMapAssetUrl(url)) {
+                    mapPageReady = false
+                    view?.stopLoading()
+                    showLocationUnavailable("تم حظر صفحة خرائط غير موثوقة.")
+                    return
+                }
+                super.onPageStarted(view, url, favicon)
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean {
+                return !isTrustedMapAssetUrl(request?.url?.toString())
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                return !isTrustedMapAssetUrl(url)
+            }
+
+            override fun onReceivedSslError(
+                view: WebView?,
+                handler: android.webkit.SslErrorHandler?,
+                error: android.net.http.SslError?
+            ) {
+                handler?.cancel()
+            }
+
+            override fun onPageFinished(view: WebView?, url: String?) {
+                if (!isTrustedMapAssetUrl(url)) return
                 super.onPageFinished(view, url)
                 mapPageReady = true
                 applyInitialSelectionToMap()
             }
         }
         binding.mapWebView.addJavascriptInterface(MapSelectionBridge(), "MapSelectionBridge")
+    }
+
+    /** Only the bundled HTML entry point may host the JavaScript bridge. */
+    private fun isTrustedMapAssetUrl(rawUrl: String?): Boolean {
+        if (rawUrl.isNullOrBlank()) return false
+        return runCatching {
+            val uri = android.net.Uri.parse(rawUrl)
+            uri.scheme == "file" &&
+                uri.authority.isNullOrEmpty() &&
+                uri.path == "/android_asset/map_picker.html" &&
+                uri.query.isNullOrEmpty() &&
+                uri.fragment.isNullOrEmpty()
+        }.getOrDefault(false)
     }
 
     private fun applyInitialSelectionToMap() {
