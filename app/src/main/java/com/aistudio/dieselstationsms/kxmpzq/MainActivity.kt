@@ -3447,6 +3447,22 @@ class MainActivity : AppCompatActivity() {
 
         private fun getDbHelper(): DatabaseHelper? =
             if (this@MainActivity::dbHelper.isInitialized) this@MainActivity.dbHelper else null
+
+        private fun requireAuthenticatedSessionUserId(): Long? {
+            val activity = getActivity() ?: return null
+            val helper = getDbHelper() ?: return null
+            val token = activity.currentAuthToken?.takeIf { it.isNotBlank() } ?: return null
+            val sessionUserId = helper.getActiveSessionUserId(token) ?: run {
+                activity.clearSessionState()
+                return null
+            }
+            if (activity.currentUserId <= 0L || activity.currentUserId != sessionUserId) {
+                activity.clearSessionState()
+                return null
+            }
+            return sessionUserId
+        }
+
         private fun getGeminiHelper(): GeminiAIHelper? = geminiHelperRef.get()
         private fun getActivity(): MainActivity? = activityRef.get()
 
@@ -4259,7 +4275,11 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                         cal.add(Calendar.DAY_OF_YEAR, 30) // 30 days session
                         SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(cal.time)
                     } ?: ""
-                    db.createUserSession(userId, token, expiresAt)
+                    val sessionId = db.createUserSession(userId, token, expiresAt)
+                    if (sessionId <= 0L) {
+                        DebugLogger.error("LOGIN", "SQLite session creation failed; refusing authenticated state")
+                        return loginErrorResponse("SESSION_CREATE_FAILED", "تعذر إنشاء جلسة آمنة. لم يتم تسجيل الدخول.")
+                    }
 
                     activity?.let { act ->
                         act.currentAuthToken = token
@@ -4375,14 +4395,15 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                     return errorResponse("لا توجد جلسة مستخدم")
                 }
 
-                // Validate session token against database
+                // Resolve identity from SQLite; never combine one user's id with another user's token.
                 val currentToken = activity.currentAuthToken
-                if (currentToken.isNullOrBlank() || !db.validateSession(currentToken)) {
+                val sessionUserId = currentToken?.let { db.getActiveSessionUserId(it) }
+                if (sessionUserId == null || sessionUserId != userId) {
                     activity.clearSessionState()
                     return errorResponse("الجلسة منتهية أو غير صالحة")
                 }
 
-                val user = db.getUserById(userId) ?: return errorResponse("المستخدم غير موجود")
+                val user = db.getUserById(sessionUserId) ?: return errorResponse("المستخدم غير موجود")
 
                 val permissions = db.getUserPermissions(userId)
                 val screens = getScreensForUser(activity, db, userId)
@@ -4560,17 +4581,21 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun getUserData(username: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            DebugLogger.info("GetUserData", "Username: $username")
+            val actorId = requireAuthenticatedSessionUserId()
+                ?: return errorResponse("يجب تسجيل الدخول أولاً")
             return try {
-                val user = db.getUserByUsername(username)
-                if (user == null) {
-                    DebugLogger.warn("GetUserData", "User not found: $username")
-                    return errorResponse("المستخدم غير موجود")
+                val requested = username.trim()
+                if (requested.isBlank()) return errorResponse("اسم المستخدم مطلوب")
+                val user = db.getUserByUsername(requested)
+                    ?: return errorResponse("المستخدم غير موجود")
+                val targetId = user.optLong("user_id", 0L)
+                if (targetId != actorId && !db.hasPermission(actorId, "users.read")) {
+                    return errorResponse("غير مصرح لك بقراءة بيانات مستخدم آخر")
                 }
                 dataResponse(user)
             } catch (e: Exception) {
                 DebugLogger.logException("GetUserData", e)
-                errorResponse(e.message)
+                errorResponse("تعذر تحميل بيانات المستخدم")
             }
         }
 
@@ -6164,28 +6189,33 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun getUserSessions(userId: Long): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { dataResponse(db.getUserSessions(userId)) } catch (e: Exception) { errorResponse(e.message) }
+            val actorId = requireAuthenticatedSessionUserId()
+                ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (userId <= 0L) return errorResponse("معرف المستخدم غير صالح")
+            if (userId != actorId && !db.hasPermission(actorId, "users.read")) {
+                return errorResponse("غير مصرح لك بقراءة جلسات مستخدم آخر")
+            }
+            return try { dataResponse(db.getUserSessions(userId)) }
+            catch (e: Exception) { DebugLogger.logException("UserSessions", e); errorResponse("تعذر تحميل الجلسات") }
         }
-
 
         @JavascriptInterface
         fun terminateSession(sessionId: Long): String {
-            val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-
-            // Only SUPER_ADMIN/ADMIN can terminate other sessions
-            if (activity.currentUserRole != "SUPER_ADMIN" && activity.currentUserRole != "ADMIN") {
-                // Not an admin, check if this session belongs to them
-                var isOwner = false
-                db.readableDatabase.rawQuery("SELECT user_id FROM user_sessions WHERE id = ?", arrayOf(sessionId.toString())).use { cursor ->
-                    if (cursor.moveToFirst()) {
-                        isOwner = cursor.getLong(0) == activity.currentUserId
-                    }
-                }
-                if (!isOwner) return errorResponse("غير مصرح لك بإنهاء هذه الجلسة")
+            val actorId = requireAuthenticatedSessionUserId()
+                ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            val ownerId = db.getSessionOwnerUserId(sessionId)
+                ?: return errorResponse("الجلسة غير موجودة أو منتهية")
+            if (ownerId != actorId && !db.hasPermission(actorId, "users.update")) {
+                return errorResponse("غير مصرح لك بإنهاء جلسة مستخدم آخر")
             }
-
-            return try { val rows = db.terminateSession(sessionId); successResponse(rows > 0, if (rows > 0) "تم إنهاء الجلسة" else "لم يتم العثور على الجلسة") } catch (e: Exception) { errorResponse(e.message) }
+            return try {
+                val rows = db.terminateSession(sessionId)
+                successResponse(rows > 0, if (rows > 0) "تم إنهاء الجلسة" else "لم يتم العثور على الجلسة")
+            } catch (e: Exception) {
+                DebugLogger.logException("TerminateSession", e)
+                errorResponse("تعذر إنهاء الجلسة")
+            }
         }
 @JavascriptInterface
         fun getUserActivityLog(jsonData: String): String {

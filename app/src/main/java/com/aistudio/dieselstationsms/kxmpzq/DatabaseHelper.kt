@@ -9707,18 +9707,38 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
-    fun validateSession(token: String): Boolean {
-        if (token.isBlank()) return false
+    fun getActiveSessionUserId(token: String): Long? {
+        if (token.isBlank()) return null
         dbLock.lock()
         return try {
             readableDatabase.rawQuery(
-                "SELECT id FROM user_sessions WHERE session_token = ? AND is_active = 1 AND (logout_at IS NULL) AND expires_at > ?",
+                """SELECT s.user_id
+                   FROM user_sessions s
+                   JOIN users u ON u.id = s.user_id
+                   WHERE s.session_token = ?
+                     AND s.is_active = 1
+                     AND s.logout_at IS NULL
+                     AND s.expires_at > ?
+                     AND u.status = 'active'
+                     AND u.is_deleted = 0
+                   LIMIT 1""".trimIndent(),
                 arrayOf(token, getCurrentDateTime())
-            ).use { cursor -> cursor.moveToFirst() }
-        } finally {
-            dbLock.unlock()
-        }
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        } finally { dbLock.unlock() }
     }
+
+    fun getSessionOwnerUserId(sessionId: Long): Long? {
+        if (sessionId <= 0L) return null
+        dbLock.lock()
+        return try {
+            readableDatabase.rawQuery(
+                "SELECT user_id FROM user_sessions WHERE id = ? AND is_active = 1 AND logout_at IS NULL LIMIT 1",
+                arrayOf(sessionId.toString())
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else null }
+        } finally { dbLock.unlock() }
+    }
+
+    fun validateSession(token: String): Boolean = getActiveSessionUserId(token) != null
 
     data class SecureAuthenticationResult(
         val user: JSONObject? = null,

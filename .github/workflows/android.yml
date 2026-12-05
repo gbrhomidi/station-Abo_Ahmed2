@@ -505,6 +505,17 @@ jobs:
 
 
       # ----------------------------------------------------------------------
+      # Authentication and SQLite session-principal regression
+      # ----------------------------------------------------------------------
+
+      - name: Verify authentication and SQLite session-principal security
+        run: |
+          set -euo pipefail
+          node ./authentication-session-bridge-security-regression-test.js
+          ./gradlew :app:testDebugUnitTest --tests 'com.aistudio.dieselstationsms.kxmpzq.DatabaseHelperSessionSecurityTest' --no-daemon
+
+
+      # ----------------------------------------------------------------------
       # Fleet and delivery integration
       # ----------------------------------------------------------------------
 
