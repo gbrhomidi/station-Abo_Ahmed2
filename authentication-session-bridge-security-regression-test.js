@@ -18,18 +18,18 @@ assert.match(sessions, /requireAuthenticatedSessionUserId\(\)/);
 assert.match(sessions, /db\.hasPermission\(actorId, "users\.read"\)/);
 assert.match(sessions, /db\.hasPermission\(actorId, "users\.update"\)/);
 
-assert.match(main, /private fun requireBridgeSessionUserId\\(\\): Long[\\s\\S]*?requireAuthenticatedSessionUserId\\(\\)/);
+// Shared operational entry points must derive their principal from an active SQLite session.
+assert.match(main, /private fun requireBridgeSessionUserId\(\): Long[\s\S]*?requireAuthenticatedSessionUserId\(\)/);
 const scoped = main.slice(main.indexOf('private fun operationalScopedJson'), main.indexOf('private fun operationalList'));
-assert.match(scoped, /requireBridgeSessionUserId\\(\\)/);
-assert.match(scoped, /put\\("created_by", actorId\\)/);
+assert.match(scoped, /requireBridgeSessionUserId\(\)/);
+assert.match(scoped, /put\("created_by", actorId\)/);
 const permissionGate = main.slice(main.indexOf('private fun checkPermission'), main.indexOf('Dedicated permission gate for pricing tables'));
-assert.match(permissionGate, /requireAuthenticatedSessionUserId\\(\\)/);
+assert.match(permissionGate, /requireAuthenticatedSessionUserId\(\)/);
 for (const name of ['operationalDelete', 'operationalRestore', 'operationalResolve']) {
   const start = main.indexOf('private fun ' + name + '(');
   assert.notEqual(start, -1, name + ' helper exists');
-  const end = main.indexOf('\\n        }', start);
+  const end = main.indexOf('\n        }', start);
   assert.notEqual(end, -1, name + ' helper ends');
-  assert.match(main.slice(start, end), /requireBridgeSessionUserId\\(\\)/, name + ' requires a valid SQLite session');
+  assert.match(main.slice(start, end), /requireBridgeSessionUserId\(\)/, name + ' requires a valid SQLite session');
 }
-
 console.log('Authentication, SQLite session-principal and operational-bridge regression: PASS');

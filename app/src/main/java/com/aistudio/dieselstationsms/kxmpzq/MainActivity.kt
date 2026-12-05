@@ -12324,12 +12324,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                requireBridgeSessionUserId()
+                val actorId = requireBridgeSessionUserId()
                 requirePricingPermission(key, "delete")
                 requireInventoryPermission(key, "delete")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
                 if (id <= 0L) return errorResponse("معرف السجل غير صالح")
-                val rows = db.deleteOperationalRecord(key, id, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId))
+                val rows = db.deleteOperationalRecord(key, id, actorId, requireCurrentStationId(db, actorId))
                 val successMessage = if (key == "warehouses") "تم إيقاف تفعيل المستودع مع الحفاظ على سجلاته" else "تم الحذف فعلياً"
                 successResponse(rows > 0, if (rows > 0) successMessage else "لم يتم العثور على السجل")
             }
@@ -12340,10 +12340,10 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                requireBridgeSessionUserId()
+                val actorId = requireBridgeSessionUserId()
                 requirePricingPermission(key, "update")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
-                val rows = db.restoreOperationalRecord(key, id, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId))
+                val rows = db.restoreOperationalRecord(key, id, actorId, requireCurrentStationId(db, actorId))
                 successResponse(rows > 0, if (rows > 0) "تمت الاستعادة فعلياً" else "لم يتم العثور على سجل مؤرشف")
             } catch (e: Exception) { DebugLogger.logException("OperationalRestore-$key", e); errorResponse(e.message) }
         }
@@ -12351,7 +12351,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         private fun operationalResolve(permission: String, key: String, id: Long, note: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { requireBridgeSessionUserId(); requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
+            return try { val actorId = requireBridgeSessionUserId(); requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, actorId, requireCurrentStationId(db, actorId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
             catch (e: Exception) { DebugLogger.logException("OperationalResolve-$key", e); errorResponse(e.message) }
         }
 
