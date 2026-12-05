@@ -12,6 +12,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.security.MessageDigest
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -26,6 +28,7 @@ class DatabaseHelperUserOtpSecurityTest {
 
     @Before
     fun setUp() {
+        UserOtpKeystoreHmac.testDigestProvider = ::testOtpDigest
         context = ApplicationProvider.getApplicationContext()
         DatabaseHelper.closeInstance()
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
@@ -35,9 +38,17 @@ class DatabaseHelperUserOtpSecurityTest {
 
     @After
     fun tearDown() {
+        UserOtpKeystoreHmac.testDigestProvider = null
         DatabaseHelper.closeInstance()
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
     }
+
+    private fun testOtpDigest(value: String): String =
+        Mac.getInstance("HmacSHA256").run {
+            init(SecretKeySpec("robolectric-only-test-key".toByteArray(Charsets.UTF_8), "HmacSHA256"))
+            doFinal(value.toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte) }
+        }
 
     @Test
     fun callerSuppliedExpiryIsPersistedAndOutOfRangeValuesAreRejected() {

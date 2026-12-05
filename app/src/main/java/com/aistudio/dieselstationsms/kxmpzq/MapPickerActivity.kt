@@ -92,13 +92,20 @@ class MapPickerActivity : AppCompatActivity() {
             allowUniversalAccessFromFileURLs = false
             allowContentAccess = false
             javaScriptCanOpenWindowsAutomatically = false
-            geolocationEnabled = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             safeBrowsingEnabled = true
             cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
             setSupportMultipleWindows(false)
         }
-        binding.mapWebView.webChromeClient = WebChromeClient()
+        binding.mapWebView.webChromeClient = object : WebChromeClient() {
+            override fun onGeolocationPermissionsShowPrompt(
+                origin: String?,
+                callback: android.webkit.GeolocationPermissions.Callback?
+            ) {
+                // The picker uses the native location permission flow, never WebView geolocation.
+                callback?.invoke(origin, false, false)
+            }
+        }
         binding.mapWebView.webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 if (!isTrustedMapAssetUrl(url)) {

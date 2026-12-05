@@ -15,7 +15,7 @@ assert.match(activity, /allowUniversalAccessFromFileURLs\s*=\s*false/, 'file-ori
 assert.match(activity, /allowContentAccess\s*=\s*false/, 'content-provider access must be disabled');
 assert.match(activity, /mixedContentMode\s*=\s*WebSettings\.MIXED_CONTENT_NEVER_ALLOW/, 'mixed content must be blocked');
 assert.match(activity, /safeBrowsingEnabled\s*=\s*true/, 'Safe Browsing must be enabled');
-assert.match(activity, /geolocationEnabled\s*=\s*false/, 'WebView geolocation must remain disabled');
+assert.match(activity, /onGeolocationPermissionsShowPrompt[\s\S]*?callback\?\.invoke\(origin, false, false\)/, 'WebView geolocation prompts must be explicitly denied');
 assert.match(activity, /uri\.scheme\s*==\s*"file"/, 'trusted map page must use the local file scheme');
 assert.match(activity, /uri\.path\s*==\s*"\/android_asset\/map_picker\.html"/, 'only the bundled map entry point may host the bridge');
 assert.match(activity, /override fun shouldOverrideUrlLoading\(view: WebView\?, request:/, 'modern navigation callback must enforce the allowlist');

@@ -63,13 +63,18 @@ import kotlin.collections.*
 /**
  * Per-install HMAC key for short-lived user OTPs. Keystore failures fail closed.
  */
-private object UserOtpKeystoreHmac {
+internal object UserOtpKeystoreHmac {
+    // Test-only injection point: production leaves this null and always uses Android Keystore.
+    @Volatile
+    internal var testDigestProvider: ((String) -> String)? = null
+
     private const val KEYSTORE = "AndroidKeyStore"
     private const val KEY_ALIAS = "station_user_otp_hmac_v1"
     private const val ALGORITHM = "HmacSHA256"
 
     @Synchronized
     fun digest(value: String): String {
+        testDigestProvider?.let { return it(value) }
         val keyStore = java.security.KeyStore.getInstance(KEYSTORE).apply { load(null) }
         val key = (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
             val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, KEYSTORE)
