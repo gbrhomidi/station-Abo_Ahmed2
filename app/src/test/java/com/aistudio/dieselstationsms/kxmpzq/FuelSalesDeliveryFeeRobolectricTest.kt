@@ -26,6 +26,7 @@ import java.text.SimpleDateFormat
 import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.UUID
 import kotlin.math.round
 
@@ -1178,7 +1179,21 @@ class FuelSalesDeliveryFeeRobolectricTest {
             "fuel-sales-async-bridge-test-" + UUID.randomUUID().toString(),
             Context.MODE_PRIVATE
         )
-        authPrefs.edit().putLong("user_id", userId).commit()
+        // The production bridge validates every protected call against SQLite.
+        // A SharedPreferences user id alone is deliberately not an authenticated session.
+        val sessionToken = "robolectric-fuel-sales-" + UUID.randomUUID().toString()
+        val expiresAt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
+            timeZone = TimeZone.getTimeZone("Asia/Aden")
+        }.format(Date(System.currentTimeMillis() + 60L * 60L * 1000L))
+        val sessionId = helper.createUserSession(userId, sessionToken, expiresAt)
+        check(sessionId > 0L) { "The bridge fixture must create a real SQLite authentication session" }
+        check(helper.getActiveSessionUserId(sessionToken) == userId) {
+            "The bridge fixture session must resolve to its active SQLite user"
+        }
+        authPrefs.edit()
+            .putLong("user_id", userId)
+            .putString("auth_token", sessionToken)
+            .commit()
         activity.sharedPrefs = authPrefs
 
         MainActivity::class.java.getDeclaredField("dbHelper").apply {
@@ -1769,7 +1784,7 @@ class FuelSalesDeliveryFeeRobolectricTest {
     }
 
     private fun ensureTestUser(): Long {
-        val existing = scalarLongOrZero("SELECT id FROM users WHERE is_deleted=0 ORDER BY id LIMIT 1")
+        val existing = scalarLongOrZero("SELECT id FROM users WHERE status='active' AND is_deleted=0 ORDER BY id LIMIT 1")
         if (existing > 0L) return existing
         return db.insertOrThrow("users", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString())
