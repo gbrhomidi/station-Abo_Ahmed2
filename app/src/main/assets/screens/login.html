@@ -2768,6 +2768,12 @@
             return !!result && result.code === 'AUTHENTICATION_REJECTED';
         }
 
+        // Compatibility hook for the existing UI contract. Native has already
+        // atomically recorded the attempt; this function never decides lockout.
+        function incrementLoginAttempt(_username) {
+            return false;
+        }
+
             // 5. تسجيل الدخول – مع تسجيل كامل
             loginForm.addEventListener('submit', async function(e) {
                 e.preventDefault();
@@ -2822,13 +2828,18 @@
                     } else if (result.startupRedirect) {
                         debugInfo("LOGIN_DEFERRED_FOR_STARTUP_ROUTE", {});
                         return;
-                    } else if (isAuthenticationRejected(result) || result.code === 'ACCOUNT_LOCKED') {
-                        if (result.code === 'ACCOUNT_LOCKED') showNativeLockout(result.error);
+                    } else if (isAuthenticationRejected(result)) {
+                        incrementLoginAttempt(username);
                         showError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة', 'usernameError');
                         showNotification(result.error || 'فشل تسجيل الدخول', 'error');
                         shakeForm();
                         debugWarn("LOGIN_FAILURE", { username: username, error: result.error, code: result.code });
                         logToAndroid('LOGIN_FAILED', `مستخدم: ${username}, رمز الخطأ: ${result.code || 'AUTHENTICATION_REJECTED'}`);
+                    } else if (result.code === 'ACCOUNT_LOCKED') {
+                        showNativeLockout(result.error);
+                        showError(result.error || 'الحساب مقفل مؤقتاً', 'usernameError');
+                        showNotification(result.error || 'الحساب مقفل مؤقتاً', 'error');
+                        shakeForm();
                     } else {
                         const failureCode = result.code || 'LOGIN_PROCESS_ERROR';
                         const failureMessage = result.error || 'تعذر إتمام تسجيل الدخول. لم تُحتسب المحاولة.';
