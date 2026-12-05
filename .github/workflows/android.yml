@@ -15,25 +15,21 @@
 #
 # BRANCH POLICY
 # ----------------------------------------------------------------------------
-# main:
-#   Validation + Signed Release APK
-#
 # feature/ai-health-sqlite:
 #   Validation + Signed Release APK
 #
-# Pull Request -> main:
-#   Validation ONLY
-#   No Release signing secrets.
+# All other branches and pull-request refs:
+#   No validation job and no release job.
 #
 # workflow_dispatch:
-#   Validation is allowed from any ref.
-#   Signed Release only on main or feature/ai-health-sqlite.
+#   The workflow may be dispatched manually from the UI, but both jobs
+#   independently enforce feature/ai-health-sqlite before doing any work.
 #
 # SECURITY
 # ----------------------------------------------------------------------------
 # - GITHUB_TOKEN is read-only.
 # - Release secrets are available ONLY to the release job.
-# - Pull Requests never receive Release signing secrets.
+# - Non-target refs cannot execute validation or release jobs.
 # - Keystore stored outside repository workspace.
 # - Keystore never uploaded as artifact.
 # - Keystore cleanup runs even after failures.
@@ -88,12 +84,7 @@ on:
 
   push:
     branches:
-      - main
       - feature/ai-health-sqlite
-
-  pull_request:
-    branches:
-      - main
 
   workflow_dispatch:
 
@@ -138,6 +129,9 @@ jobs:
   validate:
 
     name: Validate Android Project
+
+    # Defense in depth: manual dispatches from other refs are no-ops.
+    if: github.ref == 'refs/heads/feature/ai-health-sqlite'
 
     runs-on: ubuntu-latest
 
@@ -584,9 +578,8 @@ jobs:
     needs:
       - validate
 
-    if: >
-      github.ref == 'refs/heads/main' ||
-      github.ref == 'refs/heads/feature/ai-health-sqlite'
+    # Release secrets are reachable only from the sole authorized branch.
+    if: github.ref == 'refs/heads/feature/ai-health-sqlite'
 
     runs-on: ubuntu-latest
 
