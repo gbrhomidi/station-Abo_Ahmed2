@@ -3496,6 +3496,8 @@ class MainActivity : AppCompatActivity() {
                 return errorResponse("وسائط طلب مبيعات الوقود غير صالحة")
             }
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+            val sessionUserId = requireAuthenticatedSessionUserId()
+                ?: return errorResponse("يلزم تسجيل الدخول بجلسة صالحة لتنفيذ مبيعات الوقود")
 
             if (activeFuelSalesBridgeRequests.incrementAndGet() > 12) {
                 activeFuelSalesBridgeRequests.decrementAndGet()
@@ -3515,7 +3517,7 @@ class MainActivity : AppCompatActivity() {
                                     put("customers", getCustomers())
                                     val helper = getDbHelper()
                                         ?: throw IllegalStateException("قاعدة البيانات غير متاحة")
-                                    val stationScopeId = requireCurrentStationId(helper, activity.currentUserId)
+                                    val stationScopeId = requireCurrentStationId(helper, sessionUserId)
                                     put("paymentTerms", DebtDueDateRepository.getPaymentTerms(helper, stationScopeId, "customer"))
                                 }.toString()
                                 "nozzles" -> getPumpNozzles(args.optString(0, "{}"))
@@ -16001,8 +16003,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
   val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
   val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
   return try {
-      val currentUserId = activity.currentUserId
-      if (currentUserId <= 0L) return errorResponse("لا توجد جلسة مستخدم صالحة")
+      val currentUserId = requireBridgeSessionUserId()
       val stationId = requireCurrentStationId(db, currentUserId).toLong()
       val report = db.getOpenShiftForManagement(stationId)
           ?: return errorResponse("لا توجد وردية مفتوحة حالياً لهذه المحطة")

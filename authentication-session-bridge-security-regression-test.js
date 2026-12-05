@@ -32,4 +32,16 @@ for (const name of ['operationalDelete', 'operationalRestore', 'operationalResol
   assert.notEqual(end, -1, name + ' helper ends');
   assert.match(main.slice(start, end), /requireBridgeSessionUserId\(\)/, name + ' requires a valid SQLite session');
 }
+const fuelSalesAsync = main.slice(main.indexOf('fun executeFuelSalesAsync('), main.indexOf('fun getStartupState()'));
+assert.match(fuelSalesAsync, /requireAuthenticatedSessionUserId\(\)/);
+assert.match(fuelSalesAsync, /requireCurrentStationId\(helper, sessionUserId\)/);
+for (const name of ['getOpenShiftForManagement', 'closeOpenShiftForManagement']) {
+  const start = main.indexOf('fun ' + name + '(');
+  assert.notEqual(start, -1, name + ' bridge exists');
+  const end = main.indexOf('\n        }', start);
+  assert.notEqual(end, -1, name + ' bridge ends');
+  const body = main.slice(start, end);
+  assert.match(body, /requireBridgeSessionUserId\(\)/, name + ' requires a valid SQLite session');
+  assert.doesNotMatch(body, /activity\.currentUserId/, name + ' must not trust cached Activity identity');
+}
 console.log('Authentication, SQLite session-principal and operational-bridge regression: PASS');
