@@ -14,6 +14,11 @@ import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import android.database.sqlite.SQLiteException
 import android.util.Log
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.KeyGenerator
+import javax.crypto.Mac
+import javax.crypto.SecretKey
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -55,6 +60,35 @@ import kotlin.collections.*
  *   sync, syncRateLimits, syncData, recordPerformanceStats, flush,
  *   performSecurityCheck, cleanupExpired, getCurrentMetrics, isOpen, checkIntegrity
  */
+/**
+ * Per-install HMAC key for short-lived user OTPs. Keystore failures fail closed.
+ */
+private object UserOtpKeystoreHmac {
+    private const val KEYSTORE = "AndroidKeyStore"
+    private const val KEY_ALIAS = "station_user_otp_hmac_v1"
+    private const val ALGORITHM = "HmacSHA256"
+
+    @Synchronized
+    fun digest(value: String): String {
+        val keyStore = java.security.KeyStore.getInstance(KEYSTORE).apply { load(null) }
+        val key = (keyStore.getKey(KEY_ALIAS, null) as? SecretKey) ?: run {
+            val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_HMAC_SHA256, KEYSTORE)
+            generator.init(
+                KeyGenParameterSpec.Builder(
+                    KEY_ALIAS,
+                    KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY
+                ).setDigests(KeyProperties.DIGEST_SHA256).build()
+            )
+            generator.generateKey()
+        }
+        return Mac.getInstance(ALGORITHM).run {
+            init(key)
+            doFinal(value.toByteArray(Charsets.UTF_8))
+                .joinToString("") { byte -> "%02x".format(byte) }
+        }
+    }
+}
+
 class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(context.applicationContext, DB_NAME, null, VERSION) {
 
     companion object {
@@ -33343,103 +33377,135 @@ private fun postSalesReversalJournal(
     // ========================================================================
 
     /**
-     * إنشاء/تخزين رمز OTP للمستخدم
-     * @param userId معرف المستخدم
-     * @param otpCode رمز OTP
-     * @param expirySeconds مدة الصلاحية بالثواني (افتراضي 300 = 5 دقائق)
-     * @return true إذا نجحت العملية
+     * إنشاء/تخزين رمز OTP للمستخدم.
+     * يستخدم HMAC-SHA256 بمفتاح غير قابل للتصدير محفوظ في Android Keystore.
      */
     fun storeUserOtp(userId: Long, otpCode: String, expirySeconds: Int = 300): Boolean {
+        if (userId <= 0L || !otpCode.matches(Regex("\\d{6}")) || expirySeconds !in 30..900) return false
         dbLock.lock()
         return try {
             val db = writableDatabase
             val now = System.currentTimeMillis()
-            val active = db.rawQuery(
-                "SELECT timestamp, expires_at FROM user_otp_verifications WHERE user_id = ? LIMIT 1",
-                arrayOf(userId.toString())
-            ).use { cursor ->
-                if (!cursor.moveToFirst()) false
-                else {
-                    val issuedAt = cursor.getLong(0)
-                    val expiresAt = cursor.getLong(1)
-                    expiresAt > now && now - issuedAt < 60_000L
+            val expiresAt = now + expirySeconds.toLong() * 1_000L
+            val otpDigest = UserOtpKeystoreHmac.digest(otpCode)
+            db.beginTransaction()
+            try {
+                val recentlyIssued = db.rawQuery(
+                    "SELECT timestamp, expires_at FROM user_otp_verifications WHERE user_id = ? LIMIT 1",
+                    arrayOf(userId.toString())
+                ).use { cursor ->
+                    cursor.moveToFirst() && cursor.getLong(1) > now &&
+                        now - cursor.getLong(0) < 60_000L
                 }
+                if (recentlyIssued) return false
+
+                val values = ContentValues().apply {
+                    put("user_id", userId)
+                    put("otp_code", otpDigest)
+                    put("timestamp", now)
+                    put("attempts", 0)
+                    put("max_attempts", 3)
+                    put("expires_at", expiresAt)
+                    put("created_at", getCurrentDateTime())
+                }
+                val inserted = db.insertWithOnConflict(
+                    "user_otp_verifications", null, values, SQLiteDatabase.CONFLICT_REPLACE
+                ) > 0
+                if (inserted) db.setTransactionSuccessful()
+                inserted
+            } finally {
+                db.endTransaction()
             }
-            if (active) return false
-            if (userId <= 0L || !otpCode.matches(Regex("\\d{6}"))) return false
-            val expiresAt = now + 300_000L
-            val cv = ContentValues().apply {
-                put("user_id", userId)
-                put("otp_code", hashUserOtp(otpCode))
-                put("timestamp", now)
-                put("attempts", 0)
-                put("max_attempts", 3)
-                put("expires_at", expiresAt)
-                put("created_at", getCurrentDateTime())
-            }
-            db.insertWithOnConflict("user_otp_verifications", null, cv, SQLiteDatabase.CONFLICT_REPLACE) > 0
         } catch (e: Exception) {
-            Log.e(TAG, "Error storing user OTP: ${e.message}", e)
+            Log.e(TAG, "Error storing user OTP: ${e.javaClass.simpleName}")
             false
         } finally {
             dbLock.unlock()
         }
     }
 
-    private fun hashUserOtp(otpCode: String): String {
-        return MessageDigest.getInstance("SHA-256")
+    /** Legacy SHA-256 is retained only to consume pre-upgrade OTPs once. */
+    private fun legacyHashUserOtp(otpCode: String): String =
+        MessageDigest.getInstance("SHA-256")
             .digest(otpCode.toByteArray(Charsets.UTF_8))
             .joinToString("") { byte -> "%02x".format(byte) }
-    }
 
     /**
-     * التحقق من رمز OTP للمستخدم
-     * @param userId معرف المستخدم
-     * @param otpCode رمز OTP المدخل
-     * @return true إذا كان الرمز صحيحاً ولم تنتهِ صلاحيته
+     * Validation, attempt accounting and one-time consumption share one SQLite transaction.
      */
     fun validateOtpCode(userId: Long, otpCode: String): Boolean {
+        if (userId <= 0L || !otpCode.matches(Regex("\\d{6}"))) return false
         dbLock.lock()
         return try {
             val db = writableDatabase
             val now = System.currentTimeMillis()
-            db.rawQuery(
-                """
-                    SELECT * FROM user_otp_verifications
-                    WHERE user_id = ?
-                      AND otp_code = ?
-                      AND expires_at > ?
-                      AND attempts < max_attempts
-                    LIMIT 1
-                """.trimIndent(),
-                arrayOf(userId.toString(), hashUserOtp(otpCode), now.toString())
-            ).use { cursor ->
-                if (cursor.moveToFirst()) {
-                    // نجاح: حذف الرمز بعد الاستخدام
+            val candidateHmac = UserOtpKeystoreHmac.digest(otpCode)
+            val candidateLegacy = legacyHashUserOtp(otpCode)
+            db.beginTransaction()
+            try {
+                val stored = db.rawQuery(
+                    """
+                        SELECT otp_code, attempts, max_attempts, expires_at
+                        FROM user_otp_verifications WHERE user_id = ? LIMIT 1
+                    """.trimIndent(),
+                    arrayOf(userId.toString())
+                ).use { cursor ->
+                    if (!cursor.moveToFirst()) null else OtpStoredState(
+                        digest = cursor.getString(0),
+                        attempts = cursor.getInt(1),
+                        maxAttempts = cursor.getInt(2).coerceAtLeast(1),
+                        expiresAt = cursor.getLong(3)
+                    )
+                } ?: return false
+
+                if (stored.expiresAt <= now || stored.attempts >= stored.maxAttempts) {
+                    db.delete("user_otp_verifications", "user_id = ?", arrayOf(userId.toString()))
+                    db.setTransactionSuccessful()
+                    return false
+                }
+
+                val storedBytes = stored.digest.toByteArray(Charsets.US_ASCII)
+                val matchesCurrent = MessageDigest.isEqual(
+                    storedBytes, candidateHmac.toByteArray(Charsets.US_ASCII)
+                )
+                val matchesLegacy = MessageDigest.isEqual(
+                    storedBytes, candidateLegacy.toByteArray(Charsets.US_ASCII)
+                )
+                if (matchesCurrent || matchesLegacy) {
                     db.delete("user_otp_verifications", "user_id = ?", arrayOf(userId.toString()))
                     logActivity("system", "otp_verified", "تم التحقق من OTP للمستخدم $userId")
+                    db.setTransactionSuccessful()
                     true
                 } else {
-                    // فشل: زيادة عدد المحاولات، وحذف الرمز بعد بلوغ الحد الأقصى.
-                    db.execSQL(
-                        "UPDATE user_otp_verifications SET attempts = attempts + 1 WHERE user_id = ? AND attempts < max_attempts",
-                        arrayOf(userId.toString())
-                    )
-                    db.delete(
-                        "user_otp_verifications",
-                        "user_id = ? AND attempts >= max_attempts",
-                        arrayOf(userId.toString())
-                    )
+                    val nextAttempts = stored.attempts + 1
+                    if (nextAttempts >= stored.maxAttempts) {
+                        db.delete("user_otp_verifications", "user_id = ?", arrayOf(userId.toString()))
+                    } else {
+                        db.execSQL(
+                            "UPDATE user_otp_verifications SET attempts = ? WHERE user_id = ?",
+                            arrayOf(nextAttempts, userId)
+                        )
+                    }
+                    db.setTransactionSuccessful()
                     false
                 }
+            } finally {
+                db.endTransaction()
             }
         } catch (e: Exception) {
-            Log.e(TAG, "Error validating OTP code: ${e.message}", e)
+            Log.e(TAG, "Error validating user OTP: ${e.javaClass.simpleName}")
             false
         } finally {
             dbLock.unlock()
         }
     }
+
+    private data class OtpStoredState(
+        val digest: String,
+        val attempts: Int,
+        val maxAttempts: Int,
+        val expiresAt: Long
+    )
 
     /**
      * إزالة/حذف رمز OTP للمستخدم (بعد الاستخدام أو الإلغاء)
