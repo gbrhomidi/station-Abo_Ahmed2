@@ -81,6 +81,21 @@ android {
             "Release signing configuration is incomplete. Missing: " +
                 missingReleaseSigning.joinToString()
         }
+
+        // Validate the decoded keystore itself before Gradle configures Release signing.
+        // This catches a missing, empty, unreadable, or directory-valued path early,
+        // without exposing the path's contents or any signing credentials in logs.
+        val releaseKeystorePath = System.getenv("RELEASE_KEYSTORE_PATH")
+            ?: providers.gradleProperty("RELEASE_KEYSTORE_PATH").orNull
+        val releaseKeystoreFile = file(requireNotNull(releaseKeystorePath))
+        require(
+            releaseKeystoreFile.isFile &&
+                releaseKeystoreFile.length() > 0L &&
+                releaseKeystoreFile.canRead()
+        ) {
+            "Release signing keystore is missing, empty, or unreadable. " +
+                "Verify RELEASE_KEYSTORE_PATH and the CI keystore decoding step."
+        }
     }
 
     buildTypes {
