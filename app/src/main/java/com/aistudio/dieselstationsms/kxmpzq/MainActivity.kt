@@ -3463,6 +3463,10 @@ class MainActivity : AppCompatActivity() {
             return sessionUserId
         }
 
+        private fun requireBridgeSessionUserId(): Long =
+            requireAuthenticatedSessionUserId()
+                ?: throw SecurityException("يلزم تسجيل الدخول بجلسة صالحة لتنفيذ هذه العملية")
+
         private fun getGeminiHelper(): GeminiAIHelper? = geminiHelperRef.get()
         private fun getActivity(): MainActivity? = activityRef.get()
 
@@ -12193,10 +12197,11 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         private fun operationalScopedJson(jsonData: String): JSONObject {
             val db = getDbHelper() ?: throw IllegalStateException("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: throw IllegalStateException("النشاط غير متاح")
-            val stationId = requireCurrentStationId(db, activity.currentUserId)
+            val actorId = requireBridgeSessionUserId()
+            val stationId = requireCurrentStationId(db, actorId)
             return operationalJson(SecurityValidator.sanitizeOperationalJson(jsonData)).apply {
                 put("station_id", stationId)
-                put("created_by", activity.currentUserId)
+                put("created_by", actorId)
             }
         }
 
@@ -12211,9 +12216,9 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         }
 
         private fun checkPermission(module: String, action: String): Boolean {
-            val activity = getActivity() ?: return false
+            val actorId = requireAuthenticatedSessionUserId() ?: return false
             val db = getDbHelper() ?: return false
-            return db.hasPermission(activity.currentUserId, "$module.$action")
+            return db.hasPermission(actorId, "$module.$action")
         }
 
         /** Dedicated permission gate for pricing tables; unrelated CRUD paths remain unchanged. */
@@ -12223,10 +12228,10 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 "price_history", "price-change-log", "fuel_price_history" -> "price_history"
                 else -> return
             }
-            val activity = getActivity() ?: throw IllegalStateException("النشاط غير متاح")
+            val actorId = requireBridgeSessionUserId()
             val db = getDbHelper() ?: throw IllegalStateException("قاعدة البيانات غير متاحة")
             val permissionCode = "$permissionModule.$action"
-            if (!db.hasPermission(activity.currentUserId, permissionCode)) {
+            if (!db.hasPermission(actorId, permissionCode)) {
                 throw SecurityException("لا تملك صلاحية تنفيذ العملية: $permissionCode")
             }
         }
@@ -12238,9 +12243,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
          */
         private fun requireInventoryPermission(screenKey: String, action: String) {
             if (screenKey !in setOf("warehouses", "stock_alerts", "inventory_movements")) return
-            val activity = getActivity() ?: throw IllegalStateException("النشاط غير متاح")
+            val userId = requireBridgeSessionUserId()
             val db = getDbHelper() ?: throw IllegalStateException("قاعدة البيانات غير متاحة")
-            val userId = activity.currentUserId
             if (action == "export" && !db.hasPermission(userId, "inventory.read")) {
                 throw SecurityException("ليس لديك صلاحية inventory.read")
             }
@@ -12320,6 +12324,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
+                requireBridgeSessionUserId()
                 requirePricingPermission(key, "delete")
                 requireInventoryPermission(key, "delete")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
@@ -12335,6 +12340,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
+                requireBridgeSessionUserId()
                 requirePricingPermission(key, "update")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
                 val rows = db.restoreOperationalRecord(key, id, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId))
@@ -12345,7 +12351,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         private fun operationalResolve(permission: String, key: String, id: Long, note: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
+            return try { requireBridgeSessionUserId(); requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, activity.currentUserId, requireCurrentStationId(db, activity.currentUserId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
             catch (e: Exception) { DebugLogger.logException("OperationalResolve-$key", e); errorResponse(e.message) }
         }
 
