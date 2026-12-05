@@ -1862,9 +1862,7 @@
             USER_KEY: 'fs_user_data',
             THEME_KEY: 'darkMode',
             MAX_LOGIN_ATTEMPTS: 5,
-            LOCKOUT_DURATION_MINUTES: 15,
-            ATTEMPTS_KEY: 'login_attempts',
-            LOCKOUT_UNTIL_KEY: 'lockout_until'
+            LOCKOUT_DURATION_MINUTES: 15
         };
 
         // ============================================================
@@ -1910,121 +1908,13 @@
             });
         }
 
-        // ============================================================
-        // نظام Rate Limiting & Account Lockout
-        // ============================================================
-        function getLoginAttempts() {
-            try {
-                const data = localStorage.getItem(APP_CONFIG.ATTEMPTS_KEY);
-                return data ? JSON.parse(data) : {};
-            } catch(e) { return {}; }
-        }
-
-        function setLoginAttempts(attempts) {
-            localStorage.setItem(APP_CONFIG.ATTEMPTS_KEY, JSON.stringify(attempts));
-        }
-
-        function getLockoutUntil() {
-            return parseInt(localStorage.getItem(APP_CONFIG.LOCKOUT_UNTIL_KEY) || '0');
-        }
-
-        function setLockoutUntil(timestamp) {
-            if (timestamp) {
-                localStorage.setItem(APP_CONFIG.LOCKOUT_UNTIL_KEY, timestamp.toString());
-            } else {
-                localStorage.removeItem(APP_CONFIG.LOCKOUT_UNTIL_KEY);
-            }
-        }
-
-        function isAccountLocked() {
-            const lockoutUntil = getLockoutUntil();
-            if (lockoutUntil && Date.now() < lockoutUntil) {
-                return true;
-            }
-            if (lockoutUntil && Date.now() >= lockoutUntil) {
-                setLockoutUntil(null);
-                const attempts = getLoginAttempts();
-                const username = document.getElementById('username').value.trim();
-                if (attempts[username]) {
-                    attempts[username] = 0;
-                    setLoginAttempts(attempts);
-                }
-            }
-            return false;
-        }
-
-        function getRemainingLockoutTime() {
-            const lockoutUntil = getLockoutUntil();
-            if (!lockoutUntil) return 0;
-            const remaining = Math.ceil((lockoutUntil - Date.now()) / 60000);
-            return remaining > 0 ? remaining : 0;
-        }
-
-        function incrementLoginAttempt(username) {
-            const attempts = getLoginAttempts();
-            attempts[username] = (attempts[username] || 0) + 1;
-            setLoginAttempts(attempts);
-
-            updateAttemptsCounter(username);
-
-            if (attempts[username] >= 1) {
-                const forgotLink = document.getElementById('forgotPassword');
-                forgotLink.classList.add('show');
-                if (attempts[username] >= 2) {
-                    forgotLink.classList.add('beam-active');
-                }
-            }
-
-            if (attempts[username] >= APP_CONFIG.MAX_LOGIN_ATTEMPTS) {
-                const lockoutTime = Date.now() + (APP_CONFIG.LOCKOUT_DURATION_MINUTES * 60 * 1000);
-                setLockoutUntil(lockoutTime);
-                showLockoutBanner();
-                debugWarn("ACCOUNT_LOCKED", { username: username, attempts: attempts[username] });
-            }
-
-            return attempts[username];
-        }
-
-        function resetLoginAttempts(username) {
-            const attempts = getLoginAttempts();
-            if (attempts[username]) {
-                attempts[username] = 0;
-                setLoginAttempts(attempts);
-            }
-            setLockoutUntil(null);
-            hideLockoutBanner();
-            hideAttemptsCounter();
-            debugInfo("LOGIN_ATTEMPTS_RESET", { username: username });
-        }
-
-        function updateAttemptsCounter(username) {
-            const attempts = getLoginAttempts();
-            const count = attempts[username] || 0;
-            const counter = document.getElementById('attemptsCounter');
-            const text = document.getElementById('attemptsText');
-
-            if (count > 0 && count < APP_CONFIG.MAX_LOGIN_ATTEMPTS) {
-                text.innerHTML = `محاولات فاشلة: ${count} من ${APP_CONFIG.MAX_LOGIN_ATTEMPTS}`;
-                counter.classList.add('show');
-            } else {
-                counter.classList.remove('show');
-            }
-        }
-
-        function hideAttemptsCounter() {
-            document.getElementById('attemptsCounter').classList.remove('show');
-        }
-
-        function showLockoutBanner() {
+        // Native is the sole authority for attempt counters and lockout times.
+        // JavaScript only renders the typed result returned by the Android bridge.
+        function showNativeLockout(message) {
             const banner = document.getElementById('lockoutBanner');
             const text = document.getElementById('lockoutText');
-            const remaining = getRemainingLockoutTime();
-            text.innerHTML = `تم قفل الحساب مؤقتاً. يرجى الانتظار ${remaining} دقيقة أو استخدم "نسيت كلمة المرور"`;
-            banner.classList.add('show');
-        }
-
-        function hideLockoutBanner() {
-            document.getElementById('lockoutBanner').classList.remove('show');
+            if (text) text.textContent = String(message || 'تم قفل الحساب مؤقتاً؛ يرجى الانتظار.');
+            if (banner) banner.classList.add('show');
         }
 
         // ============================================================
@@ -2723,11 +2613,6 @@
                 debugError("LOAD_CREDENTIALS_ERROR", { error: e.message });
             }
 
-            if (isAccountLocked()) {
-                showLockoutBanner();
-                showNotification('الحساب مقفل مؤقتاً. استخدم "نسيت كلمة المرور"', 'warning');
-            }
-
             // 1. فتح مودال طلب استعادة كلمة المرور
             forgotPasswordLink.addEventListener('click', function(e) {
                 e.preventDefault();
@@ -2858,8 +2743,6 @@
                             'تم تحديث كلمة المرور! يمكنك تسجيل الدخول الآن.';
                         document.getElementById('successMessage').classList.add('show');
 
-                        resetLoginAttempts(usernameInput.value.trim());
-
                         logToAndroid('PASSWORD_RESET_SUCCESS', 'تم إعادة تعيين كلمة المرور');
 
                         setTimeout(() => {
@@ -2895,15 +2778,6 @@
 
                 debugInfo("LOGIN_START", { username: username, timestamp: Date.now() });
 
-                if (isAccountLocked()) {
-                    const remaining = getRemainingLockoutTime();
-                    showError(`الحساب مقفل. انتظر ${remaining} دقيقة أو استخدم "نسيت كلمة المرور"`, 'usernameError');
-                    showNotification(`الحساب مقفل مؤقتاً (${remaining} دقيقة متبقية)`, 'warning');
-                    shakeForm();
-                    debugWarn("LOGIN_BLOCKED_LOCKOUT", { username: username, remaining: remaining });
-                    return;
-                }
-
                 if (username.length < 3) {
                     showError('اسم المستخدم يجب أن يكون 3 أحرف على الأقل', 'usernameError');
                     debugWarn("LOGIN_VALIDATION_FAILED", { reason: 'username short' });
@@ -2925,8 +2799,6 @@
                     debugInfo("LOGIN_RESULT", { success: result.success, duration: loginDuration + 'ms', result: result });
 
                     if (result.success) {
-                        resetLoginAttempts(username);
-
                         const remember = rememberCheckbox.checked;
                         await saveRememberMeCredentials(username, password, remember);
 
@@ -2950,13 +2822,13 @@
                     } else if (result.startupRedirect) {
                         debugInfo("LOGIN_DEFERRED_FOR_STARTUP_ROUTE", {});
                         return;
-                    } else if (isAuthenticationRejected(result)) {
-                        const attemptCount = incrementLoginAttempt(username);
+                    } else if (isAuthenticationRejected(result) || result.code === 'ACCOUNT_LOCKED') {
+                        if (result.code === 'ACCOUNT_LOCKED') showNativeLockout(result.error);
                         showError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة', 'usernameError');
                         showNotification(result.error || 'فشل تسجيل الدخول', 'error');
                         shakeForm();
-                        debugWarn("LOGIN_FAILURE", { username: username, error: result.error, attempt: attemptCount });
-                        logToAndroid('LOGIN_FAILED', `مستخدم: ${username}, محاولة: ${attemptCount}`);
+                        debugWarn("LOGIN_FAILURE", { username: username, error: result.error, code: result.code });
+                        logToAndroid('LOGIN_FAILED', `مستخدم: ${username}, رمز الخطأ: ${result.code || 'AUTHENTICATION_REJECTED'}`);
                     } else {
                         const failureCode = result.code || 'LOGIN_PROCESS_ERROR';
                         const failureMessage = result.error || 'تعذر إتمام تسجيل الدخول. لم تُحتسب المحاولة.';

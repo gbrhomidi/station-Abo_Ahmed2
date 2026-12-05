@@ -488,11 +488,14 @@ body {
     function readLockedUser() {
         try {
             const raw = sessionStorage.getItem(KEY_LOCKED_USER);
-            if (!raw) return null;
-            const parsed = JSON.parse(raw);
-            if (!parsed || typeof parsed !== 'object' || !parsed.username) return null;
-            return parsed;
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (parsed && typeof parsed === 'object' && parsed.username) return parsed;
+            }
         } catch (_) { return null; }
+        const native = callBridge('getNativeLockedSessionContext');
+        if (!native || native.success !== true || !native.username) return null;
+        return { user_id: native.user_id, username: native.username, reason: native.reason };
     }
 
     function setAvatar(user) {

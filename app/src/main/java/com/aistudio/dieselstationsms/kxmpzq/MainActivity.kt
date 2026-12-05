@@ -1688,12 +1688,25 @@ class MainActivity : AppCompatActivity() {
             sharedPrefs.getString("saved_token", null)
         ).filterNot { it.isNullOrBlank() }.distinct()
 
+        var invalidationSucceeded = true
         tokens.forEach { token ->
             try {
-                db.invalidateUserSession(token!!, "device_reboot")
+                if (db.invalidateUserSession(token!!, "device_reboot") != 1) {
+                    invalidationSucceeded = false
+                    DebugLogger.warn("SessionBoot", "Session invalidation affected no active row")
+                }
             } catch (e: Exception) {
+                invalidationSucceeded = false
                 DebugLogger.warn("SessionBoot", "Session invalidation after reboot failed: ${e.javaClass.simpleName}")
             }
+        }
+        if (!invalidationSucceeded) {
+            val pending = sharedPrefs.edit()
+                .putBoolean(KEY_REBOOT_CLEANUP_PENDING, true)
+                .putLong(KEY_LAST_OBSERVED_ELAPSED_REALTIME, nowElapsed)
+            if (bootCount >= 0) pending.putInt(KEY_LAST_BOOT_COUNT, bootCount)
+            check(pending.commit()) { "Unable to persist pending device reboot cleanup" }
+            throw IllegalStateException("تعذر إثبات إبطال جميع جلسات ما بعد إعادة التشغيل")
         }
 
         val cleared = sharedPrefs.edit()
@@ -4213,7 +4226,14 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
             return try {
                 DebugLogger.info("LOGIN", "AUTHENTICATE_USER_STARTED")
-                val authResult = db.authenticateUser(username, password)
+                val secureResult = db.authenticateUserSecure(username, password)
+                if (secureResult.failureCode == "ACCOUNT_LOCKED") {
+                    return loginErrorResponse(
+                        "ACCOUNT_LOCKED",
+                        "الحساب مقفل مؤقتاً. المتبقي ${((secureResult.lockoutRemainingMs + 59_999L) / 60_000L)} دقيقة."
+                    )
+                }
+                val authResult = secureResult.user
                 if (authResult != null) {
                     DebugLogger.info("LOGIN", "AUTHENTICATION_RESULT success=true")
                     val userId = authResult.optLong("user_id", 0)
@@ -4243,7 +4263,13 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
                     activity?.let { act ->
                         act.currentAuthToken = token
-                        act.sharedPrefs.edit().remove(KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH).apply()
+                        act.sharedPrefs.edit()
+                            .remove(KEY_REQUIRE_LOGIN_ON_NEXT_LAUNCH)
+                            .putBoolean("native_session_lock_pending", false)
+                            .remove("native_session_lock_user_id")
+                            .remove("native_session_lock_username")
+                            .remove("native_session_lock_reason")
+                            .apply()
                         // A successful password login completes any deferred foreground lock.
                         act.updateSecurityLockPending(false)
                         act.securityPromptActive = false
@@ -7283,7 +7309,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 "DISPLAY_IDLE_TIMEOUT_SECONDS", "DISPLAY_SLEEP_TEXT", "DISPLAY_SLEEP_IMAGE",
                 "DISPLAY_SLEEP_OVERLAY_OPACITY", "DISPLAY_SLEEP_FONT_SIZE", "DISPLAY_SLEEP_TEXT_COLOR",
                 "DISPLAY_SLEEP_SPEED", "DISPLAY_SLEEP_CLOCK", "DISPLAY_LOCK_ON_IDLE",
-                "DISPLAY_SESSION_TIMEOUT_SECONDS", "DISPLAY_SESSION_WARNING_SECONDS", "DISPLAY_LOCK_MESSAGE",
+                "DISPLAY_SESSION_TIMEOUT_SECONDS", "DISPLAY_SESSION_WARNING_ENABLED", "DISPLAY_LOCK_MESSAGE",
                 "DISPLAY_LOCK_SHOW_USER", "DISPLAY_LOCK_SHOW_CLOCK", "DISPLAY_LOCK_BG_IMAGE",
                 "DISPLAY_DARK_MODE_SCHEDULE_ENABLED", "DISPLAY_DARK_MODE_FROM", "DISPLAY_DARK_MODE_TO",
                 "DISPLAY_FONT_SCALE", "DISPLAY_REDUCE_MOTION"
@@ -7300,12 +7326,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 if (values.isEmpty()) throw IllegalArgumentException("لا توجد إعدادات عرض قابلة للحفظ")
 
                 // Defense in depth: enforce mutual exclusivity server-side.
-                val timeoutRaw = values["DISPLAY_IDLE_TIMEOUT_SECONDS"]?.trim().orEmpty()
-                val timeout = timeoutRaw.toIntOrNull() ?: 0
-                values["DISPLAY_IDLE_TIMEOUT_SECONDS"] = timeout.coerceAtLeast(0).toString()
                 val lockOn = values["DISPLAY_LOCK_ON_IDLE"]?.trim() == "1"
+                if (values.containsKey("DISPLAY_SESSION_TIMEOUT_SECONDS")) {
+                    val sessionTimeout = values["DISPLAY_SESSION_TIMEOUT_SECONDS"]?.trim()?.toIntOrNull()
+                        ?: throw IllegalArgumentException("مدة قفل الخمول غير صحيحة")
+                    if (lockOn && sessionTimeout !in 30..59) {
+                        throw IllegalArgumentException("مدة قفل الخمول يجب أن تكون بين 30 و59 ثانية")
+                    }
+                    values["DISPLAY_SESSION_TIMEOUT_SECONDS"] = if (lockOn) {
+                        sessionTimeout.toString()
+                    } else {
+                        sessionTimeout.coerceAtLeast(0).toString()
+                    }
+                }
                 values["DISPLAY_LOCK_ON_IDLE"] = if (lockOn) "1" else "0"
-                if (timeout > 0 && lockOn) values["DISPLAY_LOCK_ON_IDLE"] = "0"
 
                 values.forEach { (key, value) -> db.setSystemSetting(key, value) }
                 val persisted = db.getAllSystemSettingsMap()
@@ -10545,6 +10579,17 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (token.isNullOrBlank()) return successResponse(false, "لا توجد جلسة نشطة")
             return try {
                 val invalidated = db.invalidateUserSession(token, reason.take(50))
+                if (invalidated != 1) {
+                    return errorResponse("تعذر التحقق من إبطال الجلسة؛ بقي المحتوى محجوباً")
+                }
+                val lockedUserId = activity.currentUserId
+                val lockedUsername = activity.currentUserName
+                check(activity.sharedPrefs.edit()
+                    .putBoolean("native_session_lock_pending", true)
+                    .putLong("native_session_lock_user_id", lockedUserId)
+                    .putString("native_session_lock_username", lockedUsername)
+                    .putString("native_session_lock_reason", reason.take(50))
+                    .commit()) { "تعذر حفظ حالة القفل الآمنة" }
                 activity.currentAuthToken = null
                 activity.sharedPrefs.edit()
                     .putBoolean(KEY_AUTHENTICATED_SHELL_PENDING_RESTORE, false)
@@ -10565,6 +10610,22 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 DebugLogger.logException("LockSession", e)
                 errorResponse(e.message)
             }
+        }
+
+        @JavascriptInterface
+        fun getNativeLockedSessionContext(): String {
+            val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+            val prefs = activity.sharedPrefs
+            if (!prefs.getBoolean("native_session_lock_pending", false)) {
+                return successResponse(false, "لا توجد حالة قفل محفوظة")
+            }
+            return JSONObject().apply {
+                put("success", true)
+                put("locked", true)
+                put("user_id", prefs.getLong("native_session_lock_user_id", 0L))
+                put("username", prefs.getString("native_session_lock_username", "").orEmpty())
+                put("reason", prefs.getString("native_session_lock_reason", "SESSION_IDLE_LOCK").orEmpty())
+            }.toString()
         }
 
         @JavascriptInterface

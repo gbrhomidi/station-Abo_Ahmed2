@@ -2037,8 +2037,8 @@ tr:last-child td { border-bottom:0; }
         // ============ قسم 2: قفل الجلسة ============
         { section: 'قفل الجلسة', icon: 'fa-lock' },
         ['DISPLAY_LOCK_ON_IDLE','تفعيل قفل الجلسة عند الخمول','bool','عند التفعيل، تُقفل الجلسة بعد انتهاء المهلة وتُستدعى شاشة القفل'],
-        ['DISPLAY_SESSION_TIMEOUT_SECONDS','مدة الجلسة قبل القفل','clock','افتح الساعة لتحديد المدة بدقة (بالدقائق)', { minSeconds: 0, maxSeconds: 3600, stepSeconds: 60, unit: 'دقيقة' }],
-        ['DISPLAY_SESSION_WARNING_SECONDS','مدة التحذير قبل القفل','clock','افتح الساعة لتحديد مدة التحذير (بالثواني)', { minSeconds: 5, maxSeconds: 120, stepSeconds: 5, unit: 'ثانية' }],
+        ['DISPLAY_SESSION_TIMEOUT_SECONDS','مدة الجلسة قبل القفل (30–59 ثانية)','number','عند التفعيل اختر قيمة صحيحة من 30 إلى 59 ثانية فقط'],
+        ['DISPLAY_SESSION_WARNING_ENABLED','التحذير قبل القفل','bool','اختياري؛ يظهر تلقائياً قبل القفل بخمس ثوانٍ'],
         ['DISPLAY_LOCK_MESSAGE','رسالة شاشة القفل','text','تظهر أعلى حقل كلمة المرور على شاشة القفل'],
         ['DISPLAY_LOCK_SHOW_USER','إظهار صورة واسم المستخدم','bool','يظهر على شاشة القفل'],
         ['DISPLAY_LOCK_SHOW_CLOCK','إظهار الوقت والتاريخ','bool','ساعة كبيرة على شاشة القفل'],
@@ -2384,8 +2384,6 @@ tr:last-child td { border-bottom:0; }
             const hh = Math.floor(totalMin / 60);
             const mm = totalMin % 60;
             valueEl.textContent = String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + '  دقيقة';
-        } else if (key === 'DISPLAY_SESSION_WARNING_SECONDS') {
-            valueEl.textContent = String(value) + '  ثانية';
         } else if (key === 'DISPLAY_DARK_MODE_FROM' || key === 'DISPLAY_DARK_MODE_TO') {
             valueEl.textContent = String(value);
         }
@@ -4831,7 +4829,7 @@ tr:last-child td { border-bottom:0; }
     // شاشة التوقف أو قفل الجلسة: لا يُسمح بتفعيلهما معاً.
     // ============================================================
     const DISPLAY_SLEEP_SUBORDINATES = ['DISPLAY_SLEEP_TEXT', 'DISPLAY_SLEEP_IMAGE', 'DISPLAY_SLEEP_OVERLAY_OPACITY', 'DISPLAY_SLEEP_FONT_SIZE', 'DISPLAY_SLEEP_TEXT_COLOR', 'DISPLAY_SLEEP_SPEED', 'DISPLAY_SLEEP_CLOCK'];
-    const DISPLAY_LOCK_SUBORDINATES = ['DISPLAY_SESSION_TIMEOUT_SECONDS', 'DISPLAY_SESSION_WARNING_SECONDS', 'DISPLAY_LOCK_MESSAGE', 'DISPLAY_LOCK_SHOW_USER', 'DISPLAY_LOCK_SHOW_CLOCK', 'DISPLAY_LOCK_BG_IMAGE'];
+    const DISPLAY_LOCK_SUBORDINATES = ['DISPLAY_SESSION_TIMEOUT_SECONDS', 'DISPLAY_SESSION_WARNING_ENABLED', 'DISPLAY_LOCK_MESSAGE', 'DISPLAY_LOCK_SHOW_USER', 'DISPLAY_LOCK_SHOW_CLOCK', 'DISPLAY_LOCK_BG_IMAGE'];
     function isDisplaySleepEnabled() {
         const input = el('setting-DISPLAY_IDLE_TIMEOUT_SECONDS');
         const v = input ? parseInt(input.value, 10) : 0;

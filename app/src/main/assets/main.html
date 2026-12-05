@@ -2090,8 +2090,8 @@
             DISPLAY_SLEEP_SPEED: 'normal',
             DISPLAY_SLEEP_CLOCK: '0',
             DISPLAY_LOCK_ON_IDLE: '0',
-            DISPLAY_SESSION_TIMEOUT_SECONDS: '900',
-            DISPLAY_SESSION_WARNING_SECONDS: '30',
+            DISPLAY_SESSION_TIMEOUT_SECONDS: '30',
+            DISPLAY_SESSION_WARNING_ENABLED: '1',
             DISPLAY_LOCK_MESSAGE: '',
             DISPLAY_LOCK_SHOW_USER: '1',
             DISPLAY_LOCK_SHOW_CLOCK: '1',
@@ -2606,13 +2606,15 @@
 
             if (effectiveIdleMode() !== 'lock') return;
             const totalSeconds = parseInt(displaySettings.DISPLAY_SESSION_TIMEOUT_SECONDS, 10);
-            if (!Number.isFinite(totalSeconds) || totalSeconds <= 0) return;
+            if (!Number.isFinite(totalSeconds) || totalSeconds < 30 || totalSeconds > 59) return;
 
-            const warningSeconds = Math.max(5, Math.min(totalSeconds - 1,
-                parseInt(displaySettings.DISPLAY_SESSION_WARNING_SECONDS, 10) || 30));
+            const warningEnabled = String(displaySettings.DISPLAY_SESSION_WARNING_ENABLED) === '1';
+            const warningSeconds = 5;
             const warningAt = Math.max(1, totalSeconds - warningSeconds);
 
-            sessionWarningTimer = setTimeout(() => showSessionWarning(warningSeconds), warningAt * 1000);
+            if (warningEnabled) {
+                sessionWarningTimer = setTimeout(() => showSessionWarning(warningSeconds), warningAt * 1000);
+            }
             sessionTimeoutTimer = setTimeout(() => performSessionLock('idle_timeout'), totalSeconds * 1000);
         }
 

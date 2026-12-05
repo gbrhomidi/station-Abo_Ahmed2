@@ -9681,33 +9681,103 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
-    fun authenticateUser(username: String, password: String): JSONObject? {
-        val db = readableDatabase
-        db.rawQuery(
-            "SELECT * FROM users WHERE username=? AND status='active' AND is_deleted=0",
-            arrayOf(username)
-        ).use { cursor ->
-            if (cursor.moveToFirst()) {
-                val storedHash = cursor.getString(cursor.getColumnIndexOrThrow("password_hash"))
-                val storedSalt = cursor.getString(cursor.getColumnIndexOrThrow("password_salt"))
-                if (verifyPassword(password, storedHash, storedSalt)) {
-                    return JSONObject().apply {
-                        put("user_id", cursor.getInt(cursor.getColumnIndexOrThrow("id")))
-                        put("username", cursor.getString(cursor.getColumnIndexOrThrow("username")))
-                        put("full_name", cursor.getString(cursor.getColumnIndexOrThrow("full_name")))
-                        put("full_name_ar", cursor.getString(cursor.getColumnIndexOrThrow("full_name_ar")))
-                        put("role_id", cursor.getInt(cursor.getColumnIndexOrThrow("role_id")))
-                        put("station_id", cursor.getInt(cursor.getColumnIndexOrThrow("station_id")))
-                        put("company_id", cursor.getInt(cursor.getColumnIndexOrThrow("company_id")))
-                        put("biometric_enabled", cursor.getInt(cursor.getColumnIndexOrThrow("biometric_enabled")))
-                        put("status", cursor.getString(cursor.getColumnIndexOrThrow("status")))
-                    }.also {
-                        logActivity(username, "login", "تسجيل دخول ناجح")
+    data class SecureAuthenticationResult(
+        val user: JSONObject? = null,
+        val failureCode: String? = null,
+        val lockoutRemainingMs: Long = 0L
+    ) {
+        val succeeded: Boolean get() = user != null
+    }
+
+    /** Native is the only authority for counting password failures and lockouts. */
+    fun authenticateUserSecure(username: String, password: String): SecureAuthenticationResult {
+        val identity = username.trim()
+        if (identity.isBlank()) return SecureAuthenticationResult(failureCode = "AUTHENTICATION_REJECTED")
+        dbLock.lock()
+        return try {
+            val db = writableDatabase
+            db.beginTransaction()
+            try {
+                db.rawQuery(
+                    "SELECT * FROM users WHERE username = ? COLLATE NOCASE AND status = 'active' AND is_deleted = 0 LIMIT 1",
+                    arrayOf(identity)
+                ).use { cursor ->
+                    val result = if (!cursor.moveToFirst()) {
+                        SecureAuthenticationResult(failureCode = "AUTHENTICATION_REJECTED")
+                    } else {
+                        val userId = cursor.getLong(cursor.getColumnIndexOrThrow("id"))
+                        val now = System.currentTimeMillis()
+                        val locked = cursor.getInt(cursor.getColumnIndexOrThrow("account_locked")) != 0
+                        val lockedUntil = cursor.getString(cursor.getColumnIndexOrThrow("locked_until"))?.toLongOrNull() ?: 0L
+                        if (locked && lockedUntil > now) {
+                            SecureAuthenticationResult(
+                                failureCode = "ACCOUNT_LOCKED",
+                                lockoutRemainingMs = lockedUntil - now
+                            )
+                        } else {
+                            if (locked || lockedUntil > 0L) {
+                                db.update("users", ContentValues().apply {
+                                    put("failed_login_attempts", 0)
+                                    put("account_locked", 0)
+                                    putNull("locked_until")
+                                }, "id = ?", arrayOf(userId.toString()))
+                            }
+                            val validPassword = verifyPassword(
+                                password,
+                                cursor.getString(cursor.getColumnIndexOrThrow("password_hash")),
+                                cursor.getString(cursor.getColumnIndexOrThrow("password_salt"))
+                            )
+                            if (!validPassword) {
+                                val attempts = cursor.getInt(cursor.getColumnIndexOrThrow("failed_login_attempts")) + 1
+                                val values = ContentValues().apply {
+                                    put("failed_login_attempts", attempts.coerceAtMost(5))
+                                    if (attempts >= 5) {
+                                        put("account_locked", 1)
+                                        put("locked_until", (now + 15 * 60_000L).toString())
+                                    } else {
+                                        put("account_locked", 0)
+                                        putNull("locked_until")
+                                    }
+                                }
+                                db.update("users", values, "id = ?", arrayOf(userId.toString()))
+                                SecureAuthenticationResult(
+                                    failureCode = if (attempts >= 5) "ACCOUNT_LOCKED" else "AUTHENTICATION_REJECTED",
+                                    lockoutRemainingMs = if (attempts >= 5) 15 * 60_000L else 0L
+                                )
+                            } else {
+                                db.update("users", ContentValues().apply {
+                                    put("failed_login_attempts", 0)
+                                    put("account_locked", 0)
+                                    putNull("locked_until")
+                                    put("last_login_at", getCurrentDateTime())
+                                }, "id = ?", arrayOf(userId.toString()))
+                                SecureAuthenticationResult(user = JSONObject().apply {
+                                    put("user_id", userId)
+                                    put("username", cursor.getString(cursor.getColumnIndexOrThrow("username")))
+                                    put("full_name", cursor.getString(cursor.getColumnIndexOrThrow("full_name")))
+                                    put("full_name_ar", cursor.getString(cursor.getColumnIndexOrThrow("full_name_ar")))
+                                    put("role_id", cursor.getInt(cursor.getColumnIndexOrThrow("role_id")))
+                                    put("station_id", cursor.getInt(cursor.getColumnIndexOrThrow("station_id")))
+                                    put("company_id", cursor.getInt(cursor.getColumnIndexOrThrow("company_id")))
+                                    put("biometric_enabled", cursor.getInt(cursor.getColumnIndexOrThrow("biometric_enabled")))
+                                    put("status", cursor.getString(cursor.getColumnIndexOrThrow("status")))
+                                }).also { logActivity(identity, "login", "تسجيل دخول ناجح") }
+                            }
+                        }
                     }
+                    db.setTransactionSuccessful()
+                    result
                 }
+            } finally {
+                db.endTransaction()
             }
-            return null
+        } finally {
+            dbLock.unlock()
         }
+    }
+
+    fun authenticateUser(username: String, password: String): JSONObject? {
+        return authenticateUserSecure(username, password).user
     }
 
     fun getUserByUsername(username: String): JSONObject? {
