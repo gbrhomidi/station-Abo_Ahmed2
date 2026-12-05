@@ -423,9 +423,7 @@ jobs:
 
           python3 ./fuel_sales_performance_test.py
 
-          # Employee-payment UI/bridge contract and inventory-movement regressions.
-          node ./employee-payments-sqlite-integration-test.js
-
+          # Inventory-movement regressions (the employee UI test runs after npm ci below).
           node ./inventory-movements-unified-regression-test.js
 
           python3 ./inventory-movements-fuel-sqlite-regression-test.py
@@ -487,6 +485,8 @@ jobs:
           fi
 
           npm ci --ignore-scripts --no-audit --no-fund
+
+          node ./employee-payments-sqlite-integration-test.js
 
 
       # ----------------------------------------------------------------------
