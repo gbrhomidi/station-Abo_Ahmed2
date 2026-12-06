@@ -497,6 +497,8 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Legacy payment deletion must delegate to financial reversal rather than soft-delete rows",
             functionBody(source, "fun deletePayment").contains("deletePaymentRecord(paymentId)"))
+        assertTrue("Fuel supply with payment must require inventory.create as well as accounting.create",
+            functionBody(source, "fun saveTankRefillWithPayment").contains("checkPermission(\"inventory\", \"create\")"))
         val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
         assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
         assertTrue("Expanded accounting must enforce its action-specific accounting permission", expandedAccounting.contains("checkPermission(\"accounting\", permissionAction)"))
