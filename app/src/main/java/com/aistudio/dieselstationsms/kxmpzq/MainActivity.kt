@@ -12338,13 +12338,23 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
+        private fun requireOperationalReadPermission(permission: String) {
+            val module = when (permission) {
+                "hr" -> "hr"
+                "finance" -> "accounting"
+                "vehicles" -> "vehicles"
+                else -> permission
+            }
+            if (!checkPermission(module, "read")) {
+                throw SecurityException("لا تملك صلاحية $module.read")
+            }
+        }
+
         private fun operationalList(permission: String, key: String, jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val actorId = requireBridgeSessionUserId()
-                if (permission == "finance" || permission == "hr") {
-                    if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
-                }
+                requireBridgeSessionUserId()
+                requireOperationalReadPermission(permission)
                 requirePricingPermission(key, "read")
                 requireInventoryPermission(key, "read")
                 dataResponse(db.getOperationalRows(key, operationalScopedJson(jsonData)))
@@ -12409,10 +12419,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         private fun operationalReport(permission: String, key: String, jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val actorId = requireBridgeSessionUserId()
-                if (permission == "finance" || permission == "hr") {
-                    if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
-                }
+                requireBridgeSessionUserId()
+                requireOperationalReadPermission(permission)
                 if (!checkPermission("reports", "export")) throw SecurityException("لا تملك صلاحية reports.export")
                 requirePricingPermission(key, "export")
                 requireInventoryPermission(key, "export")
