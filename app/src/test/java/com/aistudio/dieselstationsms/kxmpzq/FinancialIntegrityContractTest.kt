@@ -423,6 +423,40 @@ class FinancialIntegrityContractTest {
     }
 
 
+
+    @Test
+    fun financialOperationalFunnelsAndSupplierJournalMutationsAreSessionAndPermissionGated() {
+        val source = locateMainActivity().readText()
+        val required = listOf(
+            "private fun operationalList" to "permission, \"read\"",
+            "private fun operationalReport" to "permission, \"read\"",
+            "private fun operationalSave" to "permission, \"create\"",
+            "private fun operationalUpdate" to "permission, \"update\"",
+            "private fun operationalDelete" to "permission, \"delete\"",
+            "private fun operationalRestore" to "permission, \"update\"",
+            "private fun operationalResolve" to "permission, \"approve\"",
+            "fun makeSupplierPayment" to "\"finance\", \"create\"",
+            "fun reverseSupplierPaymentAllocation" to "\"finance\", \"update\"",
+            "fun reverseSupplierPaymentAllocations" to "\"finance\", \"update\"",
+            "fun saveJournalEntry" to "\"accounting\", permission",
+            "fun deleteJournalEntry" to "\"accounting\", \"delete\"",
+            "fun postJournalEntry" to "\"accounting\", \"update\"",
+            "fun reverseJournalEntry" to "\"accounting\", \"update\"",
+            "fun saveBank" to "\"finance\", permission",
+            "fun saveBankAccount" to "\"finance\", requiredPermission",
+            "fun saveChartAccount" to "\"accounting\", requiredPermission",
+            "fun runExpandedAccounting" to "requireBridgeSessionUserId()"
+        )
+        required.forEach { (marker, expected) ->
+            val body = functionBody(source, marker)
+            assertTrue("$marker must authenticate the active SQLite session", body.contains("requireBridgeSessionUserId()"))
+            assertTrue("$marker must enforce its permission gate", body.contains("checkPermission($expected"))
+        }
+        assertTrue("Operational reports must also require report-export authorization",
+            functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
+    }
+
+
     private fun functionBody(source: String, marker: String): String {
         val start = source.indexOf(marker)
         require(start >= 0) { "Could not locate $marker" }
