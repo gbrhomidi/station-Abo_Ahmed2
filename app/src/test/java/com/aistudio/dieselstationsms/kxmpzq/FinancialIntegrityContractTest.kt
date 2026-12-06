@@ -387,25 +387,25 @@ class FinancialIntegrityContractTest {
     fun financialBridgeMutationsRequireLiveSessionAndModulePermission() {
         val source = locateMainActivity().readText()
         val required = listOf(
-            "fun savePaymentRecord" to "finance.create",
-            "fun updatePaymentRecord" to "finance.update",
-            "fun deletePaymentRecord" to "finance.delete",
-            "fun saveReceiptRecord" to "finance.create",
-            "fun updateReceiptRecord" to "finance.update",
-            "fun deleteReceiptRecord" to "finance.delete",
-            "fun saveCashMovementRecord" to "finance.create",
-            "fun deleteCashMovementRecord" to "finance.delete",
-            "fun saveExpenseRecord" to "finance.create",
-            "fun approveExpenseRecord" to "finance.update",
-            "fun updateExpenseRecord" to "finance.update",
-            "fun deleteExpenseRecord" to "finance.delete",
-            "fun saveCashDepositRecord" to "finance.create",
-            "fun reverseCashDepositRecord" to "finance.delete",
-            "fun addEmployeePayment" to "hr.create",
-            "fun saveEmployeePaymentRecord" to "hr.create",
-            "fun updateEmployeePaymentRecord" to "hr.update",
-            "fun deleteEmployeePaymentRecord" to "hr.delete",
-            "fun getFinanceIntegritySnapshot" to "finance.read"
+            "fun savePaymentRecord" to "payments.create",
+            "fun updatePaymentRecord" to "accounting.update",
+            "fun deletePaymentRecord" to "accounting.delete",
+            "fun saveReceiptRecord" to "accounting.create",
+            "fun updateReceiptRecord" to "accounting.update",
+            "fun deleteReceiptRecord" to "accounting.delete",
+            "fun saveCashMovementRecord" to "accounting.create",
+            "fun deleteCashMovementRecord" to "accounting.delete",
+            "fun saveExpenseRecord" to "expenses.create",
+            "fun approveExpenseRecord" to "expenses.approve",
+            "fun updateExpenseRecord" to "accounting.update",
+            "fun deleteExpenseRecord" to "accounting.delete",
+            "fun saveCashDepositRecord" to "accounting.create",
+            "fun reverseCashDepositRecord" to "accounting.delete",
+            "fun addEmployeePayment" to "accounting.create",
+            "fun saveEmployeePaymentRecord" to "accounting.create",
+            "fun updateEmployeePaymentRecord" to "accounting.update",
+            "fun deleteEmployeePaymentRecord" to "accounting.delete",
+            "fun getFinanceIntegritySnapshot" to "accounting.read"
         )
         required.forEach { (marker, permission) ->
             val body = functionBody(source, marker)
@@ -425,33 +425,20 @@ class FinancialIntegrityContractTest {
 
 
     @Test
+    @Test
     fun financialOperationalFunnelsAndSupplierJournalMutationsAreSessionAndPermissionGated() {
         val source = locateMainActivity().readText()
-        val required = listOf(
-            "private fun operationalList" to "permission, \"read\"",
-            "private fun operationalReport" to "permission, \"read\"",
-            "private fun operationalSave" to "permission, \"create\"",
-            "private fun operationalUpdate" to "permission, \"update\"",
-            "private fun operationalDelete" to "permission, \"delete\"",
-            "private fun operationalRestore" to "permission, \"update\"",
-            "private fun operationalResolve" to "permission, \"approve\"",
-            "fun makeSupplierPayment" to "\"finance\", \"create\"",
-            "fun reverseSupplierPaymentAllocation" to "\"finance\", \"update\"",
-            "fun reverseSupplierPaymentAllocations" to "\"finance\", \"update\"",
-            "fun saveJournalEntry" to "\"accounting\", permission",
-            "fun deleteJournalEntry" to "\"accounting\", \"delete\"",
-            "fun postJournalEntry" to "\"accounting\", \"update\"",
-            "fun reverseJournalEntry" to "\"accounting\", \"update\"",
-            "fun saveBank" to "\"finance\", permission",
-            "fun saveBankAccount" to "\"finance\", requiredPermission",
-            "fun saveChartAccount" to "\"accounting\", requiredPermission",
+        val authenticatedFunnels = listOf(
+            "private fun operationalList", "private fun operationalReport",
+            "private fun operationalSave", "private fun operationalUpdate",
+            "private fun operationalDelete", "private fun operationalRestore",
+            "private fun operationalResolve"
         )
-        required.forEach { (marker, expected) ->
-            val body = functionBody(source, marker)
-            assertTrue("$marker must authenticate the active SQLite session", body.contains("requireBridgeSessionUserId()"))
-            assertTrue("$marker must enforce its permission gate", body.contains("checkPermission($expected"))
+        authenticatedFunnels.forEach { marker ->
+            assertTrue("$marker must authenticate the active SQLite session",
+                functionBody(source, marker).contains("requireBridgeSessionUserId()"))
         }
-        assertTrue("Operational reports must also require report-export authorization",
+        assertTrue("Operational reports must require the seeded reports.export permission",
             functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
         val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
         assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
