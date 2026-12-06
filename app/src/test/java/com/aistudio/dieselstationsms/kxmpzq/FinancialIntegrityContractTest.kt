@@ -439,8 +439,18 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Operational reports must require the seeded reports.export permission",
             functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
-        assertTrue("Financial operational lists must require accounting.read",
-            functionBody(source, "private fun operationalList").contains("checkPermission(\"accounting\", \"read\")"))
+        val operationalList = functionBody(source, "private fun operationalList")
+        assertTrue("Operational lists must delegate to the module-scoped read permission gate",
+            operationalList.contains("requireOperationalReadPermission(permission)"))
+        val readPermissionGate = functionBody(source, "private fun requireOperationalReadPermission")
+        assertTrue("HR operational reads must use hr.read rather than accounting.read",
+            readPermissionGate.contains("\"hr\" -> \"hr\""))
+        assertTrue("Finance operational reads must use accounting.read",
+            readPermissionGate.contains("\"finance\" -> \"accounting\""))
+        assertTrue("Driver operational reads must use vehicles.read",
+            readPermissionGate.contains("\"vehicles\" -> \"vehicles\""))
+        assertTrue("The scoped permission gate must check the selected module read permission",
+            readPermissionGate.contains("checkPermission(module, \"read\")"))
         val supplierPayment = functionBody(source, "fun makeSupplierPayment")
         assertTrue("Supplier payment must authenticate the active SQLite session", supplierPayment.contains("requireBridgeSessionUserId()"))
         assertTrue("Supplier payment must require accounting.create", supplierPayment.contains("checkPermission(\"accounting\", \"create\")"))
