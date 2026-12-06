@@ -45,4 +45,13 @@ assert.match(html,/hydrateEmployeePhotoCards/,'employee cards must show stored p
 assert.match(kotlin,/normalized == \"employee_photo\"/);assert.match(kotlin,/normalized == \"employee_contract\"/);assert.match(kotlin,/normalized == \"employee_identity\"/);
 assert.match(kotlin,/takePersistableUriPermission/,'SAF access must be persisted');
 assert.match(nav,/params\.get\('returnTo'\) === 'employees'/,'explicit employee return route must be honored');
-assert.match(html,/تم تأجيل الربط المحاسبي/,'employee ledger linkage must remain explicitly deferred');
+assert.match(html,/generateEmployeeStatement/,'employee statement must have an explicit generation action');
+assert.match(html,/getEmployeeAccountingStatement/,'employee statement must call the native posted-ledger bridge');
+assert.doesNotMatch(html,/تم تأجيل الربط المحاسبي/,'completed employee ledger integration must replace the deferred placeholder');
+assert.match(kotlin,/fun getEmployeeAccountingStatement\(employeeId: Long\)/,'employee ledger bridge must be exposed');
+const statementBridge=kotlin.slice(kotlin.indexOf('fun getEmployeeAccountingStatement'),kotlin.indexOf('fun getEmployeeAccountingStatement')+1400);
+assert.match(statementBridge,/checkPermission\("hr", "read"\)/,'employee statement requires HR read permission');
+assert.match(statementBridge,/checkPermission\("accounting", "read"\)/,'employee statement requires accounting read permission');
+assert.match(statementBridge,/requireCurrentStationId/,'employee statement must derive station scope from the authenticated session');
+assert.match(kotlin,/db\.getEmployeePerformance\(employeeId, p\.optString\("review_month"\), stationId\)/,'performance reads must be station scoped');
+assert.match(kotlin,/db\.saveEmployeePerformance\(payload, actorId, stationId\)/,'performance writes must be station scoped');
