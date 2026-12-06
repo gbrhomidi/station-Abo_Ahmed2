@@ -265,7 +265,7 @@ tasks.withType<org.gradle.api.tasks.testing.Test>().configureEach {
     // Robolectric downloads instrumented Android SDK jars at test runtime.
     // Gradle systemProp values are not automatically forwarded to test workers,
     // so configure the repository URL on every JVM test process explicitly.
-    systemProperty("robolectric.dependency.repo.url", "https://repo.maven.apache.org/maven2")
+    systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2")
 
     testLogging {
         events("failed")
