@@ -66,7 +66,8 @@ body{
         radial-gradient(circle at 8% 0%,rgba(37,99,235,.09),transparent 32%),
         var(--bg);
     color:var(--text);
-    padding-bottom:115px;
+    /* Keep the last employee row clear of the fixed bottom navigation and system inset. */
+    padding-bottom:calc(115px + env(safe-area-inset-bottom));
     text-align:center;
 }
 
@@ -333,7 +334,7 @@ button{
 .employee-view-tools{display:flex;align-items:center;gap:5px;flex:0 0 auto;}
 .employee-view-btn{border:1px solid var(--border);background:var(--surface-2);color:var(--muted);border-radius:9px;padding:6px 9px;font:800 .68rem var(--font-sans);white-space:nowrap;}
 .employee-view-btn[aria-pressed="true"]{background:var(--primary-soft);border-color:var(--primary);color:var(--primary);}
-#cards.view-table{display:block;overflow-x:auto;border:1px solid var(--border);border-radius:12px;}
+#cards.view-table{display:block;overflow-x:auto;width:calc(100% + 26px);margin-inline:-13px;border:1px solid var(--border);border-radius:0;}
 .employee-table{width:100%;min-width:760px;border-collapse:collapse;font-size:.72rem;}
 .employee-table th,.employee-table td{padding:10px 8px;border-bottom:1px solid var(--border);text-align:center;white-space:nowrap;}
 .employee-table th{background:var(--primary-soft);color:var(--primary);font-weight:950;}
@@ -2979,6 +2980,10 @@ try{
     state.rows = state.rows.concat(driverEmployees);
     $('offline').classList.remove('show');
     apply();
+    // Refresh employee selectors only after both native SQLite datasets have loaded.
+    // The initial modal timer can run before the asynchronous bridge requests finish.
+    populatePerformanceEmployees();
+    renderPerformancePanel();
 
 }catch(e){
 
