@@ -382,6 +382,46 @@ class FinancialIntegrityContractTest {
         assertTrue("$functionName must always end the transaction", body.contains("db.endTransaction()"))
     }
 
+
+    @Test
+    fun financialBridgeMutationsRequireLiveSessionAndModulePermission() {
+        val source = locateMainActivity().readText()
+        val required = listOf(
+            "fun savePaymentRecord" to "finance.create",
+            "fun updatePaymentRecord" to "finance.update",
+            "fun deletePaymentRecord" to "finance.delete",
+            "fun saveReceiptRecord" to "finance.create",
+            "fun updateReceiptRecord" to "finance.update",
+            "fun deleteReceiptRecord" to "finance.delete",
+            "fun saveCashMovementRecord" to "finance.create",
+            "fun deleteCashMovementRecord" to "finance.delete",
+            "fun saveExpenseRecord" to "finance.create",
+            "fun approveExpenseRecord" to "finance.update",
+            "fun updateExpenseRecord" to "finance.update",
+            "fun deleteExpenseRecord" to "finance.delete",
+            "fun saveCashDepositRecord" to "finance.create",
+            "fun reverseCashDepositRecord" to "finance.delete",
+            "fun addEmployeePayment" to "hr.create",
+            "fun saveEmployeePaymentRecord" to "hr.create",
+            "fun updateEmployeePaymentRecord" to "hr.update",
+            "fun deleteEmployeePaymentRecord" to "hr.delete",
+            "fun getFinanceIntegritySnapshot" to "finance.read"
+        )
+        required.forEach { (marker, permission) ->
+            val body = functionBody(source, marker)
+            assertTrue("$marker must resolve the active SQLite session", body.contains("requireBridgeSessionUserId()"))
+            assertTrue("$marker must enforce $permission", body.contains("checkPermission(\"$permission\""))
+            assertTrue("$marker must not trust the in-memory activity user id", !body.contains("activity.currentUserId"))
+        }
+        val genericSave = functionBody(source, "private fun operationalSave")
+        val genericUpdate = functionBody(source, "private fun operationalUpdate")
+        assertTrue("Generic operational saves must authenticate", genericSave.contains("requireBridgeSessionUserId()"))
+        assertTrue("Generic operational saves must authorize the requested module", genericSave.contains("checkPermission(permission, \"create\")"))
+        assertTrue("Generic operational updates must authenticate", genericUpdate.contains("requireBridgeSessionUserId()"))
+        assertTrue("Generic operational updates must authorize the requested module", genericUpdate.contains("checkPermission(permission, \"update\")"))
+    }
+
+
     private fun functionBody(source: String, marker: String): String {
         val start = source.indexOf(marker)
         require(start >= 0) { "Could not locate $marker" }
