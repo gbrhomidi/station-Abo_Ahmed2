@@ -410,7 +410,8 @@ class FinancialIntegrityContractTest {
         required.forEach { (marker, permission) ->
             val body = functionBody(source, marker)
             assertTrue("$marker must resolve the active SQLite session", body.contains("requireBridgeSessionUserId()"))
-            assertTrue("$marker must enforce $permission", body.contains("checkPermission(\"$permission\""))
+            val permissionParts = permission.split(".", limit = 2)
+            assertTrue("$marker must enforce $permission", body.contains("checkPermission(\"${permissionParts[0]}\", \"${permissionParts[1]}\""))
             assertTrue("$marker must not trust the in-memory activity user id", !body.contains("activity.currentUserId"))
         }
         val genericSave = functionBody(source, "private fun operationalSave")
