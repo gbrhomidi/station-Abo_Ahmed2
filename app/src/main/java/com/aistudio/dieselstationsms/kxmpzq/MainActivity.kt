@@ -14337,7 +14337,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة"); val activity=getActivity()?:return errorResponse("النشاط غير متاح")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update") successResponse(db.updatePaymentRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث البيانات غير المالية للدفعة فعلياً") } catch(e:Exception){ DebugLogger.logException("PaymentUpdate",e);errorResponse(e.message)}
+                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update")
+                successResponse(db.updatePaymentRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث البيانات غير المالية للدفعة فعلياً") } catch(e:Exception){ DebugLogger.logException("PaymentUpdate",e);errorResponse(e.message)}
         }
         @JavascriptInterface
         fun deletePaymentRecord(id: Long): String {
@@ -14405,14 +14406,16 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة"); val activity=getActivity()?:return errorResponse("النشاط غير متاح")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update") successResponse(db.updateReceiptRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث البيانات الوصفية فقط؛ لا يمكن تعديل مبالغ الإيصال المرحّل") } catch(e:Exception){ DebugLogger.logException("ReceiptUpdate",e);errorResponse(e.message)}
+                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update")
+                successResponse(db.updateReceiptRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث البيانات الوصفية فقط؛ لا يمكن تعديل مبالغ الإيصال المرحّل") } catch(e:Exception){ DebugLogger.logException("ReceiptUpdate",e);errorResponse(e.message)}
         }
         @JavascriptInterface
         fun deleteReceiptRecord(id: Long): String {
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة"); val activity=getActivity()?:return errorResponse("النشاط غير متاح")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "delete")) throw SecurityException("لا تملك صلاحية finance.delete") val rows=db.voidReceiptRecord(id,"إلغاء من شاشة الإيصالات",requireCurrentStationId(db,actorId),actorId); successResponse(rows>0,"تم إلغاء الإيصال وعكس أثره المالي") } catch(e:Exception){ DebugLogger.logException("ReceiptVoid",e);errorResponse(e.message)}
+                if (!checkPermission("finance", "delete")) throw SecurityException("لا تملك صلاحية finance.delete")
+                val rows=db.voidReceiptRecord(id,"إلغاء من شاشة الإيصالات",requireCurrentStationId(db,actorId),actorId); successResponse(rows>0,"تم إلغاء الإيصال وعكس أثره المالي") } catch(e:Exception){ DebugLogger.logException("ReceiptVoid",e);errorResponse(e.message)}
         }
         @JavascriptInterface
         fun resolveReceiptRecord(id: Long, note: String = "") = operationalResolve("finance", "receipts", id, note)
@@ -14534,7 +14537,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة"); val activity=getActivity()?:return errorResponse("النشاط غير متاح")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update") successResponse(db.updateExpenseRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث بيانات المصروف غير المالية فعلياً") } catch(e:Exception){ DebugLogger.logException("ExpenseUpdate",e);errorResponse(e.message)}
+                if (!checkPermission("finance", "update")) throw SecurityException("لا تملك صلاحية finance.update")
+                successResponse(db.updateExpenseRecord(id,JSONObject(jsonData.ifBlank{"{}"}),requireCurrentStationId(db,actorId),actorId)>0,"تم تحديث بيانات المصروف غير المالية فعلياً") } catch(e:Exception){ DebugLogger.logException("ExpenseUpdate",e);errorResponse(e.message)}
         }
         @JavascriptInterface
         fun deleteExpenseRecord(id: Long): String {
@@ -14563,7 +14567,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة"); val activity=getActivity()?:return errorResponse("النشاط غير متاح")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "read")) throw SecurityException("لا تملك صلاحية finance.read") val p=JSONObject(jsonData.ifBlank{"{}"}); dataResponseObject(db.getFinanceIntegritySnapshot(requireCurrentStationId(db,actorId),p.optString("from_date","").ifBlank{null},p.optString("to_date","").ifBlank{null})) .toString() } catch(e:Exception){ DebugLogger.logException("FinanceIntegrity",e);errorResponse(e.message)}
+                if (!checkPermission("finance", "read")) throw SecurityException("لا تملك صلاحية finance.read")
+                val p=JSONObject(jsonData.ifBlank{"{}"}); dataResponseObject(db.getFinanceIntegritySnapshot(requireCurrentStationId(db,actorId),p.optString("from_date","").ifBlank{null},p.optString("to_date","").ifBlank{null})) .toString() } catch(e:Exception){ DebugLogger.logException("FinanceIntegrity",e);errorResponse(e.message)}
         }
 
         @JavascriptInterface
@@ -14588,7 +14593,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("finance", "create")) throw SecurityException("لا تملك صلاحية finance.create") val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); val id = db.addCashDeposit(JSONObject(jsonData), requireCurrentStationId(db, actorId), actorId); successResponse(id, "تم حفظ الإيداع بنجاح") }
+                if (!checkPermission("finance", "create")) throw SecurityException("لا تملك صلاحية finance.create")
+                val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); val id = db.addCashDeposit(JSONObject(jsonData), requireCurrentStationId(db, actorId), actorId); successResponse(id, "تم حفظ الإيداع بنجاح") }
             catch (e: Exception) { DebugLogger.logException("Deposit", e); errorResponse(e.message) }
         }
         @JavascriptInterface
@@ -15689,7 +15695,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission("hr", "create")) throw SecurityException("لا تملك صلاحية hr.create")
-            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val stationId = requireCurrentStationId(db, actorId)
             successResponse(db.insertEmployeePayment(JSONObject(jsonData), stationId, actorId), "تم حفظ دفعة الموظف")
@@ -15700,7 +15706,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission("hr", "update")) throw SecurityException("لا تملك صلاحية hr.update")
-            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             successResponse(db.updateEmployeePayment(id, JSONObject(jsonData), requireCurrentStationId(db, actorId), actorId) > 0, "تم تحديث دفعة الموظف")
         } catch (e: Exception) { errorResponse(e.message) }
@@ -15710,7 +15716,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission("hr", "delete")) throw SecurityException("لا تملك صلاحية hr.delete")
-            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             successResponse(db.reverseEmployeePaymentRecord(id, requireCurrentStationId(db, actorId), actorId, "عكس من شاشة دفعات الموظفين") > 0, "تم عكس دفعة الموظف مالياً وتسجيل الأثر العكسي")
         } catch (e: Exception) { errorResponse(e.message) }
