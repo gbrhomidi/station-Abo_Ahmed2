@@ -2,10 +2,8 @@ package com.aistudio.dieselstationsms.kxmpzq
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -70,10 +68,10 @@ class FinancialIntegrityProductionSchemaRobolectricTest {
         }
         assertTrue("Production schema unexpectedly rejected by auditor: $unavailable", unavailable.isEmpty())
 
-        assertEquals(beforeJournalCount, scalar(db, "SELECT COUNT(*) FROM journal_entries"))
-        assertEquals(beforePaymentCount, scalar(db, "SELECT COUNT(*) FROM payments"))
-        assertEquals(beforeCashMovementCount, scalar(db, "SELECT COUNT(*) FROM cash_movements"))
-        assertEquals(beforeBankLedgerCount, scalar(db, "SELECT COUNT(*) FROM bank_ledger"))
+        assertEquals(beforeJournalCount, scalar(db, "SELECT COUNT(*) FROM journal_entries"), 0.0)
+        assertEquals(beforePaymentCount, scalar(db, "SELECT COUNT(*) FROM payments"), 0.0)
+        assertEquals(beforeCashMovementCount, scalar(db, "SELECT COUNT(*) FROM cash_movements"), 0.0)
+        assertEquals(beforeBankLedgerCount, scalar(db, "SELECT COUNT(*) FROM bank_ledger"), 0.0)
         assertEquals(beforeCashBalance, scalar(db, "SELECT COALESCE(SUM(current_balance),0) FROM cash_boxes"), 0.000001)
         assertEquals(beforeBankBalance, scalar(db, "SELECT COALESCE(SUM(current_balance),0) FROM bank_accounts"), 0.000001)
     }
