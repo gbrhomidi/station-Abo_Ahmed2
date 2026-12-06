@@ -16,8 +16,12 @@ assert.ok(posUi.includes('idempotency_key: activeSaleOperationKey'));
 for (const name of ['consumeProductStockJson','consumeFuelStockJson','publishEventJson','AndroidInterface.publishEvent']) assert.ok(!pos.includes(name), 'POS duplicate mutation: '+name);
 
 const posBridge = part(main, 'fun completeSale(jsonData: String): String {', 'fun getNextInvoiceNumber(): String');
-assert.ok(posBridge.includes('db.completeSale(data, stationId, activity.currentUserId)'));
-assert.ok(posBridge.includes('db.completeSale(data, stationId, activity.currentUserId)'));
+// The POS bridge must use the authenticated SQLite session principal, not cached Activity state.
+assert.ok(posBridge.includes('val actorId = requireBridgeSessionUserId()'));
+assert.ok(posBridge.includes('checkPermission("sales", "create")'));
+assert.ok(posBridge.includes('val stationId = requireCurrentStationId(db, actorId)'));
+assert.ok(posBridge.includes('db.completeSale(data, stationId, actorId)'));
+assert.doesNotMatch(posBridge, /activity\\.currentUserId/, 'POS sale actor must come from the validated session');
 assert.ok(!posBridge.includes('db.publishEvent('), 'POS bridge must not enqueue outside the sale transaction');
 assert.ok(posBridge.includes('dataResponse(result)'));
 
