@@ -3419,6 +3419,8 @@ class MainActivity : AppCompatActivity() {
          */
         @JavascriptInterface
         fun loadSettingsPanel(panelName: String): String {
+            // Settings templates are private application content; never expose them before login.
+            if (requireAuthenticatedSessionUserId() == null) return ""
             val assetName = when (panelName) {
                 "general" -> "general.html"
                 "startup" -> "operations.html"
@@ -3588,6 +3590,9 @@ class MainActivity : AppCompatActivity() {
         /** Opens the native OpenStreetMap picker; the existing result contract is preserved. */
         @JavascriptInterface
         fun openNativeMapPicker(latitude: Double, longitude: Double): String {
+            if (requireAuthenticatedSessionUserId() == null) {
+                return errorResponse("يلزم تسجيل الدخول بجلسة صالحة")
+            }
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val hasValidInitialLocation =
                 latitude.isFinite() && longitude.isFinite() &&
@@ -3619,6 +3624,9 @@ class MainActivity : AppCompatActivity() {
             destinationLongitude: Double,
             requestId: String
         ): String {
+            if (requireAuthenticatedSessionUserId() == null) {
+                return errorResponse("يلزم تسجيل الدخول بجلسة صالحة")
+            }
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             if (requestId.isBlank() || requestId.length > 80 ||
                 !requestId.matches(Regex("[A-Za-z0-9_-]+"))
@@ -3980,6 +3988,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         "getDashboardStats called: $jsonData"
     )
 
+    val sessionUserId = requireAuthenticatedSessionUserId()
+        ?: return errorResponse("يلزم تسجيل الدخول بجلسة صالحة")
     val db = getDbHelper()
         ?: return errorResponse("قاعدة البيانات غير متاحة")
 
@@ -3996,7 +4006,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             JSONObject()
         }
 
-        val stationId = requireCurrentStationId(db, getActivity()?.currentUserId ?: 0L)
+        val stationId = requireCurrentStationId(db, sessionUserId)
         params.put("station_id", stationId)
 
         if (stationId <= 0) {
@@ -4350,10 +4360,11 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getCurrentStationProfile(): String {
-            val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+            val sessionUserId = requireAuthenticatedSessionUserId()
+                ?: return errorResponse("يلزم تسجيل الدخول بجلسة صالحة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val profile = db.getCurrentStationProfile(activity.currentUserId)
+                val profile = db.getCurrentStationProfile(sessionUserId)
                     ?: throw IllegalStateException("لم يتم العثور على محطة للمستخدم الحالي")
                 JSONObject().apply {
                     put("success", true)
@@ -16182,6 +16193,9 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         // The bridge exposes generic table reads and writes, so it must never exist
         // as an available operation in a production APK.
         private fun databaseBrowserAccessError(): String? {
+            if (requireAuthenticatedSessionUserId() == null) {
+                return errorResponse("يلزم تسجيل الدخول بجلسة صالحة")
+            }
             if (!BuildConfig.DEBUG || !DebugLogger.isDeveloperModeEnabled()) {
                 return errorResponse("واجهة تصفح قاعدة البيانات متاحة في وضع التطوير فقط")
             }

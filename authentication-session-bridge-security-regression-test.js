@@ -44,4 +44,25 @@ for (const name of ['getOpenShiftForManagement', 'closeOpenShiftForManagement'])
   assert.match(body, /requireBridgeSessionUserId\(\)/, name + ' requires a valid SQLite session');
   assert.doesNotMatch(body, /activity\.currentUserId/, name + ' must not trust cached Activity identity');
 }
+
+ 
+// Sensitive bridge reads and native map entry points must use the active SQLite
+// session principal, never a cached Activity identity.
+function bridgeMethodBody(name) {
+  const start = main.indexOf('fun ' + name + '(');
+  assert.notEqual(start, -1, name + ' bridge exists');
+  const end = main.indexOf('\n        @JavascriptInterface', start);
+  return main.slice(start, end < 0 ? main.length : end);
+}
+for (const name of ['loadSettingsPanel', 'openNativeMapPicker', 'calculateStationRoute', 'getDashboardStats', 'getCurrentStationProfile']) {
+  assert.match(bridgeMethodBody(name), /requireAuthenticatedSessionUserId\(\)/, name + ' requires an active SQLite session');
+}
+assert.match(bridgeMethodBody('getDashboardStats'), /requireCurrentStationId\(db, sessionUserId\)/);
+assert.doesNotMatch(bridgeMethodBody('getDashboardStats'), /getActivity\(\)\?\.currentUserId/);
+assert.match(bridgeMethodBody('getCurrentStationProfile'), /getCurrentStationProfile\(sessionUserId\)/);
+assert.doesNotMatch(bridgeMethodBody('getCurrentStationProfile'), /activity\.currentUserId/);
+const browserStart = main.indexOf('private fun databaseBrowserAccessError');
+const browserEnd = main.indexOf('\n        }', browserStart);
+assert.match(main.slice(browserStart, browserEnd), /requireAuthenticatedSessionUserId\(\)/, 'debug database browser requires an active SQLite session');
+
 console.log('Authentication, SQLite session-principal and operational-bridge regression: PASS');
