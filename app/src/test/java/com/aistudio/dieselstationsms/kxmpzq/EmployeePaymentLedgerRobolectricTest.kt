@@ -86,6 +86,70 @@ class EmployeePaymentLedgerRobolectricTest {
     }
 
     @Test
+    fun failedReversalAfterCashBalanceUpdateRollsBackEveryFinancialWrite() {
+        installPayrollAccounts(includeWithholding = true)
+        val cashBoxId = database.insertOrThrow("cash_boxes", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("box_code", "ATOMIC-CASH-" + UUID.randomUUID().toString().take(6))
+            put("box_name", "Atomicity Cash")
+            put("station_id", stationId)
+            put("opening_balance", 1000.0)
+            put("current_balance", 1000.0)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        database.insertOrThrow("accounts", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("account_code", "ATOMIC-SETTLE-" + UUID.randomUUID().toString().take(6))
+            put("account_name", "Atomicity settlement")
+            put("account_name_ar", "تسوية اختبار الذرية")
+            put("level", 5)
+            put("account_type", "asset")
+            put("normal_balance", "debit")
+            put("cash_box_id", cashBoxId)
+            put("is_cash_account", 1)
+            put("is_active", 1)
+            put("is_deleted", 0)
+        })
+        val paymentId = helper.insertEmployeePayment(JSONObject().apply {
+            put("employee_id", employeeId)
+            put("amount", 125.0)
+            put("type", "bonus")
+            put("status", "completed")
+            put("reference", "ATOMIC-ORIGINAL-" + UUID.randomUUID())
+            put("cash_box_id", cashBoxId)
+        }, stationId.toInt(), actorId)
+        val originalJournalId = scalar("SELECT journal_entry_id FROM employee_payments WHERE id=?", paymentId).toLong()
+        assertTrue(originalJournalId > 0L)
+        assertEquals(875.0, scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId), 0.001)
+
+        // Force a deterministic failure after the reversal row and cash balance
+        // update have occurred, but before the compensating cash movement is inserted.
+        database.execSQL("""
+            CREATE TRIGGER test_fail_employee_payment_reversal
+            BEFORE INSERT ON cash_movements
+            WHEN NEW.reference_type='employee_payment_reversal'
+            BEGIN
+                SELECT RAISE(ABORT, 'injected reversal cash movement failure');
+            END
+        """.trimIndent())
+
+        val failure = runCatching {
+            helper.reverseEmployeePaymentRecord(paymentId, stationId.toInt(), actorId, "اختبار التراجع الذري")
+        }.exceptionOrNull()
+        assertTrue("Injected failure must abort the reversal", failure != null)
+
+        assertEquals("completed", scalarString("SELECT status FROM employee_payments WHERE id=?", paymentId))
+        assertEquals(0, scalar("SELECT COUNT(*) FROM employee_payments WHERE id<>? AND reference LIKE 'EMP-PAY-REV-%'", paymentId))
+        assertEquals(0, scalar("SELECT COALESCE(reversed_payment_id,0) FROM employee_payments WHERE id=?", paymentId))
+        assertEquals("posted", scalarString("SELECT status FROM journal_entries WHERE id=?", originalJournalId))
+        assertEquals(0, scalar("SELECT COALESCE(reversed_entry_id,0) FROM journal_entries WHERE id=?", originalJournalId))
+        assertEquals(875.0, scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId), 0.001)
+        assertEquals(1, scalar("SELECT COUNT(*) FROM cash_movements WHERE reference_type='employee_payment' AND reference_id=?", paymentId))
+        assertEquals(0, scalar("SELECT COUNT(*) FROM cash_movements WHERE reference_type='employee_payment_reversal'"))
+    }
+
+    @Test
     fun pendingPaymentPersistsWithoutJournalCashOrBankMovement() {
         val reference = "PENDING-${UUID.randomUUID()}"
         val id = helper.insertEmployeePayment(JSONObject().apply {
