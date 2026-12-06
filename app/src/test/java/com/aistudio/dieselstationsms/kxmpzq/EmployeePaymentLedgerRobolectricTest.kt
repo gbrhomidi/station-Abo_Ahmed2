@@ -150,6 +150,50 @@ class EmployeePaymentLedgerRobolectricTest {
     }
 
     @Test
+    fun failedCashMovementDuringEmployeePaymentRollsBackPaymentJournalAndBalance() {
+        val cashBoxId = createPayrollCashBox()
+        database.insertOrThrow("accounts", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("account_code", "PAY-BONUS-" + UUID.randomUUID().toString().take(8))
+            put("account_name", "Employee bonus expense")
+            put("account_name_ar", "مصروف مكافآت الموظفين")
+            put("level", 5); put("account_type", "expense"); put("normal_balance", "debit")
+            put("is_active", 1); put("is_deleted", 0)
+        })
+        val beforePayments = scalar("SELECT COUNT(*) FROM employee_payments WHERE station_id=?", stationId)
+        val beforeJournals = scalar("SELECT COUNT(*) FROM journal_entries WHERE station_id=?", stationId)
+        val beforeMovements = scalar("SELECT COUNT(*) FROM cash_movements WHERE cash_box_id=?", cashBoxId)
+        val beforeBalance = scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId)
+
+        database.execSQL("""
+            CREATE TRIGGER test_fail_employee_payment_cash_movement
+            BEFORE INSERT ON cash_movements
+            WHEN NEW.reference_type='employee_payment'
+            BEGIN
+                SELECT RAISE(ABORT, 'injected employee payment cash movement failure');
+            END
+        """.trimIndent())
+
+        val failure = runCatching {
+            helper.insertEmployeePayment(JSONObject().apply {
+                put("employee_id", employeeId)
+                put("amount", 125.0)
+                put("type", "bonus")
+                put("status", "completed")
+                put("reference", "ATOMIC-POST-" + UUID.randomUUID())
+                put("cash_box_id", cashBoxId)
+            }, stationId.toInt(), actorId)
+        }.exceptionOrNull()
+
+        assertTrue("Injected cash movement failure must abort the financial posting", failure != null)
+        assertEquals(beforePayments, scalar("SELECT COUNT(*) FROM employee_payments WHERE station_id=?", stationId))
+        assertEquals(beforeJournals, scalar("SELECT COUNT(*) FROM journal_entries WHERE station_id=?", stationId))
+        assertEquals(beforeMovements, scalar("SELECT COUNT(*) FROM cash_movements WHERE cash_box_id=?", cashBoxId))
+        assertEquals(beforeBalance, scalarDouble("SELECT current_balance FROM cash_boxes WHERE id=?", cashBoxId), 0.000001)
+        assertEquals(0, scalar("SELECT COUNT(*) FROM journal_entries WHERE reference_type='employee_payment' AND reference_code LIKE 'ATOMIC-POST-%'"))
+    }
+
+    @Test
     fun pendingPaymentPersistsWithoutJournalCashOrBankMovement() {
         val reference = "PENDING-${UUID.randomUUID()}"
         val id = helper.insertEmployeePayment(JSONObject().apply {
