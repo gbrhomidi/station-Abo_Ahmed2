@@ -2407,17 +2407,30 @@
                     localStorage.setItem('user', JSON.stringify(parsed.user));
                 }
                 debugInfo("BIOMETRIC_LOGIN_SUCCESS", { user: parsed.user ? parsed.user.username : 'unknown' });
+                window.__stationLoginAuthenticated = true;
                 // الانتقال إلى main.html
                 window.location.replace('../main.html');
             } else {
                 var errorMsg = parsed ? (parsed.error || 'فشل التحقق من البصمة') : 'Unknown error';
-                showNotification(errorMsg, 'error');
-                debugError("BIOMETRIC_LOGIN_FAILURE", { error: errorMsg });
-                // نسمح بإعادة المحاولة إذا تم إلغاء أو فشل البصمة، ولكن ليس تلقائياً.
-                // سيتم إعادة تعيين العلم لتمكين محاولة جديدة فقط إذا قام المستخدم بإعادة تحميل الصفحة أو تغيرت البيانات.
-                // لكننا نمنع إعادة التشغيل التلقائي في نفس دورة الصفحة.
-                biometricLoginStarted = true; // نبقيه true لمنع إعادة التشغيل.
+                var wasCancelled = String(errorMsg).toLowerCase() === 'cancelled' ||
+                    String(errorMsg).toLowerCase() === 'canceled' ||
+                    String(errorMsg).includes('إلغاء');
+                if (!wasCancelled) {
+                    showNotification(errorMsg, 'error');
+                    debugError("BIOMETRIC_LOGIN_FAILURE", { error: errorMsg });
+                } else {
+                    debugInfo("BIOMETRIC_LOGIN_CANCELLED", { foregroundRetryAvailable: true });
+                }
+                // A terminal prompt callback releases the one-shot guard. The native
+                // foreground callback retries only after the user returns to the app.
+                biometricLoginStarted = false;
             }
+        };
+
+        window.onNativeAppForeground = function() {
+            if (document.visibilityState !== 'visible') return;
+            if (window.__stationLoginAuthenticated === true) return;
+            triggerBiometricLogin();
         };
 
         // ============================================================

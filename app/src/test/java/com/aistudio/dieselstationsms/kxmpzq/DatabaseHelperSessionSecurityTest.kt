@@ -54,6 +54,62 @@ class DatabaseHelperSessionSecurityTest {
         timeZone = TimeZone.getTimeZone("Asia/Aden")
     }.format(Date(System.currentTimeMillis() + 120_000L))
 
+    @Test
+    fun fifthInvalidPasswordAttemptPersistsFifteenMinuteLockoutAcrossDatabaseReopen() {
+        val (hash, salt) = DatabaseHelper.hashPassword("ValidPassword123")
+        helper.writableDatabase.update(
+            "users",
+            ContentValues().apply {
+                put("password_hash", hash)
+                put("password_salt", salt)
+                put("failed_login_attempts", 0)
+                put("account_locked", 0)
+                putNull("locked_until")
+            },
+            "id = ?",
+            arrayOf(userId.toString())
+        )
+
+        repeat(4) {
+            assertEquals("AUTHENTICATION_REJECTED", helper.authenticateUserSecure("session-security-user", "wrong-password").failureCode)
+        }
+        val fifth = helper.authenticateUserSecure("session-security-user", "wrong-password")
+        assertEquals("ACCOUNT_LOCKED", fifth.failureCode)
+        assertTrue(fifth.lockoutRemainingMs in 1L..900_000L)
+        assertTrue(helper.getUserLoginLockoutRemainingMs(userId) > 0L)
+
+        DatabaseHelper.closeInstance()
+        helper = DatabaseHelper.getInstance(context)
+        val afterReopen = helper.authenticateUserSecure("session-security-user", "ValidPassword123")
+        assertEquals("ACCOUNT_LOCKED", afterReopen.failureCode)
+        assertTrue(afterReopen.lockoutRemainingMs > 0L)
+        assertTrue(helper.getUserLoginLockoutRemainingMs(userId) > 0L)
+    }
+
+    @Test
+    fun expiredPersistedLockoutAllowsPasswordAuthenticationAndClearsCounter() {
+        val (hash, salt) = DatabaseHelper.hashPassword("ValidPassword123")
+        helper.writableDatabase.update(
+            "users",
+            ContentValues().apply { put("password_hash", hash); put("password_salt", salt) },
+            "id = ?",
+            arrayOf(userId.toString())
+        )
+        repeat(5) { helper.authenticateUserSecure("session-security-user", "wrong-password") }
+        helper.writableDatabase.execSQL(
+            "UPDATE user_login_lockouts SET locked_until_epoch_ms = 1 WHERE user_id = ?",
+            arrayOf(userId)
+        )
+        val result = helper.authenticateUserSecure("session-security-user", "ValidPassword123")
+        assertTrue(result.succeeded)
+        assertEquals(0L, helper.getUserLoginLockoutRemainingMs(userId))
+        val attempts = helper.readableDatabase.rawQuery(
+            "SELECT failed_attempts FROM user_login_lockouts WHERE user_id=?",
+            arrayOf(userId.toString())
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getLong(0) }
+        assertEquals(0L, attempts)
+    }
+
     @Test fun activeSessionResolvesItsPrincipalAndRejectsUnknownTokens() {
         val token = UUID.randomUUID().toString()
         assertTrue(helper.createUserSession(userId, token, expiry()) > 0L)

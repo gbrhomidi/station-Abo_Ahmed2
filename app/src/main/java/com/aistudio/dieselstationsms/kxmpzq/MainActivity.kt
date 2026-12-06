@@ -895,6 +895,18 @@ class MainActivity : AppCompatActivity() {
                 }, 500)
             }
         }
+        // Re-arm Remember-Me biometric login after a background/process interruption.
+        // The page callback is idempotent and will not stack a second active prompt.
+        if (startupDatabaseReady) {
+            handler.postDelayed({
+                if (!isDestroyed.get() && appInForeground) {
+                    val page = webView?.url?.substringBefore('?')?.substringBefore('#').orEmpty()
+                    if (page.endsWith("/login.html")) {
+                        safeEvaluateJs("window.onNativeAppForeground && window.onNativeAppForeground();")
+                    }
+                }
+            }, 350L)
+        }
         DebugLogger.logEvent("app_resumed", "Application resumed")
     }
 
@@ -965,17 +977,10 @@ class MainActivity : AppCompatActivity() {
             editor.apply()
         }
 
-        // A biometric sheet may be cancelled when another app comes forward. Preserve
-        // the existing pending-lock state, but do not create a new lock just because
-        // the Activity stopped; onResume applies the exact 60-second threshold.
-        if (securityPromptActive && !isChangingConfigurations && !isDatabaseBackupPickerActive) {
-            biometricPromptGeneration++
-            biometricPrompt?.cancelAuthentication()
-            biometricPrompt = null
-            securityPromptActive = false
-            securityFallbackDialog?.dismiss()
-            securityFallbackDialog = null
-        }
+        // Do not cancel BiometricPrompt from onStop. Android may briefly stop this
+        // Activity while presenting system authentication UI; cancelling here produced
+        // a terminal "cancelled" callback and stranded the login page's one-shot flow.
+        // BiometricPrompt is lifecycle-aware; explicit logout/destruction still cancels it.
         // Don't treat opening the system document picker as leaving the app.
         if (!isChangingConfigurations && !isDatabaseBackupPickerActive) {
             lifecycleScope.launch(Dispatchers.IO) {
@@ -10502,6 +10507,14 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (userIdFromDb != savedUserId) {
                 DebugLogger.warn("BiometricAuto", "User ID mismatch: DB=$userIdFromDb, saved=$savedUserId")
                 return errorResponse("بيانات المستخدم غير متطابقة")
+            }
+
+            // Remember-Me must never bypass the native password lockout.
+            val lockoutRemaining = db.getUserLoginLockoutRemainingMs(savedUserId)
+            if (lockoutRemaining > 0L) {
+                val minutes = ((lockoutRemaining + 59_999L) / 60_000L)
+                DebugLogger.warn("BiometricAuto", "Biometric login blocked by account lockout")
+                return errorResponse("الحساب مقفل مؤقتاً. المتبقي ${minutes} دقيقة.")
             }
 
             // 3. التحقق من حالة الحساب

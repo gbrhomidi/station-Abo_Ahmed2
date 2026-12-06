@@ -9749,6 +9749,65 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     }
 
     /** Native is the only authority for counting password failures and lockouts. */
+    /**
+     * Durable login lockout state is kept in its own SQLite table with an INTEGER
+     * epoch column. This avoids DATETIME affinity/legacy string coercion and keeps
+     * lockout state independent from user-profile edits or sync updates.
+     */
+    private fun ensureUserLoginLockoutsTable(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS user_login_lockouts (
+                user_id INTEGER PRIMARY KEY,
+                failed_attempts INTEGER NOT NULL DEFAULT 0 CHECK(failed_attempts BETWEEN 0 AND 5),
+                locked_until_epoch_ms INTEGER NOT NULL DEFAULT 0,
+                updated_at_epoch_ms INTEGER NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+    }
+
+    private fun parseLegacyLoginLockoutEpoch(value: String?): Long {
+        val raw = value?.trim().orEmpty()
+        if (raw.isEmpty()) return 0L
+        raw.toLongOrNull()?.let { return it }
+        return runCatching {
+            java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).apply {
+                timeZone = java.util.TimeZone.getTimeZone("Asia/Aden")
+                isLenient = false
+            }.parse(raw)?.time ?: 0L
+        }.getOrDefault(0L)
+    }
+
+    /** Remaining lockout time for native biometric/password entry points. */
+    fun getUserLoginLockoutRemainingMs(userId: Long): Long {
+        if (userId <= 0L) return 0L
+        dbLock.lock()
+        return try {
+            val db = writableDatabase
+            ensureUserLoginLockoutsTable(db)
+            val now = System.currentTimeMillis()
+            var until = 0L
+            db.rawQuery(
+                "SELECT locked_until_epoch_ms FROM user_login_lockouts WHERE user_id=?",
+                arrayOf(userId.toString())
+            ).use { cursor ->
+                if (cursor.moveToFirst()) until = cursor.getLong(0)
+            }
+            if (until <= 0L) {
+                db.rawQuery(
+                    "SELECT locked_until FROM users WHERE id=? AND is_deleted=0",
+                    arrayOf(userId.toString())
+                ).use { cursor ->
+                    if (cursor.moveToFirst()) until = parseLegacyLoginLockoutEpoch(cursor.getString(0))
+                }
+            }
+            (until - now).coerceAtLeast(0L)
+        } finally {
+            dbLock.unlock()
+        }
+    }
+
+    /** Native is the only authority for counting password failures and lockouts. */
     fun authenticateUserSecure(username: String, password: String): SecureAuthenticationResult {
         val identity = username.trim()
         if (identity.isBlank()) return SecureAuthenticationResult(failureCode = "AUTHENTICATION_REJECTED")
@@ -9757,29 +9816,58 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val db = writableDatabase
             db.beginTransaction()
             try {
-                db.rawQuery(
+                ensureUserLoginLockoutsTable(db)
+                val result = db.rawQuery(
                     "SELECT * FROM users WHERE username = ? COLLATE NOCASE AND status = 'active' AND is_deleted = 0 LIMIT 1",
                     arrayOf(identity)
                 ).use { cursor ->
-                    val result = if (!cursor.moveToFirst()) {
+                    if (!cursor.moveToFirst()) {
                         SecureAuthenticationResult(failureCode = "AUTHENTICATION_REJECTED")
                     } else {
                         val userId = cursor.getLong(cursor.getColumnIndexOrThrow("id"))
                         val now = System.currentTimeMillis()
-                        val locked = cursor.getInt(cursor.getColumnIndexOrThrow("account_locked")) != 0
-                        val lockedUntil = cursor.getString(cursor.getColumnIndexOrThrow("locked_until"))?.toLongOrNull() ?: 0L
-                        if (locked && lockedUntil > now) {
+                        val legacyAttempts = cursor.getInt(cursor.getColumnIndexOrThrow("failed_login_attempts"))
+                        val legacyLocked = cursor.getInt(cursor.getColumnIndexOrThrow("account_locked")) != 0
+                        val legacyUntil = parseLegacyLoginLockoutEpoch(
+                            cursor.getString(cursor.getColumnIndexOrThrow("locked_until"))
+                        )
+                        var attempts = legacyAttempts.coerceIn(0, 5)
+                        var lockedUntil = legacyUntil
+                        var lockoutRowFound = false
+                        db.rawQuery(
+                            "SELECT failed_attempts, locked_until_epoch_ms FROM user_login_lockouts WHERE user_id=?",
+                            arrayOf(userId.toString())
+                        ).use { lockCursor ->
+                            if (lockCursor.moveToFirst()) {
+                                lockoutRowFound = true
+                                attempts = lockCursor.getInt(0).coerceIn(0, 5)
+                                lockedUntil = lockCursor.getLong(1)
+                            }
+                        }
+                        if (!lockoutRowFound && (attempts > 0 || legacyLocked || legacyUntil > 0L)) {
+                            db.execSQL(
+                                """INSERT OR IGNORE INTO user_login_lockouts
+                                   (user_id, failed_attempts, locked_until_epoch_ms, updated_at_epoch_ms)
+                                   VALUES (?, ?, ?, ?)""".trimIndent(),
+                                arrayOf(userId, attempts, legacyUntil, now)
+                            )
+                        }
+
+                        if (legacyLocked && lockedUntil <= 0L && !lockoutRowFound) {
+                            // Fail closed for legacy rows that claim to be locked but
+                            // carry an unparseable expiry. Do not silently unlock them.
+                            lockedUntil = now + 15 * 60_000L
+                            attempts = 5
+                        }
+                        if (lockedUntil > now) {
                             SecureAuthenticationResult(
                                 failureCode = "ACCOUNT_LOCKED",
                                 lockoutRemainingMs = lockedUntil - now
                             )
                         } else {
-                            if (locked || lockedUntil > 0L) {
-                                db.update("users", ContentValues().apply {
-                                    put("failed_login_attempts", 0)
-                                    put("account_locked", 0)
-                                    putNull("locked_until")
-                                }, "id = ?", arrayOf(userId.toString()))
+                            if (lockedUntil > 0L || attempts >= 5) {
+                                attempts = 0
+                                lockedUntil = 0L
                             }
                             val validPassword = verifyPassword(
                                 password,
@@ -9787,23 +9875,30 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                                 cursor.getString(cursor.getColumnIndexOrThrow("password_salt"))
                             )
                             if (!validPassword) {
-                                val attempts = cursor.getInt(cursor.getColumnIndexOrThrow("failed_login_attempts")) + 1
-                                val values = ContentValues().apply {
-                                    put("failed_login_attempts", attempts.coerceAtMost(5))
-                                    if (attempts >= 5) {
-                                        put("account_locked", 1)
-                                        put("locked_until", (now + 15 * 60_000L).toString())
-                                    } else {
-                                        put("account_locked", 0)
-                                        putNull("locked_until")
-                                    }
-                                }
-                                db.update("users", values, "id = ?", arrayOf(userId.toString()))
+                                attempts = (attempts + 1).coerceAtMost(5)
+                                if (attempts >= 5) lockedUntil = now + 15 * 60_000L
+                                db.execSQL(
+                                    """INSERT OR REPLACE INTO user_login_lockouts
+                                       (user_id, failed_attempts, locked_until_epoch_ms, updated_at_epoch_ms)
+                                       VALUES (?, ?, ?, ?)""".trimIndent(),
+                                    arrayOf(userId, attempts, lockedUntil, now)
+                                )
+                                db.update("users", ContentValues().apply {
+                                    put("failed_login_attempts", attempts)
+                                    put("account_locked", if (lockedUntil > now) 1 else 0)
+                                    if (lockedUntil > now) put("locked_until", lockedUntil) else putNull("locked_until")
+                                }, "id = ?", arrayOf(userId.toString()))
                                 SecureAuthenticationResult(
-                                    failureCode = if (attempts >= 5) "ACCOUNT_LOCKED" else "AUTHENTICATION_REJECTED",
-                                    lockoutRemainingMs = if (attempts >= 5) 15 * 60_000L else 0L
+                                    failureCode = if (lockedUntil > now) "ACCOUNT_LOCKED" else "AUTHENTICATION_REJECTED",
+                                    lockoutRemainingMs = (lockedUntil - now).coerceAtLeast(0L)
                                 )
                             } else {
+                                db.execSQL(
+                                    """INSERT OR REPLACE INTO user_login_lockouts
+                                       (user_id, failed_attempts, locked_until_epoch_ms, updated_at_epoch_ms)
+                                       VALUES (?, 0, 0, ?)""".trimIndent(),
+                                    arrayOf(userId, now)
+                                )
                                 db.update("users", ContentValues().apply {
                                     put("failed_login_attempts", 0)
                                     put("account_locked", 0)
@@ -9824,9 +9919,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                             }
                         }
                     }
-                    db.setTransactionSuccessful()
-                    result
                 }
+                db.setTransactionSuccessful()
+                result
             } finally {
                 db.endTransaction()
             }
