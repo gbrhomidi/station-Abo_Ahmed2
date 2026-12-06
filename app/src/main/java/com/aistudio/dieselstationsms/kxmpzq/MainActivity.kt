@@ -13239,6 +13239,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission("accounting", "create")) throw SecurityException("لا تملك صلاحية accounting.create")
+                if (!checkPermission("inventory", "create")) throw SecurityException("لا تملك صلاحية inventory.create")
                 
                 val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
                 val stationId = requireCurrentStationId(db, actorId)
