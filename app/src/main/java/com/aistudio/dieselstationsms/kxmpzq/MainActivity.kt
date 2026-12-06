@@ -15800,9 +15800,53 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun deleteEmployeeRecord(id: Long) = operationalDelete("hr", "employees", id)
         @JavascriptInterface
-        fun saveEmployeePerformance(jsonData: String): String { val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة"); return try { val a=getActivity() ?: return errorResponse("النشاط غير متاح"); val id=db.saveEmployeePerformance(JSONObject(jsonData), a.currentUserId); successResponse(id, "تم حفظ تقييم الأداء") } catch(e: Exception) { errorResponse(e.message) } }
+        fun saveEmployeePerformance(jsonData: String): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                if (!checkPermission("hr", "create") && !checkPermission("hr", "update")) {
+                    throw SecurityException("لا تملك صلاحية hr.create أو hr.update")
+                }
+                val stationId = requireCurrentStationId(db, actorId)
+                val payload = JSONObject(SecurityValidator.sanitizeOperationalJson(jsonData))
+                val employeeId = payload.optLong("employee_id", 0L)
+                require(employeeId > 0L && db.getEmployeeById(employeeId.toInt(), stationId) != null) {
+                    "الموظف غير موجود ضمن المحطة الحالية"
+                }
+                val id = db.saveEmployeePerformance(payload, actorId, stationId)
+                successResponse(id, "تم حفظ تقييم الأداء")
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
         @JavascriptInterface
-        fun getEmployeePerformance(jsonData: String = "{}"): String { val db=getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة"); return try { val p=JSONObject(jsonData); dataResponse(db.getEmployeePerformance(p.optLong("employee_id",0), p.optString("review_month"))) } catch(e: Exception) { errorResponse(e.message) } }
+        fun getEmployeePerformance(jsonData: String = "{}"): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                if (!checkPermission("hr", "read")) throw SecurityException("لا تملك صلاحية hr.read")
+                val stationId = requireCurrentStationId(db, actorId)
+                val p = operationalJson(jsonData)
+                val employeeId = p.optLong("employee_id", 0L)
+                if (employeeId > 0L && db.getEmployeeById(employeeId.toInt(), stationId) == null) {
+                    throw SecurityException("الموظف خارج نطاق المحطة الحالية")
+                }
+                dataResponse(db.getEmployeePerformance(employeeId, p.optString("review_month"), stationId))
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun getEmployeeAccountingStatement(employeeId: Long): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                if (!checkPermission("hr", "read")) throw SecurityException("لا تملك صلاحية hr.read")
+                if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
+                val stationId = requireCurrentStationId(db, actorId)
+                dataResponse(db.getEmployeeAccountingStatement(employeeId, stationId))
+            } catch (e: Exception) {
+                DebugLogger.logException("EmployeeAccountingStatement", e)
+                errorResponse(e.message)
+            }
+        }
         @JavascriptInterface
         fun resolveEmployeeRecord(id: Long, note: String = "") = operationalResolve("hr", "employees", id, note)
 

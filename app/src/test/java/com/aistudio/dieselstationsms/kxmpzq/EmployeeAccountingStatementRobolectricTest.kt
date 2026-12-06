@@ -99,6 +99,45 @@ class EmployeeAccountingStatementRobolectricTest {
         assertEquals(1, reversalRow.getJSONArray("counterpart_lines").length())
     }
 
+    @Test fun employeeStatementRejectsEmployeeFromAnotherStation() {
+        try {
+            helper.getEmployeeAccountingStatement(employeeId, 2)
+            throw AssertionError("Cross-station employee statement must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("الموظف غير موجود"))
+        }
+    }
+
+    @Test fun performanceReadCanBeScopedToStationAndSaveRejectsForeignEmployee() {
+        val foreignEmployeeId = helper.addEmployee(
+            JSONObject().put("full_name", "Foreign Station Employee").put("full_name_ar", "موظف محطة أخرى"),
+            2,
+            1L
+        )
+        helper.saveEmployeePerformance(
+            JSONObject().put("employee_id", employeeId).put("review_month", "2026-12").put("score", 4.5),
+            1L,
+            1
+        )
+        helper.saveEmployeePerformance(
+            JSONObject().put("employee_id", foreignEmployeeId).put("review_month", "2026-12").put("score", 2.0),
+            1L
+        )
+        val scoped = helper.getEmployeePerformance(0L, "2026-12", 1)
+        assertEquals(1, scoped.length())
+        assertEquals(employeeId, scoped.getJSONObject(0).getLong("employee_id"))
+        try {
+            helper.saveEmployeePerformance(
+                JSONObject().put("employee_id", foreignEmployeeId).put("review_month", "2026-11").put("score", 3.0),
+                1L,
+                1
+            )
+            throw AssertionError("Cross-station performance write must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("الموظف خارج نطاق المحطة"))
+        }
+    }
+
     @Test fun legacyReversalWithoutEmployeeDimensionRecoversAndOffsetsOriginalOnce() {
         val original = journal("EMP-LEGACY-ORIGINAL", "reversed")
         line(original, 1, 101, 40.0, 0.0, employeeId)

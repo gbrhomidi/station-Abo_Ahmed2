@@ -24887,11 +24887,18 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         require(department.isNotBlank() && job.isNotBlank()) { "القسم والمسمى الوظيفي مطلوبان" }
     }
 
-    fun saveEmployeePerformance(input: JSONObject, actorId: Long): Long {
+    fun saveEmployeePerformance(input: JSONObject, actorId: Long, stationScopeId: Int? = null): Long {
         val employeeId = input.optLong("employee_id", 0L); require(employeeId > 0L) { "معرف الموظف مطلوب" }
         val month = input.optString("review_month", "").trim(); require(month.matches(Regex("\\d{4}-\\d{2}"))) { "شهر التقييم غير صالح" }
         val score = input.optDouble("score", -1.0); require(score in 1.0..5.0) { "التقييم يجب أن يكون بين 1 و5" }
         dbLock.lock(); return try {
+            if (stationScopeId != null) {
+                require(stationScopeId > 0)
+                writableDatabase.rawQuery(
+                    "SELECT id FROM employees WHERE id=? AND station_id=? AND is_deleted=0",
+                    arrayOf(employeeId.toString(), stationScopeId.toString())
+                ).use { require(it.moveToFirst()) { "الموظف خارج نطاق المحطة الحالية" } }
+            }
             val values = ContentValues().apply { put("uuid", UUID.randomUUID().toString()); put("employee_id", employeeId); put("review_month", month); put("score", score);
                 if (input.has("discipline")) put("discipline", input.optDouble("discipline")); if (input.has("productivity")) put("productivity", input.optDouble("productivity")); if (input.has("teamwork")) put("teamwork", input.optDouble("teamwork"));
                 put("goals", input.optString("goals")); put("notes", input.optString("notes")); put("status", input.optString("status", "draft")); if (actorId > 0) put("created_by", actorId); put("updated_at", getCurrentDateTime()) }
@@ -24899,9 +24906,16 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         } finally { dbLock.unlock() }
     }
 
-    fun getEmployeePerformance(employeeId: Long = 0L, month: String = ""): JSONArray {
-        dbLock.lock(); return try { val where = mutableListOf("1=1"); val args = mutableListOf<String>(); if (employeeId > 0) { where += "employee_id=?"; args += employeeId.toString() }; if (month.isNotBlank()) { where += "review_month=?"; args += month };
-            readableDatabase.rawQuery("SELECT * FROM employee_performance WHERE ${where.joinToString(" AND ")} ORDER BY review_month DESC, id DESC", args.toTypedArray()).use { cursorToJsonArray(it) }
+    fun getEmployeePerformance(employeeId: Long = 0L, month: String = "", stationScopeId: Int? = null): JSONArray {
+        dbLock.lock(); return try {
+            val where = mutableListOf("1=1"); val args = mutableListOf<String>()
+            if (employeeId > 0) { where += "ep.employee_id=?"; args += employeeId.toString() }
+            if (month.isNotBlank()) { where += "ep.review_month=?"; args += month }
+            if (stationScopeId != null) { require(stationScopeId > 0); where += "e.station_id=? AND e.is_deleted=0"; args += stationScopeId.toString() }
+            readableDatabase.rawQuery(
+                "SELECT ep.* FROM employee_performance ep JOIN employees e ON e.id=ep.employee_id WHERE ${where.joinToString(" AND ")} ORDER BY ep.review_month DESC, ep.id DESC",
+                args.toTypedArray()
+            ).use { cursorToJsonArray(it) }
         } finally { dbLock.unlock() }
     }
 
