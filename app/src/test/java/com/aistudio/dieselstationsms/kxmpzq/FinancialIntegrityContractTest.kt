@@ -453,6 +453,28 @@ class FinancialIntegrityContractTest {
         val bankSave = functionBody(source, "fun saveBank")
         assertTrue("Bank maintenance must authenticate the active SQLite session", bankSave.contains("requireBridgeSessionUserId()"))
         assertTrue("Bank maintenance must enforce accounting create/update", bankSave.contains("checkPermission(\"accounting\", permission)"))
+        listOf(
+            "fun getBanks" to "accounting.read",
+            "fun getBankAccounts" to "accounting.read",
+            "fun deleteBank" to "accounting.delete",
+            "fun deleteBankAccount" to "accounting.delete",
+            "fun generateBankReport" to "reports.export",
+            "fun getChartAccounts" to "accounting.read",
+            "fun deleteChartAccount" to "accounting.delete",
+            "fun archiveChartAccount" to "accounting.update",
+            "fun restoreChartAccount" to "accounting.update",
+            "fun cloneChartAccount" to "accounting.update",
+            "fun moveChartAccount" to "accounting.update",
+            "fun getChartAccountAudit" to "accounting.read",
+            "fun getChartTrialBalance" to "accounting.read"
+        ).forEach { (marker, permission) ->
+            val body = functionBody(source, marker)
+            assertTrue("$marker must authenticate the active SQLite session", body.contains("requireBridgeSessionUserId()"))
+            val parts = permission.split(".", limit = 2)
+            assertTrue("$marker must enforce $permission", body.contains("checkPermission(\"" + parts[0] + "\", \"" + parts[1] + "\""))
+        }
+        assertTrue("Shared report-cache reads must bind to the active SQLite session",
+            functionBody(source, "private fun reportCacheResponse").contains("requireBridgeSessionUserId()"))
         val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
         assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
         assertTrue("Expanded accounting must enforce its action-specific accounting permission", expandedAccounting.contains("checkPermission(\"accounting\", permissionAction)"))
