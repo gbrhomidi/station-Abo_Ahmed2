@@ -484,6 +484,16 @@ jobs:
 
 
       # ----------------------------------------------------------------------
+      # Financial SQLite schema regression (production DDL)
+      # ----------------------------------------------------------------------
+
+      - name: Verify financial SQLite refund schema constraints
+        run: |
+          set -euo pipefail
+
+          python3 ./payment-refund-check-regression-test.py
+
+      # ----------------------------------------------------------------------
       # Navigation and offline banner
       # ----------------------------------------------------------------------
 
