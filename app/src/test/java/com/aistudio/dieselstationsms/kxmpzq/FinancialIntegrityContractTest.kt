@@ -439,6 +439,8 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Operational reports must require the seeded reports.export permission",
             functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
+        assertTrue("Financial operational lists must require accounting.read",
+            functionBody(source, "private fun operationalList").contains("checkPermission(\"accounting\", \"read\")"))
         val supplierPayment = functionBody(source, "fun makeSupplierPayment")
         assertTrue("Supplier payment must authenticate the active SQLite session", supplierPayment.contains("requireBridgeSessionUserId()"))
         assertTrue("Supplier payment must require accounting.create", supplierPayment.contains("checkPermission(\"accounting\", \"create\")"))
