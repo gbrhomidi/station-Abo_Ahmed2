@@ -12241,7 +12241,9 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                
+                if (permission == "finance" || permission == "hr") {
+                    if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
+                }
                 requirePricingPermission(key, "read")
                 requireInventoryPermission(key, "read")
                 dataResponse(db.getOperationalRows(key, operationalScopedJson(jsonData)))
@@ -12307,8 +12309,10 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val actorId = requireBridgeSessionUserId()
+                if (permission == "finance" || permission == "hr") {
+                    if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
+                }
                 if (!checkPermission("reports", "export")) throw SecurityException("لا تملك صلاحية reports.export")
-                
                 requirePricingPermission(key, "export")
                 requireInventoryPermission(key, "export")
                 dataResponseObject(db.getOperationalReport(key, operationalScopedJson(jsonData))).toString()
