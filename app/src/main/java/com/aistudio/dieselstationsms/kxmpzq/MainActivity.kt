@@ -6070,156 +6070,187 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
 
 
+        /** Enforces the existing seeded IAM settings permissions at the native bridge boundary. */
+        private fun requireIamBridgePermission(permission: String): Boolean {
+            val actorId = requireAuthenticatedSessionUserId() ?: return false
+            val db = getDbHelper() ?: return false
+            return db.hasPermission(actorId, permission)
+        }
+
         // ============================================================
         // Typed IAM contracts — backed by the existing SQLite schema
         // ============================================================
         @JavascriptInterface
         fun getStations(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getStationsForManagement()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getRoles(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getRoles()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getGroups(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroups()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun addGroup(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { successResponse(db.addGroup(JSONObject(jsonData)), "تم إنشاء المجموعة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun updateGroup(id: Long, jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.updateGroup(id, JSONObject(jsonData)); successResponse(rows > 0, if (rows > 0) "تم تحديث المجموعة" else "لم يتم العثور على المجموعة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun deleteGroup(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.deleteGroup(id); successResponse(rows > 0, if (rows > 0) "تمت أرشفة المجموعة" else "لم يتم العثور على المجموعة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getPermissions(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getPermissions()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun addPermission(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { successResponse(db.addPermission(JSONObject(jsonData)), "تم إنشاء الصلاحية") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun updatePermission(id: Long, jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.updatePermission(id, JSONObject(jsonData)); successResponse(rows > 0, if (rows > 0) "تم تحديث الصلاحية" else "لم يتم العثور على الصلاحية") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun deletePermission(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.deletePermission(id); successResponse(rows > 0, if (rows > 0) "تمت أرشفة الصلاحية" else "لم يتم العثور على الصلاحية") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getScreens(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getScreens()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getModules(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getModules()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun addScreen(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { successResponse(db.addScreen(JSONObject(jsonData)), "تم إنشاء الشاشة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun updateScreen(id: Long, jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.updateScreen(id, JSONObject(jsonData)); successResponse(rows > 0, if (rows > 0) "تم تحديث الشاشة" else "لم يتم العثور على الشاشة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun deleteScreen(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.deleteScreen(id); successResponse(rows > 0, if (rows > 0) "تمت أرشفة الشاشة" else "لم يتم العثور على الشاشة") } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getScreenPermissions(screenId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getScreenPermissions(screenId)) } catch (e: Exception) { errorResponse(e.message) }
         }
         @JavascriptInterface
         fun getScreenPermissionIds(screenId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getScreenPermissionIds(screenId)) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantScreenPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val data = JSONObject(jsonData)
-                if (data.optLong("granted_by", 0L) <= 0L) data.put("granted_by", getActivity()?.currentUserId ?: 0L)
+                data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"))
                 dataResponse(db.grantScreenPermissionsBatch(data))
             } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun revokeScreenPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.revokeScreenPermissionsBatch(JSONObject(jsonData))) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantUserPermission(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val data = JSONObject(jsonData)
-                if (data.optLong("granted_by", 0L) <= 0L) data.put("granted_by", getActivity()?.currentUserId ?: 0L)
+                data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"))
                 successResponse(db.grantUserPermission(data), "تم منح الصلاحية")
             } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantUserPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
-            return try{val data=JSONObject(jsonData);if(data.optLong("granted_by",0L)<=0L)data.put("granted_by",getActivity()?.currentUserId?:0L);dataResponse(db.grantUserPermissionsBatch(data))}catch(e:Exception){errorResponse(e.message)}
+            return try{val data=JSONObject(jsonData);data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"));dataResponse(db.grantUserPermissionsBatch(data))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun revokeUserPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
             return try{dataResponse(db.revokeUserPermissionsBatch(JSONObject(jsonData)))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun getGrantedPermissions(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGrantedPermissions()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun revokeUserPermission(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.revokeUserPermission(id); successResponse(rows > 0, if (rows > 0) "تم سحب الصلاحية" else "لم يتم العثور على الصلاحية") } catch (e: Exception) { errorResponse(e.message) }
         }
@@ -6257,22 +6288,25 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         }
 @JavascriptInterface
         fun getUserActivityLog(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getUserActivityLog(JSONObject(jsonData.ifBlank { "{}" }))) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getDelegatedPermissions(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getDelegatedPermissions()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantDelegatedPermission(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val data = JSONObject(jsonData)
-                val actorId = getActivity()?.currentUserId ?: 0L
+                val actorId = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
                 if (actorId <= 0L) return errorResponse("جلسة المستخدم غير متاحة")
                 data.put("delegator_id", actorId)
                 successResponse(db.grantDelegatedPermission(data), "تم منح التفويض المؤقت بنجاح")
@@ -6281,18 +6315,21 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun grantDelegatedPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
-            return try{val data=JSONObject(jsonData);val actorId=getActivity()?.currentUserId?:0L;if(actorId<=0L)return errorResponse("جلسة المستخدم غير متاحة");data.put("delegator_id",actorId);dataResponse(db.grantDelegatedPermissionsBatch(data))}catch(e:Exception){errorResponse(e.message)}
+            return try{val data=JSONObject(jsonData);val actorId=requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً");if(actorId<=0L)return errorResponse("جلسة المستخدم غير متاحة");data.put("delegator_id",actorId);dataResponse(db.grantDelegatedPermissionsBatch(data))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun revokeDelegatedPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
             return try{dataResponse(db.revokeDelegatedPermissionsBatch(JSONObject(jsonData)))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun revokeDelegatedPermission(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.revokeDelegatedPermission(id); successResponse(rows > 0, if (rows > 0) "تم إلغاء التفويض" else "لم يتم العثور على التفويض") } catch (e: Exception) { errorResponse(e.message) }
         }

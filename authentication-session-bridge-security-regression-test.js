@@ -65,4 +65,24 @@ const browserStart = main.indexOf('private fun databaseBrowserAccessError');
 const browserEnd = main.indexOf('\n        }', browserStart);
 assert.match(main.slice(browserStart, browserEnd), /requireAuthenticatedSessionUserId\(\)/, 'debug database browser requires an active SQLite session');
 
-console.log('Authentication, SQLite session-principal and operational-bridge regression: PASS');
+
+const iamReadMethods = ["getStations","getRoles","getGroups","getPermissions","getScreens","getModules","getScreenPermissions","getScreenPermissionIds","getGrantedPermissions","getUserActivityLog","getDelegatedPermissions"];
+const iamWriteMethods = ["addGroup","updateGroup","deleteGroup","addPermission","updatePermission","deletePermission","addScreen","updateScreen","deleteScreen","grantScreenPermissionsBatch","revokeScreenPermissionsBatch","grantUserPermission","grantUserPermissionsBatch","revokeUserPermissionsBatch","revokeUserPermission","grantDelegatedPermission","grantDelegatedPermissionsBatch","revokeDelegatedPermissionsBatch","revokeDelegatedPermission"];
+function iamMethodBody(name) {
+  const start = main.indexOf('fun ' + name + '(');
+  assert.notEqual(start, -1, name + ' IAM bridge exists');
+  const end = main.indexOf('\n        @JavascriptInterface', start);
+  return main.slice(start, end < 0 ? main.length : end);
+}
+for (const name of iamReadMethods) assert.match(iamMethodBody(name), /requireIamBridgePermission\("settings\.read"\)/, name + ' requires settings.read');
+for (const name of iamWriteMethods) assert.match(iamMethodBody(name), /requireIamBridgePermission\("settings\.update"\)/, name + ' requires settings.update');
+for (const name of ['grantScreenPermissionsBatch', 'grantUserPermission', 'grantUserPermissionsBatch']) {
+  assert.match(iamMethodBody(name), /data\.put\("granted_by", requireAuthenticatedSessionUserId\(\)/, name + ' derives grantor from session');
+  assert.doesNotMatch(iamMethodBody(name), /getActivity\(\)\?\.currentUserId/, name + ' rejects cached identity');
+}
+for (const name of ['grantDelegatedPermission', 'grantDelegatedPermissionsBatch']) {
+  assert.match(iamMethodBody(name), /requireAuthenticatedSessionUserId\(\)/, name + ' derives delegator from session');
+  assert.doesNotMatch(iamMethodBody(name), /getActivity\(\)\?\.currentUserId/, name + ' rejects cached identity');
+}
+
+console.log('Authentication, SQLite session-principal, IAM permissions and operational-bridge regression: PASS');
