@@ -12369,8 +12369,6 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission(permission, "delete")) throw SecurityException("لا تملك صلاحية permission.delete")
-                
-                val actorId = requireBridgeSessionUserId()
                 requirePricingPermission(key, "delete")
                 requireInventoryPermission(key, "delete")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
@@ -12388,8 +12386,6 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission(permission, "update")) throw SecurityException("لا تملك صلاحية permission.update")
-                
-                val actorId = requireBridgeSessionUserId()
                 requirePricingPermission(key, "update")
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
                 val rows = db.restoreOperationalRecord(key, id, actorId, requireCurrentStationId(db, actorId))
@@ -12403,7 +12399,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 if (!checkPermission(permission, "approve")) throw SecurityException("لا تملك صلاحية permission.approve")
-                 val actorId = requireBridgeSessionUserId(); requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, actorId, requireCurrentStationId(db, actorId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
+                requirePricingPermission(key, "approve"); requireInventoryPermission(key, "approve"); val rows = db.resolveOperationalRecord(key, id, note, actorId, requireCurrentStationId(db, actorId)); successResponse(rows > 0, if (rows > 0) "تم تنفيذ العملية فعلياً" else "لم يتم العثور على السجل") }
             catch (e: Exception) { DebugLogger.logException("OperationalResolve-$key", e); errorResponse(e.message) }
         }
 
