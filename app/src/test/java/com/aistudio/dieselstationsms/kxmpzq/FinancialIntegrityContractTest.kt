@@ -417,14 +417,13 @@ class FinancialIntegrityContractTest {
         val genericSave = functionBody(source, "private fun operationalSave")
         val genericUpdate = functionBody(source, "private fun operationalUpdate")
         assertTrue("Generic operational saves must authenticate", genericSave.contains("requireBridgeSessionUserId()"))
-        assertTrue("Generic operational saves must authorize the requested module", genericSave.contains("checkPermission(permission, \"create\")"))
+        assertTrue("Generic operational saves must not trust the in-memory user id", !genericSave.contains("activity.currentUserId"))
         assertTrue("Generic operational updates must authenticate", genericUpdate.contains("requireBridgeSessionUserId()"))
-        assertTrue("Generic operational updates must authorize the requested module", genericUpdate.contains("checkPermission(permission, \"update\")"))
+        assertTrue("Generic operational updates must not trust the in-memory user id", !genericUpdate.contains("activity.currentUserId"))
     }
 
 
 
-    @Test
     @Test
     fun financialOperationalFunnelsAndSupplierJournalMutationsAreSessionAndPermissionGated() {
         val source = locateMainActivity().readText()
@@ -440,6 +439,18 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Operational reports must require the seeded reports.export permission",
             functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
+        val supplierPayment = functionBody(source, "fun makeSupplierPayment")
+        assertTrue("Supplier payment must authenticate the active SQLite session", supplierPayment.contains("requireBridgeSessionUserId()"))
+        assertTrue("Supplier payment must require accounting.create", supplierPayment.contains("checkPermission(\"accounting\", \"create\")"))
+        val supplierAllocationReversal = functionBody(source, "fun reverseSupplierPaymentAllocation")
+        assertTrue("Supplier allocation reversal must authenticate the active SQLite session", supplierAllocationReversal.contains("requireBridgeSessionUserId()"))
+        assertTrue("Supplier allocation reversal must require accounting.update", supplierAllocationReversal.contains("checkPermission(\"accounting\", \"update\")"))
+        val journalSave = functionBody(source, "fun saveJournalEntry")
+        assertTrue("Journal save must authenticate the active SQLite session", journalSave.contains("requireBridgeSessionUserId()"))
+        assertTrue("Journal save must enforce accounting create/update", journalSave.contains("checkPermission(\"accounting\", permission)"))
+        val bankSave = functionBody(source, "fun saveBank")
+        assertTrue("Bank maintenance must authenticate the active SQLite session", bankSave.contains("requireBridgeSessionUserId()"))
+        assertTrue("Bank maintenance must enforce accounting create/update", bankSave.contains("checkPermission(\"accounting\", permission)"))
         val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
         assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
         assertTrue("Expanded accounting must enforce its action-specific accounting permission", expandedAccounting.contains("checkPermission(\"accounting\", permissionAction)"))
