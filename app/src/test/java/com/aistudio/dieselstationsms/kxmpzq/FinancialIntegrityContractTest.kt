@@ -475,6 +475,28 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Shared report-cache reads must bind to the active SQLite session",
             functionBody(source, "private fun reportCacheResponse").contains("requireBridgeSessionUserId()"))
+        listOf(
+            "fun addSale" to "sales.create",
+            "fun completeSale" to "sales.create",
+            "fun processSaleReturn" to "sales.update",
+            "fun processFuelSaleAdjustment" to "sales.update",
+            "fun processSaleDamage" to "sales.update",
+            "fun processProductSaleAdjustment" to "sales.update",
+            "fun deleteSale" to "sales.delete",
+            "fun addCashMovement" to "accounting.create",
+            "fun makePayment" to "payments.create",
+            "fun saveTankRefillWithPayment" to "accounting.create",
+            "fun saveFuelSaleRecord" to "sales.create",
+            "fun updateFuelSaleRecord" to "sales.update",
+            "fun deleteFuelSaleRecord" to "sales.delete"
+        ).forEach { (marker, permission) ->
+            val body = functionBody(source, marker)
+            assertTrue("$marker must authenticate the active SQLite session", body.contains("requireBridgeSessionUserId()"))
+            val parts = permission.split(".", limit = 2)
+            assertTrue("$marker must enforce $permission", body.contains("checkPermission(\"" + parts[0] + "\", \"" + parts[1] + "\""))
+        }
+        assertTrue("Legacy payment deletion must delegate to financial reversal rather than soft-delete rows",
+            functionBody(source, "fun deletePayment").contains("deletePaymentRecord(paymentId)"))
         val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
         assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
         assertTrue("Expanded accounting must enforce its action-specific accounting permission", expandedAccounting.contains("checkPermission(\"accounting\", permissionAction)"))
