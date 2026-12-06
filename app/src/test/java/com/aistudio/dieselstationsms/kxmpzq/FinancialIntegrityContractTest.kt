@@ -445,7 +445,6 @@ class FinancialIntegrityContractTest {
             "fun saveBank" to "\"finance\", permission",
             "fun saveBankAccount" to "\"finance\", requiredPermission",
             "fun saveChartAccount" to "\"accounting\", requiredPermission",
-            "fun runExpandedAccounting" to "requireBridgeSessionUserId()"
         )
         required.forEach { (marker, expected) ->
             val body = functionBody(source, marker)
@@ -454,6 +453,9 @@ class FinancialIntegrityContractTest {
         }
         assertTrue("Operational reports must also require report-export authorization",
             functionBody(source, "private fun operationalReport").contains("checkPermission(\"reports\", \"export\")"))
+        val expandedAccounting = functionBody(source, "fun runExpandedAccounting")
+        assertTrue("Expanded accounting must authenticate the active SQLite session", expandedAccounting.contains("requireBridgeSessionUserId()"))
+        assertTrue("Expanded accounting must enforce its action-specific accounting permission", expandedAccounting.contains("checkPermission(\"accounting\", permissionAction)"))
     }
 
 
