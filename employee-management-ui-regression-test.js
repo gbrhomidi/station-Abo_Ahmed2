@@ -49,6 +49,14 @@ assert.match(html,/generateEmployeeStatement/,'employee statement must have an e
 assert.match(html,/getEmployeeAccountingStatement/,'employee statement must call the native posted-ledger bridge');
 assert.doesNotMatch(html,/تم تأجيل الربط المحاسبي/,'completed employee ledger integration must replace the deferred placeholder');
 assert.match(kotlin,/fun getEmployeeAccountingStatement\(employeeId: Long\)/,'employee ledger bridge must be exposed');
+const statementBridges = [...kotlin.matchAll(/@JavascriptInterface\s+fun getEmployeeAccountingStatement\(employeeId: Long\): String\s*\{([\s\S]*?)\n\s*\}/g)];
+assert.equal(statementBridges.length, 2, 'both registered employee statement bridges must be present');
+for (const [, body] of statementBridges) {
+  assert.match(body,/requireBridgeSessionUserId\(\)/,'statement bridge must require an authenticated bridge session');
+  assert.match(body,/checkPermission\("hr", "read"\)/,'statement bridge requires HR read permission');
+  assert.match(body,/checkPermission\("accounting", "read"\)/,'statement bridge requires accounting read permission');
+  assert.match(body,/requireCurrentStationId\(db, actorId\)/,'statement bridge must derive station scope from authenticated actor');
+}
 const statementBridge=kotlin.slice(kotlin.indexOf('fun getEmployeeAccountingStatement'),kotlin.indexOf('fun getEmployeeAccountingStatement')+1400);
 assert.match(statementBridge,/checkPermission\("hr", "read"\)/,'employee statement requires HR read permission');
 assert.match(statementBridge,/checkPermission\("accounting", "read"\)/,'employee statement requires accounting read permission');
