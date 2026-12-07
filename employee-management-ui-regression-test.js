@@ -31,9 +31,14 @@ assert.match(html,/performanceRecords/,'evaluation rows must be stored in screen
 assert.match(html,/performanceManagerModal/,'performance manager must use a modal');
 assert.match(html,/performanceEmployeeSelect/,'new performance review must select a real employee');
 assert.match(html,/performanceEmployeeSelect'\)\?\.value/,'empty employee selection must not dereference a missing selector');
-assert.match(html,/filter\(row=>!row\.__driverRecord/,'driver-only rows must not receive employee performance reviews');
+assert.match(html,/reviewKey\(row\)/,'employee and driver review IDs must use distinct typed keys');
+assert.match(html,/subject_type:subjectType/,'review writes must persist the selected subject type');
+assert.match(html,/driver_id/,'driver review writes must use driver_id rather than employees.id');
 assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
-assert.match(html,/employee_performance/,'performance storage must be the dedicated SQLite table');
+assert.match(html,/employee_performance/,'employee performance remains in its existing SQLite table');
+assert.match(html,/driver_performance/,'driver performance uses a separate SQLite table');
+assert.match(kotlin,/const val VERSION = 85/,'driver performance schema is migrated additively');
+assert.match(kotlin,/84 -> ensureDriverPerformanceSchema/,'existing V84 databases receive the additive migration');
 assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
 assert.match(html,/exportPerformanceCSV/,'evaluations must export CSV');
 assert.match(html,/printPerformance/,'evaluations must be printable');
@@ -61,5 +66,9 @@ const statementBridge=kotlin.slice(kotlin.indexOf('fun getEmployeeAccountingStat
 assert.match(statementBridge,/checkPermission\("hr", "read"\)/,'employee statement requires HR read permission');
 assert.match(statementBridge,/checkPermission\("accounting", "read"\)/,'employee statement requires accounting read permission');
 assert.match(statementBridge,/requireCurrentStationId/,'employee statement must derive station scope from the authenticated session');
-assert.match(kotlin,/db\.getEmployeePerformance\(employeeId, p\.optString\("review_month"\), stationId\)/,'performance reads must be station scoped');
+assert.match(kotlin,/db\.getEmployeePerformance\(employeeId, p\.optString\("review_month"\), stationId, canReadEmployees, canReadDrivers\)/,'performance reads are permission- and station-scoped');
+assert.match(kotlin,/fun generateDriverReport\(jsonData: String = "\{\}"\)/,'driver report has a separate permission-gated bridge');
 assert.match(kotlin,/db\.saveEmployeePerformance\(payload, actorId, stationId\)/,'performance writes must be station scoped');
+
+assert.match(html,/generateDriverReport/,'reports query the station-scoped driver report endpoint');
+assert.match(html,/employee-table-wrap/,'employee table receives a full-width mobile layout');

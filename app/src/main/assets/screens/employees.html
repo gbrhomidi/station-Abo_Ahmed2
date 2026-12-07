@@ -1042,6 +1042,20 @@ button{
 .report-columns label{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;background:var(--surface);border:1px solid var(--border);border-radius:20px;font-size:.78rem;font-weight:800;color:var(--text);cursor:pointer;transition:background .2s,border-color .2s,box-shadow .2s}
 .report-columns label:hover{background:var(--primary-soft);border-color:var(--primary)}
 .report-columns input[type="checkbox"]{width:17px;height:17px;accent-color:var(--primary);cursor:pointer;margin:0}
+
+/* Mobile employee table occupies the full viewport width; keep cards and other views unchanged. */
+@media (max-width: 700px) {
+  #employeeTableView, .employee-table-view, .employee-table-wrap {
+    width: calc(100% + 26px) !important;
+    max-width: none !important;
+    margin-inline: -13px !important;
+    border-radius: 0 !important;
+  }
+  #employeeTableView table, .employee-table-view table, .employee-table-wrap table {
+    width: 100% !important;
+    min-width: 100% !important;
+  }
+}
 </style>    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
 </head><body class="ui-rehab"><div class="offline" id="offline">
     اتصال Android Bridge غير متاح — لا توجد بيانات بديلة.
@@ -3214,34 +3228,30 @@ try{
 
     loading(true);
 
-    const rows =
-        bridge &&
-        typeof bridge.generateEmployeeReport ===
-        'function'
-
-            ? rowsOf(
-                await invoke(
-                    'generateEmployeeReport',
-                    [
-                        JSON.stringify({
-                            from:
-                                $('reportFrom')
-                                    .value,
-
-                            to:
-                                $('reportTo')
-                                    .value,
-
-                            limit:Math.min(5000, Math.max(1, Number($('reportLimit')?.value || 100))),
-                            offset:0,
-                            group_by:$('reportGroup')?.value || '',
-                            columns:Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value)
-                        })
-                    ]
-                )
-            )
-
+    let rows =
+        bridge && typeof bridge.generateEmployeeReport === 'function'
+            ? rowsOf(await invoke('generateEmployeeReport',[JSON.stringify({
+                from:$('reportFrom').value,to:$('reportTo').value,
+                limit:Math.min(5000,Math.max(1,Number($('reportLimit')?.value||100))),offset:0,
+                group_by:$('reportGroup')?.value||'',
+                columns:Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value)
+            })]))
             : state.filtered;
+    if (bridge && typeof bridge.generateDriverReport === 'function') {
+        try {
+            const driverRows=rowsOf(await invoke('generateDriverReport',[JSON.stringify({
+                from:$('reportFrom').value,to:$('reportTo').value,
+                limit:Math.min(5000,Math.max(1,Number($('reportLimit')?.value||100))),offset:0,
+                group_by:$('reportGroup')?.value||'',
+                columns:Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value)
+            })]));
+            rows=rows.concat(driverRows.map(d=>({...d,employee_code:d.employee_code||d.driver_code||('DRV-'+d.id),
+                department:d.department||'النقل واللوجستيات',job_title:d.job_title||'سائق',
+                employment_type:d.employment_type||'full_time',__driverRecord:true})));
+        } catch (driverReportError) {
+            console.info('Driver report omitted because vehicles.read/reports.export is not granted:',driverReportError);
+        }
+    }
 
         const columns = Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value);
 
@@ -3503,7 +3513,8 @@ function employeeLabel(row){return field(row,['full_name_ar','full_name','employ
 
 function employeeExtra(row){if(!row)return {};const raw=row.extra_data;if(!raw)return {};if(typeof raw==='object'&&raw!==null)return raw;try{const value=JSON.parse(raw);return value&&typeof value==='object'?value:{legacy_extra_data:String(raw)}}catch(e){return {legacy_extra_data:String(raw)}}}
 
-function reviewsFor(row){const id=String(row?.employee_id??row?.id??'');return (state.performanceRecords||[]).filter(x=>String(x.employee_id??'')===id&&x.review_month).map(x=>({id:x.id,month:x.review_month,score:x.score,discipline:x.discipline,productivity:x.productivity,teamwork:x.teamwork,goals:x.goals,notes:x.notes,status:x.status,updated_at:x.updated_at}));}
+function reviewKey(row){return (row?.__driverRecord?'driver:':'employee:')+String(row?.__driverRecord?(row.__driverId??row.id):(row?.id??''))}
+function reviewsFor(row){const key=reviewKey(row);return (state.performanceRecords||[]).filter(x=>(String(x.subject_type||'employee')+':'+String(x.subject_id??x.employee_id??x.driver_id??''))===key&&x.review_month).map(x=>({id:x.id,month:x.review_month,score:x.score,discipline:x.discipline,productivity:x.productivity,teamwork:x.teamwork,goals:x.goals,notes:x.notes,status:x.status,updated_at:x.updated_at}));}
 
 function backToPerformanceManager(){closeModal('performanceModal');openPerformanceManager()}
 function openEmployeeStatement(){populatePerformanceEmployees();$('employeeStatementResults').innerHTML='<div class="performance-empty">اختر موظفاً ثم اضغط «توليد كشف الحساب».</div>';openModal('employeeStatementModal')}
@@ -3539,16 +3550,16 @@ function scoreClass(score){return num(score)>=4?'score-high':num(score)>=3?'scor
 
 function field(row, names){for (const name of (names||[])){if (row && row[name] !== undefined && row[name] !== null && row[name] !== '') return row[name];}return '';}
 
-function populatePerformanceEmployees(){const opts=state.rows.filter(row=>!row.__driverRecord&&Number(idOf(row))>0).map((row,i)=>{const id=idOf(row);return `<option value="${esc(id)}">${esc(employeeLabel(row))}${row.employee_code?' · '+esc(row.employee_code):''}</option>`}).join('');['performanceEmployeeSelect','reviewEmployee','statementEmployee'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML='<option value="">اختر الموظف</option>'+opts;if(old)el.value=old}})}
+function populatePerformanceEmployees(){const options=(state.rows||[]).filter(row=>Number(row.__driverRecord?row.__driverId:idOf(row))>0).map(row=>{const key=reviewKey(row);const code=row.__driverRecord?(row.driver_code||('DRV-'+row.id)):row.employee_code;return `<option value="${esc(key)}">${esc(employeeLabel(row))}${code?' · '+esc(code):''}${row.__driverRecord?' · سائق':''}</option>`}).join('');const employeeOptions=(state.rows||[]).filter(row=>!row.__driverRecord&&Number(idOf(row))>0).map(row=>`<option value="${esc(idOf(row))}">${esc(employeeLabel(row))}${row.employee_code?' · '+esc(row.employee_code):''}</option>`).join('');['performanceEmployeeSelect','reviewEmployee'].forEach(id=>{const el=$(id);if(el){const old=el.value;el.innerHTML='<option value="">اختر الموظف أو السائق</option>'+options;if(old)el.value=old}});const statement=$('statementEmployee');if(statement){const old=statement.value;statement.innerHTML='<option value="">اختر الموظف</option>'+employeeOptions;if(old)statement.value=old}}
 
 function renderPerformancePanel(){const month=$('performanceMonth')?.value||performanceMonthDefault();if($('performanceMonth')&&!$('performanceMonth').value)$('performanceMonth').value=month;populatePerformanceEmployees();const records=[];(state.rows||[]).forEach((row,i)=>reviewsFor(row).filter(x=>x.month===month).forEach(review=>records.push({row,review,id:idOf(row)||i})));const count=records.length;const avg=count?records.reduce((s,x)=>s+num(x.review.score),0)/count:0;const best=records.slice().sort((a,b)=>num(b.review.score)-num(a.review.score))[0];$('performanceReviewed').textContent=count.toLocaleString('ar');$('performanceAverage').textContent=count?avg.toFixed(2)+' / 5':'—';$('performanceTop').textContent=best?employeeLabel(best.row):'—';$('performanceResults').innerHTML=count?'<div class="performance-table-wrap"><table class="performance-table"><thead><tr><th>الموظف</th><th>الشهر</th><th>التقييم العام</th><th>الانضباط</th><th>الإنتاجية</th><th>التعاون</th><th>آخر تحديث</th><th>إجراء</th></tr></thead><tbody>'+records.map(x=>'<tr><td>'+esc(employeeLabel(x.row))+'</td><td>'+esc(x.review.month)+'</td><td><span class="score-pill '+scoreClass(x.review.score)+'">'+num(x.review.score).toFixed(1)+'/5</span></td><td>'+esc(x.review.discipline||'—')+'</td><td>'+esc(x.review.productivity||'—')+'</td><td>'+esc(x.review.teamwork||'—')+'</td><td>'+esc(x.review.updated_at||'—')+'</td><td><button type="button" class="btn" onclick="editPerformanceReview('+Number(x.id)+',\''+esc(x.review.month)+'\')">تعديل</button></td></tr>').join('')+'</tbody></table></div>':'<div class="performance-empty">لا توجد تقييمات محفوظة للشهر المحدد.</div>'}
 
-function editPerformanceReview(employeeId,month){const r=(state.performanceRecords||[]).find(x=>String(x.employee_id)===String(employeeId)&&String(x.review_month)===String(month));if(!r)return;populatePerformanceEmployees();$('reviewEmployee').value=String(employeeId);$('reviewMonth').value=month;$('reviewScore').value=r.score??'';$('reviewDiscipline').value=r.discipline??'';$('reviewProductivity').value=r.productivity??'';$('reviewTeamwork').value=r.teamwork??'';$('reviewGoals').value=r.goals||'';$('reviewNotes').value=r.notes||'';renderPerformanceHistory();openModal('performanceModal')}
+function editPerformanceReview(subjectKey,month){const [subjectType,subjectId]=String(subjectKey).split(':');const r=(state.performanceRecords||[]).find(x=>String(x.subject_type||'employee')===subjectType&&String(x.subject_id??x.employee_id??x.driver_id)===subjectId&&String(x.review_month)===String(month));if(!r)return;populatePerformanceEmployees();$('reviewEmployee').value=String(subjectKey);$('reviewMonth').value=month;$('reviewScore').value=r.score??'';$('reviewDiscipline').value=r.discipline??'';$('reviewProductivity').value=r.productivity??'';$('reviewTeamwork').value=r.teamwork??'';$('reviewGoals').value=r.goals||'';$('reviewNotes').value=r.notes||'';renderPerformanceHistory();openModal('performanceModal')}
 function openPerformanceModal(id){populatePerformanceEmployees();const month=$('performanceMonth')?.value||performanceMonthDefault();$('reviewEmployee').value=id?String(id):String($('performanceEmployeeSelect')?.value||'');$('reviewMonth').value=month;$('reviewScore').value='';$('reviewDiscipline').value='';$('reviewProductivity').value='';$('reviewTeamwork').value='';$('reviewGoals').value='';$('reviewNotes').value='';renderPerformanceHistory();openModal('performanceModal')}
 
-function renderPerformanceHistory(){const row=state.rows.find((x,i)=>String(idOf(x)||i)===String($('reviewEmployee')?.value||''));const reviews=reviewsFor(row).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month)));$('performanceHistory').innerHTML=reviews.length?'<h4><i class="fas fa-clock-rotate-left"></i> السجل السابق</h4>'+reviews.slice(0,6).map(x=>'<div class="performance-history-item"><strong>'+esc(x.month)+'</strong><span>'+num(x.score).toFixed(1)+'/5</span></div>').join(''):''}
+function renderPerformanceHistory(){const [type,id]=String($('reviewEmployee')?.value||'').split(':');const row=state.rows.find((x,i)=>reviewKey(x)===type+':'+id);const reviews=reviewsFor(row).slice().sort((a,b)=>String(b.month).localeCompare(String(a.month)));$('performanceHistory').innerHTML=reviews.length?'<h4><i class="fas fa-clock-rotate-left"></i> السجل السابق</h4>'+reviews.slice(0,6).map(x=>'<div class="performance-history-item"><strong>'+esc(x.month)+'</strong><span>'+num(x.score).toFixed(1)+'/5</span></div>').join(''):''}
 
-async function savePerformanceReview(){const id=$('reviewEmployee').value;const month=$('reviewMonth').value;const score=Number($('reviewScore').value);if(!id||!month||!Number.isFinite(score)||score<1||score>5){toast('اختر الموظف والشهر وأدخل تقييمًا من 1 إلى 5','bad');return}const row=state.rows.find((x,i)=>String(idOf(x)||i)===String(id));if(!row){toast('لم يتم العثور على الموظف في البيانات الحالية','bad');return}const review={month,score,discipline:$('reviewDiscipline').value?Number($('reviewDiscipline').value):null,productivity:$('reviewProductivity').value?Number($('reviewProductivity').value):null,teamwork:$('reviewTeamwork').value?Number($('reviewTeamwork').value):null,goals:$('reviewGoals').value.trim(),notes:$('reviewNotes').value.trim()};loading(true);try{const result=await invoke('saveEmployeePerformance',[JSON.stringify({employee_id:Number(id),review_month:month,score,discipline:review.discipline,productivity:review.productivity,teamwork:review.teamwork,goals:review.goals,notes:review.notes,status:'draft'})]);parse(result);toast('تم حفظ التقييم الشهري في SQLite');closeModal('performanceModal');await reload()}catch(e){toast(e.message||'فشل حفظ التقييم في قاعدة البيانات','bad')}finally{loading(false)}}
+async function savePerformanceReview(){const key=$('reviewEmployee').value;const [subjectType,rawId]=String(key).split(':');const id=Number(rawId);const month=$('reviewMonth').value;const score=Number($('reviewScore').value);if(!['employee','driver'].includes(subjectType)||!Number.isSafeInteger(id)||id<=0||!month||!Number.isFinite(score)||score<1||score>5){toast('اختر الموظف أو السائق والشهر وأدخل تقييماً من 1 إلى 5','bad');return}const row=state.rows.find(x=>reviewKey(x)===key);if(!row){toast('لم يتم العثور على السجل في المحطة الحالية','bad');return}const review={month,score,discipline:$('reviewDiscipline').value?Number($('reviewDiscipline').value):null,productivity:$('reviewProductivity').value?Number($('reviewProductivity').value):null,teamwork:$('reviewTeamwork').value?Number($('reviewTeamwork').value):null,goals:$('reviewGoals').value.trim(),notes:$('reviewNotes').value.trim()};const payload={subject_type:subjectType,review_month:month,score,discipline:review.discipline,productivity:review.productivity,teamwork:review.teamwork,goals:review.goals,notes:review.notes,status:'draft'};payload[subjectType==='driver'?'driver_id':'employee_id']=id;loading(true);try{parse(await invoke('saveEmployeePerformance',[JSON.stringify(payload)]));toast('تم حفظ التقييم في SQLite');closeModal('performanceModal');await reload()}catch(e){toast(e.message||'فشل حفظ التقييم في قاعدة البيانات','bad')}finally{loading(false)}}
 
 /* =========================================================
    PERFORMANCE EVENT BINDING

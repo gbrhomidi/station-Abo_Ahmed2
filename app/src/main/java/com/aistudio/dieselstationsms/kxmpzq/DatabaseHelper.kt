@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 84
+        const val VERSION = 85
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -324,6 +324,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         try {
             createAllTables(db)
             ensureAuditLogsAppendOnly(db)
+            ensureDriverPerformanceSchema(db)
             ensureFleetSchema(db)
             ensureFleetPermissions(db)
             ensureProductReferenceData(db)
@@ -455,6 +456,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         ensurePayrollMaintenanceIntegritySchema(db)
                         ensurePayrollAdjustmentsSchema(db)
                     }
+                    84 -> ensureDriverPerformanceSchema(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -24887,35 +24889,79 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         require(department.isNotBlank() && job.isNotBlank()) { "القسم والمسمى الوظيفي مطلوبان" }
     }
 
+    /** Driver reviews use their own ID domain and are never joined to employees.id. */
+    private fun ensureDriverPerformanceSchema(db: SQLiteDatabase) {
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS driver_performance (
+                id INTEGER PRIMARY KEY AUTOINCREMENT, uuid TEXT NOT NULL UNIQUE,
+                driver_id INTEGER NOT NULL, review_month TEXT NOT NULL,
+                score REAL NOT NULL CHECK(score >= 1 AND score <= 5),
+                discipline REAL, productivity REAL, teamwork REAL, goals TEXT, notes TEXT,
+                status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','approved','final')),
+                created_by INTEGER, created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(driver_id, review_month),
+                FOREIGN KEY(driver_id) REFERENCES drivers(id) ON DELETE CASCADE,
+                FOREIGN KEY(created_by) REFERENCES users(id)
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_driver_performance_driver_month ON driver_performance(driver_id, review_month)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_driver_performance_status ON driver_performance(status, review_month)")
+    }
+
     fun saveEmployeePerformance(input: JSONObject, actorId: Long, stationScopeId: Int? = null): Long {
-        val employeeId = input.optLong("employee_id", 0L); require(employeeId > 0L) { "معرف الموظف مطلوب" }
+        val subjectType = input.optString("subject_type", "employee").trim().lowercase(Locale.ROOT)
+        require(subjectType == "employee" || subjectType == "driver") { "نوع سجل التقييم غير صالح" }
+        val subjectId = if (subjectType == "driver") input.optLong("driver_id", 0L) else input.optLong("employee_id", 0L)
+        require(subjectId > 0L) { "معرف صاحب التقييم مطلوب" }
         val month = input.optString("review_month", "").trim(); require(month.matches(Regex("\\d{4}-\\d{2}"))) { "شهر التقييم غير صالح" }
         val score = input.optDouble("score", -1.0); require(score in 1.0..5.0) { "التقييم يجب أن يكون بين 1 و5" }
         dbLock.lock(); return try {
+            val source = if (subjectType == "driver") "drivers" else "employees"
             if (stationScopeId != null) {
                 require(stationScopeId > 0)
-                writableDatabase.rawQuery(
-                    "SELECT id FROM employees WHERE id=? AND station_id=? AND is_deleted=0",
-                    arrayOf(employeeId.toString(), stationScopeId.toString())
-                ).use { require(it.moveToFirst()) { "الموظف خارج نطاق المحطة الحالية" } }
+                writableDatabase.rawQuery("SELECT id FROM $source WHERE id=? AND station_id=? AND is_deleted=0", arrayOf(subjectId.toString(), stationScopeId.toString())).use {
+                    require(it.moveToFirst()) { if (subjectType == "driver") "السائق خارج نطاق المحطة الحالية" else "الموظف خارج نطاق المحطة الحالية" }
+                }
             }
-            val values = ContentValues().apply { put("uuid", UUID.randomUUID().toString()); put("employee_id", employeeId); put("review_month", month); put("score", score);
-                if (input.has("discipline")) put("discipline", input.optDouble("discipline")); if (input.has("productivity")) put("productivity", input.optDouble("productivity")); if (input.has("teamwork")) put("teamwork", input.optDouble("teamwork"));
-                put("goals", input.optString("goals")); put("notes", input.optString("notes")); put("status", input.optString("status", "draft")); if (actorId > 0) put("created_by", actorId); put("updated_at", getCurrentDateTime()) }
-            val id = writableDatabase.insertWithOnConflict("employee_performance", null, values, SQLiteDatabase.CONFLICT_REPLACE); require(id > 0) { "تعذر حفظ تقييم الأداء" }; id
+            val target = if (subjectType == "driver") "driver_performance" else "employee_performance"
+            val targetId = if (subjectType == "driver") "driver_id" else "employee_id"
+            val values = ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString()); put(targetId, subjectId); put("review_month", month); put("score", score)
+                if (input.has("discipline") && !input.isNull("discipline")) put("discipline", input.optDouble("discipline"))
+                if (input.has("productivity") && !input.isNull("productivity")) put("productivity", input.optDouble("productivity"))
+                if (input.has("teamwork") && !input.isNull("teamwork")) put("teamwork", input.optDouble("teamwork"))
+                put("goals", input.optString("goals")); put("notes", input.optString("notes")); put("status", input.optString("status", "draft"))
+                if (actorId > 0) put("created_by", actorId); put("updated_at", getCurrentDateTime())
+            }
+            val saved = writableDatabase.insertWithOnConflict(target, null, values, SQLiteDatabase.CONFLICT_REPLACE)
+            require(saved > 0) { "تعذر حفظ تقييم الأداء" }; saved
         } finally { dbLock.unlock() }
     }
 
-    fun getEmployeePerformance(employeeId: Long = 0L, month: String = "", stationScopeId: Int? = null): JSONArray {
+    fun getEmployeePerformance(employeeId: Long = 0L, month: String = "", stationScopeId: Int? = null,
+                               includeEmployees: Boolean = true, includeDrivers: Boolean = true): JSONArray {
         dbLock.lock(); return try {
-            val where = mutableListOf("1=1"); val args = mutableListOf<String>()
-            if (employeeId > 0) { where += "ep.employee_id=?"; args += employeeId.toString() }
-            if (month.isNotBlank()) { where += "ep.review_month=?"; args += month }
-            if (stationScopeId != null) { require(stationScopeId > 0); where += "e.station_id=? AND e.is_deleted=0"; args += stationScopeId.toString() }
-            readableDatabase.rawQuery(
-                "SELECT ep.* FROM employee_performance ep JOIN employees e ON e.id=ep.employee_id WHERE ${where.joinToString(" AND ")} ORDER BY ep.review_month DESC, ep.id DESC",
-                args.toTypedArray()
-            ).use { cursorToJsonArray(it) }
+            val result = JSONArray()
+            if (includeEmployees) {
+                val where = mutableListOf("1=1"); val args = mutableListOf<String>()
+                if (employeeId > 0) { where += "ep.employee_id=?"; args += employeeId.toString() }
+                if (month.isNotBlank()) { where += "ep.review_month=?"; args += month }
+                if (stationScopeId != null) { require(stationScopeId > 0); where += "e.station_id=? AND e.is_deleted=0"; args += stationScopeId.toString() }
+                readableDatabase.rawQuery("SELECT ep.*, 'employee' AS subject_type, ep.employee_id AS subject_id FROM employee_performance ep JOIN employees e ON e.id=ep.employee_id WHERE ${where.joinToString(" AND ")} ORDER BY ep.review_month DESC, ep.id DESC", args.toTypedArray()).use {
+                    val rows = cursorToJsonArray(it); for (i in 0 until rows.length()) result.put(rows.getJSONObject(i))
+                }
+            }
+            if (includeDrivers) {
+                val where = mutableListOf("1=1"); val args = mutableListOf<String>()
+                if (employeeId > 0) { where += "dp.driver_id=?"; args += employeeId.toString() }
+                if (month.isNotBlank()) { where += "dp.review_month=?"; args += month }
+                if (stationScopeId != null) { where += "d.station_id=? AND d.is_deleted=0"; args += stationScopeId.toString() }
+                readableDatabase.rawQuery("SELECT dp.*, 'driver' AS subject_type, dp.driver_id AS subject_id FROM driver_performance dp JOIN drivers d ON d.id=dp.driver_id WHERE ${where.joinToString(" AND ")} ORDER BY dp.review_month DESC, dp.id DESC", args.toTypedArray()).use {
+                    val rows = cursorToJsonArray(it); for (i in 0 until rows.length()) result.put(rows.getJSONObject(i))
+                }
+            }
+            result
         } finally { dbLock.unlock() }
     }
 
