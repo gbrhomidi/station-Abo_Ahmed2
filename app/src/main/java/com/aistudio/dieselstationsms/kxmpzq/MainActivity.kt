@@ -15794,8 +15794,6 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun generateEmployeeReport(jsonData: String = "{}") = operationalReport("hr", "employees", jsonData)
         @JavascriptInterface
-        fun generateDriverReport(jsonData: String = "{}") = operationalReport("vehicles", "drivers", jsonData)
-        @JavascriptInterface
         fun saveEmployeeRecord(jsonData: String) = operationalSave("hr", "employees", jsonData)
         @JavascriptInterface
         fun updateEmployeeRecord(id: Long, jsonData: String) = operationalUpdate("hr", "employees", id, jsonData)
