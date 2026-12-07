@@ -15941,21 +15941,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             JSONObject(db.getEmployeeById(id, requireCurrentStationId(db, activity.currentUserId)) ?: emptyMap<String, Any>()).put("success", true).toString()
         } catch (e: Exception) { errorResponse(e.message) }
         }
-        @JavascriptInterface
-        fun getEmployeeAccountingStatement(employeeId: Long): String {
-            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try {
-                val actorId = requireBridgeSessionUserId()
-                if (!checkPermission("hr", "read")) throw SecurityException("لا تملك صلاحية hr.read")
-                if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
-                val stationId = requireCurrentStationId(db, actorId)
-                dataResponseObject(db.getEmployeeAccountingStatement(employeeId, stationId)).toString()
-            } catch (e: Exception) {
-                DebugLogger.logException("EmployeeAccountingStatement", e)
-                errorResponse(e.message)
-            }
-        }
-
+        
         fun getEmployeePaymentReport(jsonData: String = "{}"): String  {
             return try {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")

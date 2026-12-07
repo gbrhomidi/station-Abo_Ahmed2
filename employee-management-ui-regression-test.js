@@ -50,7 +50,7 @@ assert.match(html,/getEmployeeAccountingStatement/,'employee statement must call
 assert.doesNotMatch(html,/تم تأجيل الربط المحاسبي/,'completed employee ledger integration must replace the deferred placeholder');
 assert.match(kotlin,/fun getEmployeeAccountingStatement\(employeeId: Long\)/,'employee ledger bridge must be exposed');
 const statementBridges = [...kotlin.matchAll(/@JavascriptInterface\s+fun getEmployeeAccountingStatement\(employeeId: Long\): String\s*\{([\s\S]*?)\n\s*\}/g)];
-assert.equal(statementBridges.length, 2, 'both registered employee statement bridges must be present');
+assert.equal(statementBridges.length, 1, 'exactly one unambiguous employee statement bridge must be registered');
 for (const [, body] of statementBridges) {
   assert.match(body,/requireBridgeSessionUserId\(\)/,'statement bridge must require an authenticated bridge session');
   assert.match(body,/checkPermission\("hr", "read"\)/,'statement bridge requires HR read permission');
