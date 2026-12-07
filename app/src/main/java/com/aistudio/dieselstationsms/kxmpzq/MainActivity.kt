@@ -15945,8 +15945,11 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun getEmployeeAccountingStatement(employeeId: Long): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
-                dataResponseObject(db.getEmployeeAccountingStatement(employeeId, requireCurrentStationId(db, activity.currentUserId))).toString()
+                val actorId = requireBridgeSessionUserId()
+                if (!checkPermission("hr", "read")) throw SecurityException("لا تملك صلاحية hr.read")
+                if (!checkPermission("accounting", "read")) throw SecurityException("لا تملك صلاحية accounting.read")
+                val stationId = requireCurrentStationId(db, actorId)
+                dataResponseObject(db.getEmployeeAccountingStatement(employeeId, stationId)).toString()
             } catch (e: Exception) {
                 DebugLogger.logException("EmployeeAccountingStatement", e)
                 errorResponse(e.message)
