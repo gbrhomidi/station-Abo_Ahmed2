@@ -36,7 +36,7 @@ assert.match(html,/subject_type:subjectType/,'review writes must persist the sel
 assert.match(html,/driver_id/,'driver review writes must use driver_id rather than employees.id');
 assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
 assert.match(html,/employee_performance/,'employee performance remains in its existing SQLite table');
-assert.match(kotlin,/driver_performance/,'driver performance uses a separate SQLite table');
+assert.match(db,/driver_performance/,'driver performance uses a separate SQLite table');
 assert.match(kotlin,/const val VERSION = 85/,'driver performance schema is migrated additively');
 assert.match(kotlin,/84 -> ensureDriverPerformanceSchema/,'existing V84 databases receive the additive migration');
 assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
