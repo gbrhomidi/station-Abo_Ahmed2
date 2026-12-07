@@ -202,7 +202,8 @@ button{
     width:100%;
     max-width:1280px;
     margin:auto;
-    padding:13px;
+    /* Keep the final employee row clear of the fixed bottom navigation and Android safe area. */
+    padding:13px 13px calc(112px + env(safe-area-inset-bottom));
 }
 
 .search-box{
