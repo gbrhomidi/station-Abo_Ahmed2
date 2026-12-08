@@ -212,3 +212,15 @@ test('main notification circles keep their three-second wave and responsive-moti
   assert.match(html, /\.notification-bubble::before\s*\{[\s\S]*?animation:\s*goldenBubbleWave 3s ease-out 1 both/);
   assert.match(html, /prefers-reduced-motion:\s*reduce\)[\s\S]*?\.notification-bubble::before\s*\{\s*animation:\s*none/);
 });
+
+test('dashboard reminder bridge allowlist exposes the SQLite interaction and SMS confirmation methods', () => {
+  assert.match(html, /updateDebtReminderInteractionTyped:\s*\(\)\s*=>\s*androidInterface\.updateDebtReminderInteractionTyped\(JSON\.stringify\(safeParams\)\)/);
+  assert.match(html, /consumeSuccessfulDebtReminderSmsTyped:\s*\(\)\s*=>\s*androidInterface\.consumeSuccessfulDebtReminderSmsTyped\(JSON\.stringify\(safeParams\)\)/);
+});
+
+test('dashboard reminder dialog has a distinct acknowledge action and manual-send guard', () => {
+  assert.match(html, /onclick="acknowledgeMainDueReminderNotice\(\)">موافق/);
+  assert.match(html, /async function acknowledgeMainDueReminderNotice\(\)[\s\S]*?persistMainDueReminderDecision\('viewed','local'\)/);
+  assert.match(html, /if\(!modes\.manual\)\{setMainDueReminderFeedback\('فعّل خيار إرسال SMS يدوياً أولاً\.'/);
+  assert.match(html, /mainDueReminderMode_auto[\s\S]*?mainDueReminderMode_manual[\s\S]*?mainDueReminderMode_local/);
+});

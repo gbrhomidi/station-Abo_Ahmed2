@@ -2780,6 +2780,8 @@
                 ),
                 getDueSoonDebtRemindersTyped: () => androidInterface.getDueSoonDebtRemindersTyped(JSON.stringify(safeParams)),
                 sendDueSoonDebtRemindersTyped: () => androidInterface.sendDueSoonDebtRemindersTyped(JSON.stringify(safeParams)),
+                updateDebtReminderInteractionTyped: () => androidInterface.updateDebtReminderInteractionTyped(JSON.stringify(safeParams)),
+                consumeSuccessfulDebtReminderSmsTyped: () => androidInterface.consumeSuccessfulDebtReminderSmsTyped(JSON.stringify(safeParams)),
                 getSetting: () => androidInterface.getSetting(String(safeParams.key || '')),
                 setSetting: () => androidInterface.setSetting(String(safeParams.key || ''), String(safeParams.value ?? '')),
                 screenExists: () => androidInterface.screenExists(
@@ -3811,7 +3813,7 @@
                 o.className = 'due-reminder-overlay';
                 o.setAttribute('role','presentation');
                 o.addEventListener('click',event=>{if(event.target===o)closeMainDueReminderNotice();});
-                o.innerHTML = `<div class="due-reminder-card" role="dialog" aria-modal="true" aria-labelledby="mainDueReminderTitle"><div class="due-reminder-heading"><h3 id="mainDueReminderTitle">🔔 مستحقات العملاء تقترب</h3><button type="button" class="due-reminder-close" aria-label="إغلاق" onclick="closeMainDueReminderNotice()"><i class="fas fa-times"></i></button></div><p>يوجد عملاء لديهم فواتير آجلة اقترب موعد استحقاقها. يمكنك إرسال تذكير يدوي الآن أو تفعيل الإرسال الآلي المستمر.</p><div class="due-auto-toggle"><label><input id="mainDueReminderMode_auto" type="checkbox" onchange="setMainDebtReminderMode('auto',this.checked)"> إرسال SMS آلياً</label><label><input id="mainDueReminderMode_manual" type="checkbox" onchange="setMainDebtReminderMode('manual',this.checked)"> إرسال SMS يدوياً</label><label><input id="mainDueReminderMode_local" type="checkbox" onchange="setMainDebtReminderMode('local',this.checked)"> إشعار محلي فقط</label></div><div id="mainDueReminderFeedback" class="due-reminder-feedback" role="status" aria-live="polite"></div><div class="due-reminder-actions"><button class="due-view" onclick="openMainDueReminderDetails()">إطلاع</button><button class="due-delay" onclick="deferMainDueReminder()">تأجيل</button><button class="due-cancel" onclick="cancelMainDueReminderNotice()">إلغاء</button><button id="mainDueReminderSendButton" class="due-ok" onclick="approveMainDueReminders()">إرسال التذكيرات الآن</button></div></div>`;
+                o.innerHTML = `<div class="due-reminder-card" role="dialog" aria-modal="true" aria-labelledby="mainDueReminderTitle"><div class="due-reminder-heading"><h3 id="mainDueReminderTitle">🔔 مستحقات العملاء تقترب</h3><button type="button" class="due-reminder-close" aria-label="إغلاق" onclick="closeMainDueReminderNotice()"><i class="fas fa-times"></i></button></div><p>يوجد عملاء لديهم فواتير آجلة اقترب موعد استحقاقها. يمكنك إرسال تذكير يدوي الآن أو تفعيل الإرسال الآلي المستمر.</p><div class="due-auto-toggle"><label><input id="mainDueReminderMode_auto" type="checkbox" onchange="setMainDebtReminderMode('auto',this.checked)"> إرسال SMS آلياً</label><label><input id="mainDueReminderMode_manual" type="checkbox" onchange="setMainDebtReminderMode('manual',this.checked)"> إرسال SMS يدوياً</label><label><input id="mainDueReminderMode_local" type="checkbox" onchange="setMainDebtReminderMode('local',this.checked)"> إشعار محلي فقط</label></div><div id="mainDueReminderFeedback" class="due-reminder-feedback" role="status" aria-live="polite"></div><div class="due-reminder-actions"><button class="due-view" onclick="openMainDueReminderDetails()">إطلاع</button><button class="due-delay" onclick="deferMainDueReminder()">تأجيل</button><button class="due-cancel" onclick="cancelMainDueReminderNotice()">إلغاء</button><button class="due-ok" onclick="acknowledgeMainDueReminderNotice()">موافق</button><button id="mainDueReminderSendButton" class="due-send" onclick="approveMainDueReminders()">إرسال التذكيرات الآن</button></div></div>`;
                 document.body.appendChild(o);
             }
             if (!document.getElementById('mainDueDetailModal')) {
@@ -4047,7 +4049,23 @@
             } catch(e) { setMainDueReminderFeedback(e.message||'تعذر تأجيل التذكير'); }
             finally { buttons.forEach(button=>button.disabled=false); }
         }
+        async function acknowledgeMainDueReminderNotice() {
+            const buttons=document.querySelectorAll('#mainDueReminderOverlay .due-reminder-actions button');
+            buttons.forEach(button=>button.disabled=true);
+            try {
+                await persistMainDueReminderDecision('viewed','local');
+                mainDueReminderDeferred=false;
+                await closeMainDueReminderNotice();
+                document.getElementById('mainDueReminderBubble')?.classList.remove('show');
+                await refreshMainDueReminders();
+            } catch(e) {
+                setMainDueReminderFeedback(e.message||'تعذر تأكيد الاطلاع على التذكير');
+            } finally { buttons.forEach(button=>button.disabled=false); }
+        }
+
         async function approveMainDueReminders() {
+            const modes=window.__debtReminderModes||await loadMainDebtReminderModes();
+            if(!modes.manual){setMainDueReminderFeedback('فعّل خيار إرسال SMS يدوياً أولاً.');return;}
             closeMainDueReminderNotice();
             apiCall('sendDueSoonDebtRemindersTyped', { days: 10 })
                 .then(r => {
