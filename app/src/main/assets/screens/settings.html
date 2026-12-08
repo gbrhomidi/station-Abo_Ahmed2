@@ -2099,6 +2099,31 @@ tr:last-child td { border-bottom:0; }
         return value;
     }
 
+    function displayValueForLoad(key, value, exists) {
+        const defaults = {
+            DISPLAY_IDLE_TIMEOUT_SECONDS: '300',
+            DISPLAY_SLEEP_OVERLAY_OPACITY: '45',
+            DISPLAY_SESSION_TIMEOUT_SECONDS: '30',
+            DISPLAY_FONT_SCALE: '100',
+            DISPLAY_DARK_MODE_FROM: '20:00',
+            DISPLAY_DARK_MODE_TO: '07:00'
+        };
+        const stored = value == null ? '' : String(value);
+        return (!exists || !stored.trim()) && Object.prototype.hasOwnProperty.call(defaults, key)
+            ? defaults[key]
+            : stored;
+    }
+
+    function validateDisplayInteger(key, value, minimum, maximum) {
+        const raw = value == null ? '' : String(value).trim();
+        if (!/^\d+$/.test(raw)) throw new Error('قيمة ' + key + ' يجب أن تكون عدداً صحيحاً.');
+        const integer = Number(raw);
+        if (!Number.isSafeInteger(integer) || integer < minimum || integer > maximum) {
+            throw new Error('قيمة خارج النطاق المسموح: ' + key);
+        }
+        return String(integer);
+    }
+
     function bridgeCall(action, payload) {
         if (!bridge) {
             return Promise.reject(new Error('AndroidInterface غير متاح؛ افتح الشاشة داخل التطبيق.'));
@@ -3090,22 +3115,33 @@ tr:last-child td { border-bottom:0; }
             return row;
         }
 
-        // ---- bounded number: native numeric spinner plus direct typing ----
+        // ---- bounded number: text-backed numeric input is reliable in Android WebView ----
         if (type === 'bounded-number') {
             const input = document.createElement('input');
-            input.type = 'number'; input.inputMode = 'numeric';
+            input.type = 'text'; input.inputMode = 'numeric'; input.pattern = '[0-9]*';
+            input.className = 'form-input';
             input.id = 'setting-' + key; input.dataset.source = source; input.dataset.key = key;
-            input.min = String(ext.min); input.max = String(ext.max); input.step = '1';
             input.value = String(ext.defaultValue); input.setAttribute('aria-label', label);
+            input.setAttribute('aria-describedby', 'help-' + key);
+            input.addEventListener('input', () => {
+                input.value = input.value.replace(/[٠-٩۰-۹]/g, digit => {
+                    const code = digit.charCodeAt(0);
+                    return String(code >= 0x06F0 ? code - 0x06F0 : code - 0x0660);
+                });
+                if (key === 'DISPLAY_IDLE_TIMEOUT_SECONDS' || key === 'DISPLAY_LOCK_ON_IDLE') syncDisplayExclusivityUI();
+                if (key === 'DISPLAY_SLEEP_OVERLAY_OPACITY') applySleepPreviewOverlay();
+            });
             input.addEventListener('change', () => {
-                const n = Number(input.value);
-                if (!Number.isInteger(n)) { input.value = String(ext.defaultValue); return; }
+                const raw = input.value.trim();
+                if (!/^\d+$/.test(raw)) return;
+                const n = Number(raw);
+                if (!Number.isSafeInteger(n)) return;
                 input.value = String(Math.max(ext.min, Math.min(ext.max, n)));
                 if (key === 'DISPLAY_IDLE_TIMEOUT_SECONDS' || key === 'DISPLAY_LOCK_ON_IDLE') syncDisplayExclusivityUI();
                 if (key === 'DISPLAY_SLEEP_OVERLAY_OPACITY') applySleepPreviewOverlay();
             });
             row.appendChild(input);
-            if (help) { const note=document.createElement('small'); note.textContent=help; row.appendChild(note); }
+            if (help) { const note=document.createElement('small'); note.id='help-' + key; note.textContent=help; row.appendChild(note); }
             return row;
         }
 
@@ -3769,16 +3805,14 @@ tr:last-child td { border-bottom:0; }
             systemDefs.concat(displayDefs).forEach((def) => {
                 if (isSectionDef(def) || isPreviewDef(def)) return;
                 const [key] = def;
-                if (Object.prototype.hasOwnProperty.call(systemSettings, key)) {
-                    setSystemField(key, systemSettings[key]);
-                } else {
-                    const input = el('setting-' + key);
-                    const displayDefaults = {DISPLAY_IDLE_TIMEOUT_SECONDS:'300', DISPLAY_SLEEP_OVERLAY_OPACITY:'45', DISPLAY_SESSION_TIMEOUT_SECONDS:'30', DISPLAY_FONT_SCALE:'100', DISPLAY_DARK_MODE_FROM:'20:00', DISPLAY_DARK_MODE_TO:'07:00'};
-                    if (input) {
-                        if (input.type === 'checkbox') input.checked = false;
-                        else if (input.type !== 'hidden') input.value = displayDefaults[key] ?? '';
-                        if (input.type !== 'hidden') input.placeholder = 'غير محفوظ في قاعدة البيانات';
-                    }
+                const exists = Object.prototype.hasOwnProperty.call(systemSettings, key);
+                const input = el('setting-' + key);
+                if (exists) {
+                    setSystemField(key, displayValueForLoad(key, systemSettings[key], true));
+                } else if (input) {
+                    if (input.type === 'checkbox') input.checked = false;
+                    else if (input.type !== 'hidden') input.value = displayValueForLoad(key, '', false);
+                    if (input.type !== 'hidden') input.placeholder = 'غير محفوظ في قاعدة البيانات';
                 }
             });
 
@@ -3810,10 +3844,8 @@ tr:last-child td { border-bottom:0; }
     async function saveDisplaySettingsOnly() {
         const raw = collectDisplaySettings();
         const payload = enforceDisplayExclusivity({ ...raw });
-        for (const [key, min, max] of [['DISPLAY_IDLE_TIMEOUT_SECONDS',0,300], ['DISPLAY_SLEEP_OVERLAY_OPACITY',0,100], ['DISPLAY_SESSION_TIMEOUT_SECONDS',30,59]]) {
-            const value = Number(payload[key]);
-            if (!Number.isInteger(value) || value < min || value > max) throw new Error('قيمة خارج النطاق المسموح: ' + key);
-            payload[key] = String(value);
+        for (const [key, min, max] of [['DISPLAY_IDLE_TIMEOUT_SECONDS',0,300], ['DISPLAY_SLEEP_OVERLAY_OPACITY',0,100], ['DISPLAY_SESSION_TIMEOUT_SECONDS',30,59], ['DISPLAY_FONT_SCALE',80,150]]) {
+            payload[key] = validateDisplayInteger(key, payload[key], min, max);
         }
         const entries = Object.entries(payload);
         if (!entries.length) throw new Error('لا توجد إعدادات عرض قابلة للحفظ.');
@@ -4074,7 +4106,8 @@ tr:last-child td { border-bottom:0; }
             // Avoid showing raw SQLite/JSON diagnostics or stored setting values
             // in a long toast. Native code retains technical details in its log.
             const message = String(error && error.message || '');
-            const safeMessage = /افتح تبويباً|هذا التبويب|لا توجد إعدادات عرض|تعذر التحقق|لم يتم تأكيد حفظ إعداد التطبيق|فترة التنظيف/.test(message)
+            const safeDisplayValidation = /^(?:قيمة DISPLAY_[A-Z_]+ يجب أن تكون (?:عدداً صحيحاً|بين \d+ و\d+)\.?|قيمة خارج النطاق المسموح: DISPLAY_[A-Z_]+)$/.test(message);
+            const safeMessage = safeDisplayValidation || /افتح تبويباً|هذا التبويب|لا توجد إعدادات عرض|تعذر التحقق|لم يتم تأكيد حفظ إعداد التطبيق|فترة التنظيف/.test(message)
                 ? message
                 : 'تعذر حفظ الإعدادات والتحقق منها في SQLite. لم يتم تأكيد نجاح الحفظ؛ راجع السجل الفني ثم أعد المحاولة.';
             toast(safeMessage, 'bad');
