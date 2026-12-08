@@ -10029,9 +10029,11 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                    u.job_title, u.department,
                    u.role_id, r.role_code AS role, r.role_name AS role_name, r.role_name_ar AS role_name_ar,
                    u.station_id, u.branch_id, u.company_id,
+                   st.station_name, st.station_name_ar,
                    u.preferred_language, u.theme, u.status
             FROM users u
             LEFT JOIN roles r ON r.id = u.role_id
+            LEFT JOIN stations st ON st.id = u.station_id AND st.is_deleted = 0
             WHERE u.id = ? AND u.is_deleted = 0
             LIMIT 1
             """,
@@ -10055,6 +10057,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     put("role_name_ar", it.getString(it.getColumnIndexOrThrow("role_name_ar")))
                     put("role_id", it.getLong(it.getColumnIndexOrThrow("role_id")))
                     put("station_id", it.getLong(it.getColumnIndexOrThrow("station_id")))
+                    put("station_name", it.getString(it.getColumnIndexOrThrow("station_name")))
+                    put("station_name_ar", it.getString(it.getColumnIndexOrThrow("station_name_ar")))
                     put("branch_id", it.getLong(it.getColumnIndexOrThrow("branch_id")))
                     put("company_id", it.getLong(it.getColumnIndexOrThrow("company_id")))
                     put("language", it.getString(it.getColumnIndexOrThrow("preferred_language")))

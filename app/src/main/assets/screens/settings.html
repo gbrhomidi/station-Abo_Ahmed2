@@ -410,6 +410,13 @@ button:disabled { opacity:.55; cursor:not-allowed; }
 }
 
 .field.full { grid-column:1/-1; }
+#displayFields { grid-template-columns:repeat(6,minmax(0,1fr)); }
+#displayFields > .field:not(.section-header):not(.display-triple):not(.display-half) { grid-column:span 3; }
+#displayFields > .field.display-half { grid-column:span 3 !important; }
+#displayFields > .field.display-triple { grid-column:span 2 !important; }
+#displayFields > .field.display-wide { grid-column:1/-1 !important; }
+#displayFields > .sleep-preview-field,
+#displayFields > .lock-bg-preview-field { grid-column:1/-1 !important; }
 
 /* ====== رؤوس أقسام تبويب "العرض" ====== */
 .field.section-header {
@@ -1757,6 +1764,7 @@ tr:last-child td { border-bottom:0; }
 
 @media(max-width:430px) {
     .form-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+    #displayFields { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
     .field input,.field select,.field textarea { padding:8px 5px; font-size:.75rem; }
     .field label { font-size:.66rem; }
     .kpi { padding:11px 6px; }
@@ -2024,10 +2032,10 @@ tr:last-child td { border-bottom:0; }
     const displayDefs = [
         // ============ قسم 1: شاشة التوقف ============
         { section: 'شاشة التوقف', icon: 'fa-moon' },
-        ['DISPLAY_IDLE_TIMEOUT_SECONDS','مدة الخمول قبل شاشة التوقف (ثانية)','number','القيمة 0 تعطل شاشة التوقف؛ يوصى بـ 300 ثانية'],
+                ['DISPLAY_IDLE_TIMEOUT_SECONDS','مدة الخمول قبل شاشة التوقف (ثانية)','bounded-number','القيمة 0 تعطل شاشة التوقف؛ من 0 إلى 300 ثانية', {min:0,max:300,defaultValue:300}],
         ['DISPLAY_SLEEP_TEXT','النص المعروض أثناء شاشة التوقف','text','نص متحرك يظهر على شاشة التوقف'],
         ['DISPLAY_SLEEP_IMAGE','مسار صورة شاشة التوقف','file-picker','اضغط على الحقل أو زر المجلد لاختيار صورة من مدير ملفات الهاتف'],
-        ['DISPLAY_SLEEP_OVERLAY_OPACITY','شفافية الطبقة الداكنة (%)','number','لضبط شفافية الطبقة الداكنة فوق الصورة - بين 0 و 100؛ افتراضي 45'],
+        ['DISPLAY_SLEEP_OVERLAY_OPACITY','شفافية الطبقة الداكنة (%)','bounded-number','من 0 إلى 100؛ القيمة الافتراضية 45', {min:0,max:100,defaultValue:45}],
         { preview: 'sleep_image' },
         ['DISPLAY_SLEEP_FONT_SIZE','حجم خط النص (px)','slider','بين 12 و 72؛ افتح لوحة الضبط لاختيار الحجم', { min: 12, max: 72, step: 1, unit: 'px', icon: 'fa-text-height' }],
         ['DISPLAY_SLEEP_TEXT_COLOR','لون النص','color','اختر لون النص من لوحة الألوان أو اكتب HEX', { defaultColor: '#D4A86A' }],
@@ -2037,7 +2045,7 @@ tr:last-child td { border-bottom:0; }
         // ============ قسم 2: قفل الجلسة ============
         { section: 'قفل الجلسة', icon: 'fa-lock' },
         ['DISPLAY_LOCK_ON_IDLE','تفعيل قفل الجلسة عند الخمول','bool','عند التفعيل، تُقفل الجلسة بعد انتهاء المهلة وتُستدعى شاشة القفل'],
-        ['DISPLAY_SESSION_TIMEOUT_SECONDS','مدة الجلسة قبل القفل (30–59 ثانية)','number','عند التفعيل اختر قيمة صحيحة من 30 إلى 59 ثانية فقط'],
+        ['DISPLAY_SESSION_TIMEOUT_SECONDS','مدة الجلسة قبل القفل (30–59 ثانية)','bounded-number','عند التفعيل اختر قيمة صحيحة من 30 إلى 59 ثانية فقط', {min:30,max:59,defaultValue:30}],
         ['DISPLAY_SESSION_WARNING_ENABLED','التحذير قبل القفل','bool','اختياري؛ يظهر تلقائياً قبل القفل بخمس ثوانٍ'],
         ['DISPLAY_LOCK_MESSAGE','رسالة شاشة القفل','text','تظهر أعلى حقل كلمة المرور على شاشة القفل'],
         ['DISPLAY_LOCK_SHOW_USER','إظهار صورة واسم المستخدم','bool','يظهر على شاشة القفل'],
@@ -2048,10 +2056,10 @@ tr:last-child td { border-bottom:0; }
         // ============ قسم 3: المظهر والوصولية ============
         { section: 'المظهر والوصولية', icon: 'fa-palette' },
         ['DISPLAY_DARK_MODE_SCHEDULE_ENABLED','جدولة الوضع الليلي','bool','تبديل تلقائي بين الفاتح والمظلم حسب الوقت'],
-        ['DISPLAY_DARK_MODE_FROM','الوضع الليلي من','time','افتح منتقي الوقت لتحديد الساعة والدقيقة', { defaultTime: '20:00' }],
-        ['DISPLAY_DARK_MODE_TO','الوضع الليلي إلى','time','افتح منتقي الوقت لتحديد الساعة والدقيقة', { defaultTime: '07:00' }],
-        ['DISPLAY_FONT_SCALE','مقياس نص الواجهة (%)','number','بين 80 و 150؛ افتراضي 100'],
-        ['DISPLAY_REDUCE_MOTION','تقليل الحركة','bool','إيقاف حركات النص والانتقالات']
+        ['DISPLAY_REDUCE_MOTION','تقليل الحركة','bool','إيقاف حركات النص والانتقالات'],
+        ['DISPLAY_DARK_MODE_FROM','ليلي من','time','افتح منتقي الوقت لتحديد الساعة والدقيقة', { defaultTime: '20:00' }],
+        ['DISPLAY_DARK_MODE_TO','ليلي إلى','time','افتح منتقي الوقت لتحديد الساعة والدقيقة', { defaultTime: '07:00' }],
+        ['DISPLAY_FONT_SCALE','نص الواجهة(%)','number','بين 80 و 150؛ افتراضي 100']
     ];
 
     function el(id) {
@@ -2481,9 +2489,10 @@ tr:last-child td { border-bottom:0; }
         const presets = document.createElement('div');
         presets.className = 'color-presets';
         const PRESET_COLORS = [
-            '#D4A86A', '#F0C992', '#B78D55', '#E67E22',
-            '#2ECC71', '#3D8BC4', '#9B59B6', '#FF4757',
-            '#1E1C1A', '#FFFFFF', '#8E95A0', '#F5DFC0'
+            '#D4A86A', '#F0C992', '#B78D55', '#E67E22', '#FF9800', '#FFEB3B',
+            '#2ECC71', '#4CAF50', '#00BCD4', '#3D8BC4', '#2196F3', '#3F51B5',
+            '#9B59B6', '#9C27B0', '#FF4757', '#E91E63', '#1E1C1A', '#FFFFFF',
+            '#8E95A0', '#F5DFC0', '#795548', '#607D8B', '#CDDC39', '#000000'
         ];
 
         const syncColor = (value) => {
@@ -2811,6 +2820,9 @@ tr:last-child td { border-bottom:0; }
         const ext = extras || {};
         const row = document.createElement('div');
         row.className = 'field' + (type === 'bool' ? ' switch-field' : '');
+        if (['DISPLAY_SLEEP_FONT_SIZE','DISPLAY_SLEEP_TEXT_COLOR','DISPLAY_DARK_MODE_SCHEDULE_ENABLED','DISPLAY_REDUCE_MOTION'].includes(key)) row.classList.add('display-half');
+        if (['DISPLAY_DARK_MODE_FROM','DISPLAY_DARK_MODE_TO','DISPLAY_FONT_SCALE'].includes(key)) row.classList.add('display-triple');
+        if (key === 'DISPLAY_LOCK_BG_IMAGE') row.classList.add('display-wide');
         if (['autoRepairEnabled','batteryOptimizationEnabled','networkOptimizationEnabled','wakeLockEnabled','developerMode'].includes(key)) {
             row.classList.add('maintenance-advanced-field');
         }
@@ -2895,6 +2907,7 @@ tr:last-child td { border-bottom:0; }
         // ---- color (Popover) ----
         if (type === 'color') {
             const defaultColor = ext.defaultColor || '#D4A86A';
+            const displayColorPresets = ['#D4A86A','#FFFFFF','#F44336','#FF9800','#FFEB3B','#4CAF50','#00BCD4','#2196F3','#3F51B5','#9C27B0','#E91E63','#111111'];
 
             const hidden = document.createElement('input');
             hidden.type = 'hidden';
@@ -3077,6 +3090,25 @@ tr:last-child td { border-bottom:0; }
             return row;
         }
 
+        // ---- bounded number: native numeric spinner plus direct typing ----
+        if (type === 'bounded-number') {
+            const input = document.createElement('input');
+            input.type = 'number'; input.inputMode = 'numeric';
+            input.id = 'setting-' + key; input.dataset.source = source; input.dataset.key = key;
+            input.min = String(ext.min); input.max = String(ext.max); input.step = '1';
+            input.value = String(ext.defaultValue); input.setAttribute('aria-label', label);
+            input.addEventListener('change', () => {
+                const n = Number(input.value);
+                if (!Number.isInteger(n)) { input.value = String(ext.defaultValue); return; }
+                input.value = String(Math.max(ext.min, Math.min(ext.max, n)));
+                if (key === 'DISPLAY_IDLE_TIMEOUT_SECONDS' || key === 'DISPLAY_LOCK_ON_IDLE') syncDisplayExclusivityUI();
+                if (key === 'DISPLAY_SLEEP_OVERLAY_OPACITY') applySleepPreviewOverlay();
+            });
+            row.appendChild(input);
+            if (help) { const note=document.createElement('small'); note.textContent=help; row.appendChild(note); }
+            return row;
+        }
+
         // ---- select / text / number / password / array ----
         let input;
         if (type === 'select') {
@@ -3188,10 +3220,9 @@ tr:last-child td { border-bottom:0; }
             try {
                 const raw = bridge.getImageDataUrl(trimmed);
                 const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
-                if (result && result.success && typeof result.data === 'string' && /^data:image\//i.test(result.data)) {
-                    dataUrl = result.data;
-                }
-            } catch (_) {}
+                if (result && result.success && typeof result.data === 'string' && /^data:image\//i.test(result.data)) dataUrl = result.data;
+                else if (typeof raw === 'string' && /^data:image\//i.test(raw)) dataUrl = raw;
+            } catch (error) { console.warn('تعذر تحميل معاينة صورة شاشة التوقف', error); }
         }
 
         if (dataUrl) {
@@ -3213,7 +3244,7 @@ tr:last-child td { border-bottom:0; }
         const overlay = el('sleepPreviewOverlay');
         if (!overlay) return;
         const input = el('setting-DISPLAY_SLEEP_OVERLAY_OPACITY');
-        const opacity = Math.max(0, Math.min(100, parseInt(input?.value || '45', 10) || 45));
+        const opacity = Math.max(0, Math.min(100, (Number.isFinite(Number(input?.value)) ? Number(input.value) : 45)));
         overlay.style.background = 'rgba(0,0,0,' + (opacity / 100).toFixed(2) + ')';
     }
 
@@ -3317,10 +3348,9 @@ tr:last-child td { border-bottom:0; }
             try {
                 const raw = bridge.getImageDataUrl(trimmed);
                 const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
-                if (result && result.success && typeof result.data === 'string' && /^data:image\//i.test(result.data)) {
-                    dataUrl = result.data;
-                }
-            } catch (_) {}
+                if (result && result.success && typeof result.data === 'string' && /^data:image\//i.test(result.data)) dataUrl = result.data;
+                else if (typeof raw === 'string' && /^data:image\//i.test(raw)) dataUrl = raw;
+            } catch (error) { console.warn('تعذر تحميل معاينة صورة شاشة التوقف', error); }
         }
 
         if (dataUrl) {
@@ -3371,7 +3401,7 @@ tr:last-child td { border-bottom:0; }
         const input = el('setting-' + key);
         if (input) input.value = uri || '';
 
-        if (kind === 'sleep_image') loadSleepImagePreview(uri || '');
+        if (kind === 'sleep_image') { loadSleepImagePreview(uri || ''); requestAnimationFrame(() => loadSleepImagePreview(uri || '')); }
         else loadLockBgPreview(uri || '');
 
         const wrap = input?.closest('.file-picker-wrap');
@@ -3743,9 +3773,10 @@ tr:last-child td { border-bottom:0; }
                     setSystemField(key, systemSettings[key]);
                 } else {
                     const input = el('setting-' + key);
+                    const displayDefaults = {DISPLAY_IDLE_TIMEOUT_SECONDS:'300', DISPLAY_SLEEP_OVERLAY_OPACITY:'45', DISPLAY_SESSION_TIMEOUT_SECONDS:'30', DISPLAY_FONT_SCALE:'100', DISPLAY_DARK_MODE_FROM:'20:00', DISPLAY_DARK_MODE_TO:'07:00'};
                     if (input) {
                         if (input.type === 'checkbox') input.checked = false;
-                        else if (input.type !== 'hidden') input.value = '';
+                        else if (input.type !== 'hidden') input.value = displayDefaults[key] ?? '';
                         if (input.type !== 'hidden') input.placeholder = 'غير محفوظ في قاعدة البيانات';
                     }
                 }
@@ -3779,6 +3810,11 @@ tr:last-child td { border-bottom:0; }
     async function saveDisplaySettingsOnly() {
         const raw = collectDisplaySettings();
         const payload = enforceDisplayExclusivity({ ...raw });
+        for (const [key, min, max] of [['DISPLAY_IDLE_TIMEOUT_SECONDS',0,300], ['DISPLAY_SLEEP_OVERLAY_OPACITY',0,100], ['DISPLAY_SESSION_TIMEOUT_SECONDS',30,59]]) {
+            const value = Number(payload[key]);
+            if (!Number.isInteger(value) || value < min || value > max) throw new Error('قيمة خارج النطاق المسموح: ' + key);
+            payload[key] = String(value);
+        }
         const entries = Object.entries(payload);
         if (!entries.length) throw new Error('لا توجد إعدادات عرض قابلة للحفظ.');
 
@@ -5091,5 +5127,6 @@ tr:last-child td { border-bottom:0; }
 <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
 
     <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+<script src="../display-schedule.js"></script>
 </body>
 </html>

@@ -7430,6 +7430,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 }
                 if (values.isEmpty()) throw IllegalArgumentException("لا توجد إعدادات عرض قابلة للحفظ")
 
+                fun validateIntegerRange(key: String, minimum: Int, maximum: Int) {
+                    values[key]?.trim()?.toIntOrNull()?.let { value ->
+                        if (value !in minimum..maximum) {
+                            throw IllegalArgumentException("قيمة $key يجب أن تكون بين $minimum و$maximum")
+                        }
+                    } ?: if (values.containsKey(key)) {
+                        throw IllegalArgumentException("قيمة $key يجب أن تكون عدداً صحيحاً")
+                    } else Unit
+                }
+                validateIntegerRange("DISPLAY_IDLE_TIMEOUT_SECONDS", 0, 300)
+                validateIntegerRange("DISPLAY_SLEEP_OVERLAY_OPACITY", 0, 100)
+                validateIntegerRange("DISPLAY_SESSION_TIMEOUT_SECONDS", 30, 59)
+                validateIntegerRange("DISPLAY_FONT_SCALE", 80, 150)
+
                 // Defense in depth: enforce mutual exclusivity server-side.
                 val lockOn = values["DISPLAY_LOCK_ON_IDLE"]?.trim() == "1"
                 if (values.containsKey("DISPLAY_SESSION_TIMEOUT_SECONDS")) {
@@ -7446,13 +7460,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 }
                 values["DISPLAY_LOCK_ON_IDLE"] = if (lockOn) "1" else "0"
 
-                values.forEach { (key, value) -> db.setSystemSetting(key, value) }
-                val persisted = db.getAllSystemSettingsMap()
                 val verified = JSONObject()
-                values.forEach { (key, expected) ->
-                    val actual = persisted[key]
-                    if (actual != expected) throw IllegalStateException("فشل التحقق من $key؛ المطلوب=$expected؛ المقروء=$actual")
-                    verified.put(key, actual)
+                val sqlite = db.writableDatabase
+                sqlite.beginTransaction()
+                try {
+                    values.forEach { (key, value) -> db.setSystemSetting(key, value) }
+                    val persisted = db.getAllSystemSettingsMap()
+                    values.forEach { (key, expected) ->
+                        val actual = persisted[key]
+                        if (actual != expected) throw IllegalStateException("فشل التحقق من $key؛ المطلوب=$expected؛ المقروء=$actual")
+                        verified.put(key, actual)
+                    }
+                    sqlite.setTransactionSuccessful()
+                } finally {
+                    sqlite.endTransaction()
                 }
                 JSONObject().apply {
                     put("success", true)

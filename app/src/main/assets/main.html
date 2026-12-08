@@ -1955,7 +1955,7 @@
                 <div class="logo-box">
                     <div class="logo-icon"><i class="fas fa-gas-pump"></i></div>
                     <div class="logo-text">
-                        <b>محطة أبو أحمد</b>
+                        <b id="stationDisplayName">—</b>
                         <span>نظام إدارة الديزل المتكامل</span>
                     </div>
                 </div>
@@ -2045,7 +2045,7 @@
 
     <!-- ============ شاشة السبات ============ -->
     <div class="sleep-overlay" id="sleepOverlay" onclick="exitSleepMode(event)" ontouchstart="exitSleepMode(event)">
-        <div class="sleep-text" id="sleepText">⛽ محطة ابو احمد</div>
+        <div class="sleep-text" id="sleepText">⛽ —</div>
     </div>
 
     <!-- ================================================================ -->
@@ -2338,7 +2338,8 @@
             const imagePath = String(displaySettings.DISPLAY_SLEEP_IMAGE || '').trim();
             if (!imagePath) return;
 
-            const opacity = Math.max(0, Math.min(100, parseInt(displaySettings.DISPLAY_SLEEP_OVERLAY_OPACITY, 10) || 45));
+            const parsedOpacity = Number.parseInt(displaySettings.DISPLAY_SLEEP_OVERLAY_OPACITY, 10);
+            const opacity = Math.max(0, Math.min(100, Number.isFinite(parsedOpacity) ? parsedOpacity : 45));
             const alpha = (opacity / 100).toFixed(2);
 
             const applyImage = (dataUrl) => {
@@ -2887,6 +2888,12 @@
                     user.username ||
                     '—';
             }
+
+            const stationName = String(user.station_name_ar || user.station_name || '').trim();
+            const stationHeading = document.getElementById('stationDisplayName');
+            if (stationHeading) stationHeading.textContent = stationName || 'المحطة';
+            const sleepName = document.getElementById('sleepText');
+            if (sleepName && !String(displaySettings.DISPLAY_SLEEP_TEXT || '').trim()) sleepName.textContent = '⛽ ' + (stationName || 'المحطة');
 
             const roleEl = document.getElementById('userDisplayRole');
             if (roleEl) {
@@ -4698,5 +4705,6 @@
     <script src="file:///android_asset/assets-local/js/modal-interaction.js"></script>
 
     <script src="file:///android_asset/assets-local/js/export-runtime.js"></script>
+<script src="display-schedule.js"></script>
 </body>
 </html>
