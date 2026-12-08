@@ -2749,11 +2749,16 @@
                     });
 
                     if (result.success) {
-                        showNotification('تم تحديث كلمة المرور بنجاح!', 'success');
+                        showNotification('تم تحديث كلمة المرور بنجاح. أدخل اسم المستخدم وكلمة المرور الجديدة لتسجيل الدخول.', 'success');
                         closeModal(resetPasswordModal);
-                        passwordInput.value = newPassword;
+                        // Never auto-fill or auto-submit credentials after recovery.
+                        passwordInput.value = '';
+                        confirmPasswordInput.value = '';
+                        resetTokenInput.value = '';
+                        currentResetToken = '';
+                        loginForm.reset();
                         document.getElementById('successMessage').textContent =
-                            'تم تحديث كلمة المرور! يمكنك تسجيل الدخول الآن.';
+                            'تم تحديث كلمة المرور! أدخل اسم المستخدم وكلمة المرور الجديدة لتسجيل الدخول.';
                         document.getElementById('successMessage').classList.add('show');
 
                         logToAndroid('PASSWORD_RESET_SUCCESS', 'تم إعادة تعيين كلمة المرور');
@@ -2818,6 +2823,7 @@
                     debugInfo("LOGIN_RESULT", { success: result.success, duration: loginDuration + 'ms', result: result });
 
                     if (result.success) {
+                        forgotPasswordLink.classList.remove('show');
                         const remember = rememberCheckbox.checked;
                         await saveRememberMeCredentials(username, password, remember);
 
@@ -2843,6 +2849,8 @@
                         return;
                     } else if (isAuthenticationRejected(result)) {
                         incrementLoginAttempt(username);
+                        // Reveal recovery only after a rejected credential attempt.
+                        forgotPasswordLink.classList.add('show');
                         showError(result.error || 'اسم المستخدم أو كلمة المرور غير صحيحة', 'usernameError');
                         showNotification(result.error || 'فشل تسجيل الدخول', 'error');
                         shakeForm();
