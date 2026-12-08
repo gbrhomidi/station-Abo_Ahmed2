@@ -3970,7 +3970,9 @@
                 const dueSoon = mainDueReminderRows.filter(r =>
                     Number(r.total_outstanding) > 0 && Number(r.days_remaining) >= 0 &&
                     Number(r.days_remaining) <= 10 &&
-                    !['dismissed','viewed','queued','sent','deferred'].includes(r.interaction_action)
+                    (!['dismissed','viewed','queued','sent'].includes(r.interaction_action) &&
+                     (r.interaction_action !== 'deferred' || !Number(r.interaction_next_notify_at) ||
+                      Number(r.interaction_next_notify_at) <= Date.now()))
                 );
                 const b=document.getElementById('mainDueReminderBubble');
                 if(b){
@@ -4019,15 +4021,7 @@
             const buttons=document.querySelectorAll('#mainDueReminderOverlay .due-reminder-actions button');
             buttons.forEach(button=>button.disabled=true);
             try {
-                // "إلغاء" يوقف SMS الآلي واليدوي ويُبقي التذكير كإشعار محلي فقط.
-                const modes={auto:'0',manual:'0',local:'1'};
-                for(const [mode,value] of Object.entries(modes)){
-                    const key={auto:'debt_due_auto_sms_enabled',manual:'debt_due_manual_sms_enabled',local:'debt_due_local_notification_enabled'}[mode];
-                    const saved=await apiCall('setSetting',{key,value});
-                    if(!saved.success)throw new Error(saved.error||saved.message||'تعذر تحويل التذكير إلى إشعار محلي');
-                    const checked=await apiCall('getSetting',{key});
-                    if(!checked.success||String(checked.value??'0')!==value)throw new Error('تعذر التحقق من إعداد الإشعار المحلي');
-                }
+                // إلغاء هذا التنبيه لا يغيّر تفضيلات الإرسال العامة؛ يسجل إخفاء الحدث الحالي فقط.
                 await persistMainDueReminderDecision('dismissed','local');
                 mainDueReminderDeferred=false;
                 const bubble=document.getElementById('mainDueReminderBubble');

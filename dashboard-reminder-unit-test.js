@@ -129,20 +129,24 @@ test('successful defer persists locally, closes the modal, and keeps the reminde
   assert.equal(window.document.getElementById('mainDueReminderBubble').style.display, 'flex');
 });
 
-test('cancel disables SMS, saves the local-only reminder state, dismisses, and closes', async () => {
+test('cancel dismisses only the current reminder and preserves independent delivery preferences', async () => {
   const { window, apiCalls } = createHarness();
   window.__setMainDueReminderRows([dueRow()]);
-  const settings = new Map();
+  const settings = new Map([
+    ['debt_due_auto_sms_enabled', '1'],
+    ['debt_due_manual_sms_enabled', '1'],
+    ['debt_due_local_notification_enabled', '0']
+  ]);
   window.__apiHandler = async (method, payload) => {
-    if (method === 'setSetting') { settings.set(payload.key, payload.value); return { success: true }; }
     if (method === 'getSetting') return { success: true, value: settings.get(payload.key) || '0' };
     if (method === 'getDueSoonDebtRemindersTyped') return { success: true, data: [] };
     return { success: true, data: [] };
   };
   await window.cancelMainDueReminderNotice();
-  assert.equal(settings.get('debt_due_auto_sms_enabled'), '0');
-  assert.equal(settings.get('debt_due_manual_sms_enabled'), '0');
-  assert.equal(settings.get('debt_due_local_notification_enabled'), '1');
+  assert.equal(settings.get('debt_due_auto_sms_enabled'), '1');
+  assert.equal(settings.get('debt_due_manual_sms_enabled'), '1');
+  assert.equal(settings.get('debt_due_local_notification_enabled'), '0');
+  assert.equal(apiCalls.some(call => call.method === 'setSetting'), false);
   const interaction = apiCalls.find(call => call.method === 'updateDebtReminderInteractionTyped');
   assert.equal(interaction.payload.action, 'dismissed');
   assert.equal(interaction.payload.mode, 'local');
@@ -216,6 +220,24 @@ test('main notification circles keep their three-second wave and responsive-moti
 test('dashboard reminder bridge allowlist exposes the SQLite interaction and SMS confirmation methods', () => {
   assert.match(html, /updateDebtReminderInteractionTyped:\s*\(\)\s*=>\s*androidInterface\.updateDebtReminderInteractionTyped\(JSON\.stringify\(safeParams\)\)/);
   assert.match(html, /consumeSuccessfulDebtReminderSmsTyped:\s*\(\)\s*=>\s*androidInterface\.consumeSuccessfulDebtReminderSmsTyped\(JSON\.stringify\(safeParams\)\)/);
+});
+
+test('deferred reminders become eligible again after the persisted one-hour retry time', async () => {
+  const { window, apiCalls } = createHarness();
+  const row = dueRow({ interaction_action: 'deferred', interaction_next_notify_at: Date.now() - 1 });
+  window.__setMainDueReminderRows([row]);
+  window.__apiHandler = async method => {
+    if (method === 'getDueSoonDebtRemindersTyped') return { success: true, data: [row] };
+    return { success: true, value: '1', data: [] };
+  };
+  await window.refreshMainDueReminders();
+  assert.equal(window.document.getElementById('mainDueReminderBubble').style.display, 'flex');
+});
+
+test('dashboard manual send bridge enforces the manual preference and master SMS switch server-side', () => {
+  const source = fs.readFileSync(path.join(__dirname, 'app/src/main/java/com/aistudio/dieselstationsms/kxmpzq/MainActivity.kt'), 'utf8');
+  assert.match(source, /if \(db\.getSetting\("sms_send_enabled"\) != "1"\)[\s\S]{0,180}إرسال SMS معطل من إعدادات النظام/);
+  assert.match(source, /if \(!autoOneDay && db\.getSetting\("debt_due_manual_sms_enabled"\) != "1"\)[\s\S]{0,220}فعّل إرسال SMS يدوياً/);
 });
 
 test('dashboard reminder dialog has a distinct acknowledge action and manual-send guard', () => {

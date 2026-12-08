@@ -15288,7 +15288,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (!row.optBoolean("eligible", false)) {
                 return JSONObject().put("queued", false).put("reason", "recent_reminder_exists")
             }
-            if (db.getSetting("sms_send_enabled") == "0") {
+            if (db.getSetting("sms_send_enabled") != "1") {
                 return JSONObject().put("queued", false).put("reason", "sms_disabled")
             }
             val candidate = row.optLong("transaction_id", 0L)
@@ -15378,6 +15378,15 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 val obj = JSONObject(jsonData.ifBlank { "{}" })
                 val stationId = requireCurrentStationId(db, activity.currentUserId)
                 val autoOneDay = obj.optBoolean("automatic_one_day", false)
+                if (db.getSetting("sms_send_enabled") != "1") {
+                    return errorResponse("إرسال SMS معطل من إعدادات النظام")
+                }
+                if (autoOneDay && db.getSetting("debt_due_auto_sms_enabled") != "1") {
+                    return errorResponse("الإرسال الآلي لتذكيرات الديون غير مفعّل")
+                }
+                if (!autoOneDay && db.getSetting("debt_due_manual_sms_enabled") != "1") {
+                    return errorResponse("فعّل إرسال SMS يدوياً من إعدادات تذكيرات الديون أولاً")
+                }
                 val requested = mutableSetOf<Long>()
                 obj.optJSONArray("customer_party_ids")?.let { arr ->
                     for (i in 0 until arr.length()) requested += arr.optLong(i, 0L)
