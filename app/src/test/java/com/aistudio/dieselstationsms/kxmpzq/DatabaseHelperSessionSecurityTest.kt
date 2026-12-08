@@ -140,11 +140,13 @@ class DatabaseHelperSessionSecurityTest {
             "SELECT id FROM roles WHERE role_code='STATION_MANAGER' AND is_active=1 AND is_deleted=0 LIMIT 1",
             null
         ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getLong(0) }
-        val hrReadId = db.rawQuery(
-            "SELECT id FROM permissions WHERE permission_code='hr.read' AND is_active=1 AND is_deleted=0 LIMIT 1",
+        // Use a permission guaranteed by the canonical bootstrap seed. The HR
+        // permission catalog is version-dependent and is not present in every fresh schema.
+        val usersReadId = db.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code='users.read' AND is_active=1 AND is_deleted=0 LIMIT 1",
             null
-        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getLong(0) }
-        db.delete("role_permissions", "role_id=? AND permission_id=?", arrayOf(managerRoleId.toString(), hrReadId.toString()))
+        ).use { cursor -> assertTrue("canonical users.read permission must be seeded", cursor.moveToFirst()); cursor.getLong(0) }
+        db.delete("role_permissions", "role_id=? AND permission_id=?", arrayOf(managerRoleId.toString(), usersReadId.toString()))
         val managerId = db.insertOrThrow("users", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString())
             put("username", "station-manager-policy")
@@ -155,7 +157,7 @@ class DatabaseHelperSessionSecurityTest {
             put("status", "active")
             put("is_deleted", 0)
         })
-        assertTrue(helper.hasPermission(managerId, "hr.read"))
+        assertTrue(helper.hasPermission(managerId, "users.read"))
         assertTrue(helper.hasPermission(managerId, "vehicles.read"))
         assertTrue(helper.hasPermission(managerId, "accounting.read"))
     }
