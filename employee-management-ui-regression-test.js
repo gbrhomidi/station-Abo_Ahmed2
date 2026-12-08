@@ -32,6 +32,11 @@ const database=fs.readFileSync('app/src/main/java/com/aistudio/dieselstationsms/
 assert.doesNotMatch(html,/<section class=\"performance-panel\"/,'performance panel must not remain below employee list');
 assert.match(html,/getEmployeePerformance/,'saved evaluations must load from SQLite');
 assert.match(html,/performanceRecords/,'evaluation rows must be stored in screen state');
+assert.match(html,/id="performanceDistribution"/,'performance panel must show the rating distribution');
+assert.match(html,/const scored=records\.map\(x=>\(\{\.\.\.x,score:Number\(x\.review\.score\)\}\)\)/,'only numeric review scores are included in mean and distribution');
+assert.match(html,/const avg=count\?scored\.reduce\(\(sum,x\)=>sum\+x\.score,0\)\/count:0/,'average is calculated across valid scores in the selected month');
+assert.match(html,/bandCount\/count\*100/,'distribution percentages use the selected-month valid review count');
+for(const band of ['score=>score>=4','score=>score>=3&&score<4','score=>score>=1&&score<3'])assert.ok(html.includes(band),'rating band exists: '+band);
 assert.match(html,/performanceManagerModal/,'performance manager must use a modal');
 assert.match(html,/performanceEmployeeSelect/,'new performance review must select a real employee');
 assert.match(html,/performanceEmployeeSelect'\)\?\.value/,'empty employee selection must not dereference a missing selector');
