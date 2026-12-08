@@ -16805,7 +16805,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                                AND COALESCE(privileged_user.is_deleted, 0) = 0
                                AND privileged_role.is_active = 1
                                AND privileged_role.is_deleted = 0
-                               AND upper(privileged_role.role_code) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
+                               AND upper(trim(privileged_role.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
                          )
                          OR EXISTS (
                              SELECT 1 FROM role_permissions rp
