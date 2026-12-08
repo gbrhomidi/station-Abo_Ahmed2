@@ -29,7 +29,14 @@ class EmployeeAccountingStatementRobolectricTest {
         helper = DatabaseHelper.getInstance(context)
         db = helper.writableDatabase
         db.setForeignKeyConstraintsEnabled(false)
-        employeeId = helper.addEmployee(JSONObject().put("full_name","Statement Employee").put("full_name_ar","موظف كشف"),1,1L)
+        employeeId = helper.addEmployee(
+            JSONObject()
+                .put("employee_code", "EMP-STATEMENT-${UUID.randomUUID()}")
+                .put("full_name", "Statement Employee")
+                .put("full_name_ar", "موظف كشف"),
+            1,
+            1L
+        )
     }
 
     @After fun tearDown() {
