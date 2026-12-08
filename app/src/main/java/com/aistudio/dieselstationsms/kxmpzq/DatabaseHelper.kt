@@ -16784,6 +16784,16 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                      AND p.is_active = 1 AND p.is_deleted = 0
                      AND (
                          EXISTS (
+                             SELECT 1 FROM users privileged_user
+                             JOIN roles privileged_role ON privileged_role.id = privileged_user.role_id
+                             WHERE privileged_user.id = ?
+                               AND COALESCE(privileged_user.status, 'active') = 'active'
+                               AND COALESCE(privileged_user.is_deleted, 0) = 0
+                               AND privileged_role.is_active = 1
+                               AND privileged_role.is_deleted = 0
+                               AND upper(privileged_role.role_code) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
+                         )
+                         OR EXISTS (
                              SELECT 1 FROM role_permissions rp
                              JOIN users u ON u.role_id = rp.role_id
                              WHERE u.id = ? AND rp.permission_id = p.id AND rp.is_deleted = 0
@@ -16803,7 +16813,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                          )
                      )
                    LIMIT 1""",
-                arrayOf(code, userId.toString(), userId.toString())
+                arrayOf(code, userId.toString(), userId.toString(), userId.toString())
             ).use { it.moveToFirst() }
         } finally { dbLock.unlock() }
     }

@@ -134,3 +134,29 @@ class DatabaseHelperSessionSecurityTest {
         assertNull(helper.getSessionOwnerUserId(id))
     }
 }
+
+    @Test fun stationManagerRoleRetainsSystemPermissionsEvenWhenLegacyRoleGrantIsMissing() {
+        val db = helper.writableDatabase
+        val managerRoleId = db.rawQuery(
+            "SELECT id FROM roles WHERE role_code='STATION_MANAGER' AND is_active=1 AND is_deleted=0 LIMIT 1",
+            null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getLong(0) }
+        val hrReadId = db.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code='hr.read' AND is_active=1 AND is_deleted=0 LIMIT 1",
+            null
+        ).use { cursor -> assertTrue(cursor.moveToFirst()); cursor.getLong(0) }
+        db.delete("role_permissions", "role_id=? AND permission_id=?", arrayOf(managerRoleId.toString(), hrReadId.toString()))
+        val managerId = db.insertOrThrow("users", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("username", "station-manager-policy")
+            put("password_hash", "test-hash")
+            put("password_salt", "test-salt")
+            put("full_name", "Station Manager")
+            put("role_id", managerRoleId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        assertTrue(helper.hasPermission(managerId, "hr.read"))
+        assertTrue(helper.hasPermission(managerId, "vehicles.read"))
+        assertTrue(helper.hasPermission(managerId, "accounting.read"))
+    }

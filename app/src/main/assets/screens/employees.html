@@ -154,13 +154,29 @@ button{
 .header-actions{
     display:flex!important;
     align-items:center;
+    justify-content:flex-start!important;
+    flex-direction:row!important;
+    direction:ltr!important;
     gap:7px;
     flex-shrink:0;
     position:absolute!important;
     left:10px!important;
     right:auto!important;
     top:12px!important;
+    width:max-content!important;
+    max-width:calc(100% - 20px)!important;
     z-index:2;
+}
+body.ui-rehab .topbar .topbar-row > .header-actions{
+    width:max-content!important;
+    justify-content:flex-start!important;
+    flex-direction:row!important;
+    direction:ltr!important;
+}
+body.ui-rehab .topbar .topbar-row > .header-actions > .icon-btn{
+    flex:0 0 44px!important;
+    width:44px!important;
+    min-width:44px!important;
 }
 
 .icon-btn{
@@ -815,25 +831,6 @@ button{
     animation:spin 1s linear infinite;
 }
 
-.offline{
-    position:fixed;
-    top:0;
-    left:0;
-    right:0;
-    z-index:2500;
-    background:var(--warning);
-    color:#111;
-    padding:8px;
-    font-size:.76rem;
-    font-weight:900;
-    transform:translateY(-110%);
-    transition:.3s;
-}
-
-.offline.show{
-    transform:translateY(0);
-}
-
 .toast{
     position:fixed;
     left:50%;
@@ -1070,9 +1067,7 @@ button{
   }
 }
 </style>    <script src="file:///android_asset/assets-local/js/navigation-runtime.js"></script>
-</head><body class="ui-rehab"><div class="offline" id="offline">
-    اتصال Android Bridge غير متاح — لا توجد بيانات بديلة.
-</div><div class="loading" id="loading">
+</head><body class="ui-rehab"><div class="loading" id="loading">
     <div class="spinner"></div>
 </div><!-- =========================================================
      HEADER
@@ -2972,15 +2967,10 @@ DATABASE RELOAD
 async function reload(){
 
 if(!bridge){
-
-    $('offline')
-        .classList
-        .add('show');
-
     state.rows = [];
-
+    state.drivers = [];
+    state.performanceRecords = [];
     apply();
-
     return;
 }
 
@@ -3013,7 +3003,6 @@ try{
         return true;
     }).map(driver => ({...driver,id:driver.id,employee_code:driver.driver_code||('DRV-'+driver.id),department:'النقل واللوجستيات',job_title:driver.job_title||'سائق',employment_type:'full_time',total_salary:driver.salary||0,status:driver.status||'active',__driverRecord:true,__driverId:driver.id}));
     state.rows = state.rows.concat(driverEmployees);
-    $('offline').classList.remove('show');
     apply();
     // Refresh employee selectors only after both native SQLite datasets have loaded.
     // The initial modal timer can run before the asynchronous bridge requests finish.
@@ -3025,10 +3014,6 @@ try{
     state.rows = [];
 
     apply();
-
-    $('offline')
-        .classList
-        .add('show');
 
     toast(
         e.message,
@@ -3653,31 +3638,7 @@ event => {
 
 );
 
-/* اتصال الشبكة */
-window.addEventListener(
-'offline',
-() =>
-$('offline')
-.classList
-.add('show')
-);
-
-window.addEventListener(
-'online',
-() => {
-
-    $('offline')
-        .classList
-        .remove('show');
-
-    toast(
-        'تمت استعادة الاتصال'
-    );
-
-    reload();
-}
-
-);
+/* Network availability does not control access to local SQLite data. */
 
 /* =========================================================
 PULL TO REFRESH
