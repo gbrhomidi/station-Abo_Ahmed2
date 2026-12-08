@@ -74,8 +74,8 @@ assert.match(kotlin,/db\.saveEmployeePerformance\(payload, actorId, stationId\)/
 assert.match(html,/generateDriverReport/,'reports query the station-scoped driver report endpoint');
 assert.match(html,/employee-table-wrap/,'employee table receives a full-width mobile layout');
 
-assert.match(html,/body\\.ui-rehab \\.topbar \\.topbar-row > \\.header-actions/,'shared ui-rehab toolbar rules must not stretch or reverse header controls');
-assert.match(html,/width:max-content!important/,'header controls must occupy only their intrinsic width at physical left');
-assert.doesNotMatch(html,/id="offline"/,'employees screen must not render a misleading Android Bridge/offline banner');
-assert.doesNotMatch(html,/\\$\\('offline'\\)/,'employees screen must not toggle the removed offline banner');
-assert.match(database,/upper\\(privileged_role\\.role_code\\) IN \\('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER'\\)/,'station manager role must retain system permission policy');
+assert.ok(html.includes('body.ui-rehab .topbar .topbar-row > .header-actions'),'shared ui-rehab toolbar rules must not stretch or reverse header controls');
+assert.ok(html.includes('width:max-content!important'),'header controls must occupy only their intrinsic width at physical left');
+assert.ok(!html.includes('id="offline"'),'employees screen must not render a misleading Android Bridge/offline banner');
+assert.ok(!html.includes("$('offline')"),'employees screen must not toggle the removed offline banner');
+assert.ok(database.includes("upper(privileged_role.role_code) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')"),'station manager role must retain system permission policy');
