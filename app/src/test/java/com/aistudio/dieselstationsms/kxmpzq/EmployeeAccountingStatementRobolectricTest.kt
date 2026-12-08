@@ -163,4 +163,67 @@ class EmployeeAccountingStatementRobolectricTest {
         val reversalRow = report.getJSONArray("entries").getJSONObject(0)
         assertTrue(reversalRow.getJSONArray("employee_lines").getJSONObject(0).getBoolean("is_legacy_reversal_employee_line"))
     }
+
+    @Test fun driverPerformanceRoundTripsAndDriverReportStayWithinStation() {
+        fun insertDriver(code: String, stationId: Int): Long =
+            db.insertOrThrow("drivers", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("driver_code", code)
+                put("station_id", stationId)
+                put("full_name", "Driver $code")
+                put("full_name_ar", "السائق $code")
+                put("status", "active")
+                put("is_deleted", 0)
+                put("updated_at", System.currentTimeMillis())
+            })
+
+        val localDriverId = insertDriver("EMP-DRV-LOCAL", 1)
+        val foreignDriverId = insertDriver("EMP-DRV-FOREIGN", 2)
+        helper.saveEmployeePerformance(
+            JSONObject()
+                .put("subject_type", "driver")
+                .put("driver_id", localDriverId)
+                .put("review_month", "2026-12")
+                .put("score", 4.75)
+                .put("status", "draft"),
+            1L,
+            1
+        )
+        try {
+            helper.saveEmployeePerformance(
+                JSONObject()
+                    .put("subject_type", "driver")
+                    .put("driver_id", foreignDriverId)
+                    .put("review_month", "2026-12")
+                    .put("score", 2.0),
+                1L,
+                1
+            )
+            throw AssertionError("Cross-station driver performance write must be rejected")
+        } catch (expected: IllegalArgumentException) {
+            assertTrue(expected.message.orEmpty().contains("السائق خارج نطاق المحطة"))
+        }
+
+        val reviews = helper.getEmployeePerformance(
+            employeeId = 0L,
+            month = "2026-12",
+            stationScopeId = 1,
+            includeEmployees = false,
+            includeDrivers = true
+        )
+        assertEquals(1, reviews.length())
+        assertEquals("driver", reviews.getJSONObject(0).getString("subject_type"))
+        assertEquals(localDriverId, reviews.getJSONObject(0).getLong("subject_id"))
+        assertEquals(4.75, reviews.getJSONObject(0).getDouble("score"), 0.000001)
+
+        val report = helper.getOperationalReport(
+            "drivers",
+            JSONObject().put("station_id", 1).put("limit", 100).put("offset", 0)
+        )
+        val reportIds = (0 until report.getJSONArray("rows").length())
+            .map { report.getJSONArray("rows").getJSONObject(it).getLong("id") }
+        assertTrue(reportIds.contains(localDriverId))
+        assertTrue(!reportIds.contains(foreignDriverId))
+    }
+
 }
