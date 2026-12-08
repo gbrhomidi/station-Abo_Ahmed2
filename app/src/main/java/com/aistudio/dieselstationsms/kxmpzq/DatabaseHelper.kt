@@ -16746,27 +16746,37 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     }
 
     fun getUserPermissions(userId: Long): JSONArray {
+        require(userId > 0L) { "معرف المستخدم غير صالح" }
         dbLock.lock()
         return try {
             val db = readableDatabase
             db.rawQuery(
                 """SELECT p.id AS permission_id, p.permission_code, p.permission_name, p.permission_name_ar,
-                          p.module, p.action, 'role' AS source, NULL AS user_permission_id,
-                          rp.can_create, rp.can_read, rp.can_update, rp.can_delete, rp.can_export, rp.can_print, rp.can_approve
+                          p.module, p.action,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
+                               THEN 'role' WHEN up.id IS NOT NULL THEN 'direct' ELSE 'role' END AS source,
+                          up.id AS user_permission_id,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_create, 0) END AS can_create,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE MAX(COALESCE(rp.can_read, 0), COALESCE(up.is_granted, 0)) END AS can_read,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_update, 0) END AS can_update,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_delete, 0) END AS can_delete,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_export, 0) END AS can_export,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_print, 0) END AS can_print,
+                          CASE WHEN upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER') THEN 1 ELSE COALESCE(rp.can_approve, 0) END AS can_approve
                    FROM permissions p
-                   JOIN role_permissions rp ON p.id = rp.permission_id
-                   JOIN users u ON u.role_id = rp.role_id
-                   WHERE u.id = ? AND p.is_deleted = 0 AND rp.is_deleted = 0
-                   UNION ALL
-                   SELECT p.id AS permission_id, p.permission_code, p.permission_name, p.permission_name_ar,
-                          p.module, p.action, 'direct' AS source, up.id AS user_permission_id,
-                          1, up.is_granted, 1, 1, 1, 1, 1
-                   FROM permissions p
-                   JOIN user_permissions up ON p.id = up.permission_id
-                   WHERE up.user_id = ? AND up.is_granted = 1 AND p.is_deleted = 0
-                   ORDER BY module, action, permission_name""",
-                arrayOf(userId.toString(), userId.toString())
-            ).use { cursor -> cursorToJsonArray(cursor) }
+                   JOIN users u ON u.id = ?
+                   JOIN roles r ON r.id = u.role_id
+                   LEFT JOIN role_permissions rp ON rp.role_id = u.role_id AND rp.permission_id = p.id AND rp.is_deleted = 0
+                   LEFT JOIN user_permissions up ON up.user_id = u.id AND up.permission_id = p.id AND up.is_granted = 1
+                   WHERE p.is_active = 1 AND p.is_deleted = 0
+                     AND (
+                         upper(trim(r.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
+                         OR rp.permission_id IS NOT NULL
+                         OR up.id IS NOT NULL
+                     )
+                   ORDER BY p.module, p.action, p.permission_name""",
+                arrayOf(userId.toString())
+            ).use { cursorToJsonArray(it) }
         } finally { dbLock.unlock() }
     }
 
@@ -16830,7 +16840,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 var isAdmin = false
                 if (roleCursor.moveToFirst()) {
                     val role = roleCursor.getString(0)
-                    isAdmin = role == "SUPER_ADMIN" || role == "ADMIN"
+                    isAdmin = role.trim().uppercase() in setOf("SUPER_ADMIN", "ADMIN", "STATION_MANAGER")
                 }
                 val cursor = if (isAdmin) {
                     db.rawQuery(

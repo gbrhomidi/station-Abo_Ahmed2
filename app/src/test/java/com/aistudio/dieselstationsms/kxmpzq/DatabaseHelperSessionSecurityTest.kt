@@ -159,5 +159,12 @@ class DatabaseHelperSessionSecurityTest {
         })
         assertTrue(helper.hasPermission(managerId, "vehicles.read"))
         assertTrue(helper.hasPermission(managerId, "accounting.read"))
+        val visiblePermissions = helper.getUserPermissions(managerId)
+        assertTrue(
+            "Station manager permission catalogue must include the real SQLite permission row",
+            (0 until visiblePermissions.length()).any { index ->
+                visiblePermissions.optJSONObject(index)?.optString("permission_code") == "vehicles.read"
+            }
+        )
     }
 }
