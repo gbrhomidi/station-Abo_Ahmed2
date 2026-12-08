@@ -133,7 +133,6 @@ class DatabaseHelperSessionSecurityTest {
         assertEquals(1, helper.terminateSession(id))
         assertNull(helper.getSessionOwnerUserId(id))
     }
-}
 
     @Test fun stationManagerRoleRetainsSystemPermissionsEvenWhenLegacyRoleGrantIsMissing() {
         val db = helper.writableDatabase
@@ -160,3 +159,4 @@ class DatabaseHelperSessionSecurityTest {
         assertTrue(helper.hasPermission(managerId, "vehicles.read"))
         assertTrue(helper.hasPermission(managerId, "accounting.read"))
     }
+}
