@@ -2994,7 +2994,14 @@ try{
         state.drivers = [];
         console.warn('Driver list unavailable under current permissions:', driverReadError);
     }
-    state.performanceRecords = rowsOf(await invoke('getEmployeePerformance',[JSON.stringify({employee_id:0,review_month:''})]));
+    // Performance history is a separate read capability. A denied or temporarily
+    // unavailable performance endpoint must not erase successfully loaded HR/fleet rows.
+    try {
+        state.performanceRecords = rowsOf(await invoke('getEmployeePerformance',[JSON.stringify({employee_id:0,review_month:''})]));
+    } catch (performanceReadError) {
+        state.performanceRecords = [];
+        console.warn('Employee performance history unavailable:', performanceReadError);
+    }
     const employeeKeys = new Set(state.rows.map(row => [String(row.full_name_ar||row.full_name||'').trim().toLocaleLowerCase(),String(row.phone||'').replace(/\\D/g,'')].join('|')).filter(key=>key!=='|'));
     const driverEmployees = state.drivers.filter(driver => {
         const key = [String(driver.full_name_ar||driver.full_name||'').trim().toLocaleLowerCase(),String(driver.phone||'').replace(/\\D/g,'')].join('|');
@@ -3229,7 +3236,7 @@ try{
     let rows =
         bridge && typeof bridge.generateEmployeeReport === 'function'
             ? rowsOf(await invoke('generateEmployeeReport',[JSON.stringify({
-                from:$('reportFrom').value,to:$('reportTo').value,
+                from_date:$('reportFrom').value,to_date:$('reportTo').value,
                 limit:Math.min(5000,Math.max(1,Number($('reportLimit')?.value||100))),offset:0,
                 group_by:$('reportGroup')?.value||'',
                 columns:Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value)
@@ -3238,7 +3245,7 @@ try{
     if (bridge && typeof bridge.generateDriverReport === 'function') {
         try {
             const driverRows=rowsOf(await invoke('generateDriverReport',[JSON.stringify({
-                from:$('reportFrom').value,to:$('reportTo').value,
+                from_date:$('reportFrom').value,to_date:$('reportTo').value,
                 limit:Math.min(5000,Math.max(1,Number($('reportLimit')?.value||100))),offset:0,
                 group_by:$('reportGroup')?.value||'',
                 columns:Array.from(document.querySelectorAll('#reportColumns input:checked')).map(x=>x.value)
