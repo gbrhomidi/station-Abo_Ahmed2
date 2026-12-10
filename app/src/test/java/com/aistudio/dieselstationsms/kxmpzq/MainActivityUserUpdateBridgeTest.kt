@@ -85,6 +85,44 @@ class MainActivityUserUpdateBridgeTest {
         )
         activity.sharedPrefs.edit().clear().commit()
         bridge = activity.WebAppInterface(context, activity)
+        establishAuthenticatedBridgeSession()
+    }
+
+    private fun establishAuthenticatedBridgeSession() {
+        val permissionId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code = ? AND is_active = 1 AND is_deleted = 0 LIMIT 1",
+            arrayOf("settings.update")
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "The synthetic test database must contain settings.update" }
+            cursor.getLong(0)
+        }
+
+        helper.writableDatabase.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", targetUserId)
+            put("permission_id", permissionId)
+            put("is_granted", 1)
+            put("reason", "Authenticated updateUser bridge test fixture")
+            put("set_by", targetUserId)
+        })
+
+        val token = "bridge-test-" + UUID.randomUUID().toString()
+        val sessionId = helper.createUserSession(
+            targetUserId,
+            token,
+            "2099-12-31 23:59:59"
+        )
+        require(sessionId > 0L) { "The authenticated bridge test session must be persisted" }
+
+        activity.sharedPrefs.edit()
+            .putString("auth_token", token)
+            .putLong("user_id", targetUserId)
+            .commit()
+        require(helper.getActiveSessionUserId(token) == targetUserId) {
+            "The synthetic bridge session must resolve to its authenticated principal"
+        }
+        require(helper.hasPermission(targetUserId, "settings.update")) {
+            "The synthetic bridge principal must hold settings.update in SQLite"
+        }
     }
 
     @After
