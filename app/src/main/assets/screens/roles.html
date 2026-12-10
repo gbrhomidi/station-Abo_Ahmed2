@@ -1270,7 +1270,7 @@ function setPermissionCheck(id, value) {
 }
 
 function openAddPermissionModal() {
-    if (!true) return;
+    
     editingPermId = 0;
     document.getElementById('permModalTitle').innerHTML = '<i class="fas fa-shield-alt" aria-hidden="true"></i> إضافة صلاحية جديدة';
     document.getElementById('editPermId').value = '0';
@@ -1291,7 +1291,7 @@ function closePermissionModal(e) {
 }
 
 function editPermission(id) {
-    if (!true) return;
+    
     const perm = allPermissions.find(p => (p.id || p.permission_id) == id);
     if (!perm) { showToast('❌ الصلاحية غير موجودة', 'error'); return; }
 
@@ -1320,7 +1320,7 @@ function editPermission(id) {
 
 async function savePermission() {
     const id = Number(document.getElementById('editPermId').value || 0);
-    if (!true) return;
+    
     const module = document.getElementById('permModule').value;
     const action = document.getElementById('permAction').value;
     const name = document.getElementById('permName').value.trim();
@@ -1339,7 +1339,7 @@ async function savePermission() {
 }
 
 async function deletePermission(id) {
-    if (!true) return;
+    
     const confirmed = await Swal.fire({ title: 'تأكيد الأرشفة', text: 'سيتم أرشفة الصلاحية المحددة', icon: 'warning', showCancelButton: true, confirmButtonText: 'أرشفة', cancelButtonText: 'إلغاء' });
     if (!confirmed.isConfirmed) return;
     showLoading(true);
@@ -1694,7 +1694,7 @@ function renderGrantedPermissionsTable() {
                 <td>${escapeHtml(g.reason || '---')}</td>
                 <td><span class="status-badge ${statusClass}">${status}</span></td>
                 <td class="table-actions">
-                    ${isGranted && true ? `<button class="action-btn danger" onclick="revokeGrantedPermission(${userId}, ${permId})" title="سحب هذه الصلاحية"><i class="fas fa-trash" aria-hidden="true"></i> سحب</button>` : ''}
+                    ${isGranted ? `<button class="action-btn danger" onclick="revokeGrantedPermission(${userId}, ${permId})" title="سحب هذه الصلاحية"><i class="fas fa-trash" aria-hidden="true"></i> سحب</button>` : ''}
                 </td>
             </tr>
         `;
@@ -1703,7 +1703,7 @@ function renderGrantedPermissionsTable() {
 
 async function revokeGrantedPermission(userId, permissionId) {
     if (!userId || !permissionId) return;
-    if (!true) return;
+    
     const confirmed = await Swal.fire({
         title: 'تأكيد السحب',
         text: 'هل تريد سحب هذه الصلاحية من المستخدم؟',
@@ -1962,7 +1962,7 @@ function renderGroupPermissions(data) {
                 <td>${p.created_at || p.granted_at || '---'}</td>
                 <td><span class="status-badge ${statusClass}">${status}</span></td>
                 <td class="table-actions">
-                    ${granted && true ? `<button class="action-btn danger" onclick="revokeGroupPermissionByIds(${groupId}, ${permId})" title="إزالة هذه الصلاحية"><i class="fas fa-trash" aria-hidden="true"></i> إزالة</button>` : ''}
+                    ${granted ? `<button class="action-btn danger" onclick="revokeGroupPermissionByIds(${groupId}, ${permId})" title="إزالة هذه الصلاحية"><i class="fas fa-trash" aria-hidden="true"></i> إزالة</button>` : ''}
                 </td>
             </tr>
         `;
@@ -1972,7 +1972,7 @@ function renderGroupPermissions(data) {
 }
 
 async function revokeGroupPermissionByIds(groupId, permissionId) {
-    if (!groupId || !permissionId || !true) return;
+    if (!groupId || !permissionId ) return;
     const confirmed = await Swal.fire({
         title: 'تأكيد الإزالة',
         text: 'هل تريد إزالة ربط هذه الصلاحية بالمجموعة؟',
@@ -2189,7 +2189,7 @@ function renderDelegatedPermissionsTable(data) {
             <td>${escapeHtml(item.created_at || '---')}</td>
             <td>${escapeHtml(item.expires_at || '---')}</td>
             <td><span class="status-badge ${statusClass}">${status}</span></td>
-            <td class="table-actions">${active && true ? `<button class="action-btn danger" onclick="revokeDelegation(${item.id})"><i class="fas fa-ban" aria-hidden="true"></i> إلغاء</button>` : ''}</td>
+            <td class="table-actions">${active ? `<button class="action-btn danger" onclick="revokeDelegation(${item.id})"><i class="fas fa-ban" aria-hidden="true"></i> إلغاء</button>` : ''}</td>
         </tr>`;
     }).join('');
 }
@@ -2199,7 +2199,7 @@ function viewDelegation(id) {
 }
 
 async function revokeDelegation(id) {
-    if (!id || !true) return;
+    if (!id ) return;
     const confirmed = await Swal.fire({
         title: 'تأكيد إلغاء التفويض',
         text: 'هل تريد إلغاء هذا التفويض المؤقت؟',
@@ -2228,7 +2228,7 @@ function reportTable(headers, rows) {
 }
 
 async function openReport(type) {
-    if (!true) return;
+    
     let title = 'تقرير عمليات الصلاحيات';
     let html = '';
     try {
@@ -2302,7 +2302,7 @@ function switchTab(tabId, btn) {
    18. Export
    ============================================================ */
 function openExportModal() {
-    if (!true) return;
+    
     document.getElementById('exportModal').classList.add('show');
     document.body.style.overflow = 'hidden';
 }
@@ -2314,7 +2314,7 @@ function closeExportModal(e) {
 }
 
 function exportData(format) {
-    if (!true) return;
+    
     const data = allPermissions.map(p => ({
         'كود الصلاحية': p.permission_code || '',
         'اسم الصلاحية': p.permission_name || '',
