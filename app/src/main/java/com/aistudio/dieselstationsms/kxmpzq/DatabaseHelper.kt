@@ -16972,8 +16972,13 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         } finally { dbLock.unlock() }
     }
 
-    fun hasPermission(userId: Long, permissionCode: String): Boolean {
+    /**
+     * Resolves a permission with explicit DENY precedence and station-aware grants.
+     * stationId=0 means only global role grants (station_id IS NULL).
+     */
+    fun hasPermission(userId: Long, permissionCode: String, stationId: Long = 0L): Boolean {
         require(userId > 0L) { "معرف المستخدم غير صالح" }
+        require(stationId >= 0L) { "معرف المحطة غير صالح" }
         val code = permissionCode.trim().lowercase()
         if (code.isBlank()) return false
         dbLock.lock()
@@ -16982,23 +16987,31 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             db.rawQuery(
                 """SELECT 1
                    FROM permissions p
+                   JOIN users requesting_user ON requesting_user.id = ?
                    WHERE lower(p.permission_code) = ?
                      AND p.is_active = 1 AND p.is_deleted = 0
+                     AND COALESCE(requesting_user.status, 'active') = 'active'
+                     AND COALESCE(requesting_user.is_deleted, 0) = 0
+                     -- An explicit user DENY always wins, including for privileged roles.
+                     AND NOT EXISTS (
+                         SELECT 1 FROM user_permissions denied
+                         WHERE denied.user_id = requesting_user.id
+                           AND denied.permission_id = p.id
+                           AND denied.is_granted = 0
+                     )
                      AND (
                          EXISTS (
-                             SELECT 1 FROM users privileged_user
-                             JOIN roles privileged_role ON privileged_role.id = privileged_user.role_id
-                             WHERE privileged_user.id = ?
-                               AND COALESCE(privileged_user.status, 'active') = 'active'
-                               AND COALESCE(privileged_user.is_deleted, 0) = 0
+                             SELECT 1 FROM roles privileged_role
+                             WHERE privileged_role.id = requesting_user.role_id
                                AND privileged_role.is_active = 1
                                AND privileged_role.is_deleted = 0
                                AND upper(trim(privileged_role.role_code)) IN ('SUPER_ADMIN', 'ADMIN', 'STATION_MANAGER')
                          )
                          OR EXISTS (
                              SELECT 1 FROM role_permissions rp
-                             JOIN users u ON u.role_id = rp.role_id
-                             WHERE u.id = ? AND rp.permission_id = p.id AND rp.is_deleted = 0
+                             WHERE rp.role_id = requesting_user.role_id
+                               AND rp.permission_id = p.id AND rp.is_deleted = 0
+                               AND (rp.station_id IS NULL OR (? > 0 AND rp.station_id = ?))
                                AND CASE p.action
                                    WHEN 'read' THEN rp.can_read
                                    WHEN 'create' THEN rp.can_create
@@ -17011,11 +17024,29 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                          )
                          OR EXISTS (
                              SELECT 1 FROM user_permissions up
-                             WHERE up.user_id = ? AND up.permission_id = p.id AND up.is_granted = 1
+                             WHERE up.user_id = requesting_user.id
+                               AND up.permission_id = p.id AND up.is_granted = 1
+                         )
+                         OR EXISTS (
+                             SELECT 1
+                             FROM user_groups ug
+                             JOIN groups_table g ON g.id = ug.group_id
+                             JOIN group_permissions gp ON gp.group_id = ug.group_id
+                             WHERE ug.user_id = requesting_user.id
+                               AND ug.is_active = 1
+                               AND g.is_active = 1 AND g.archived = 0
+                               AND gp.permission_id = p.id AND gp.is_granted = 1
+                         )
+                         OR EXISTS (
+                             SELECT 1 FROM delegated_permissions dp
+                             WHERE dp.delegate_id = requesting_user.id
+                               AND dp.permission_id = p.id
+                               AND dp.is_active = 1
+                               AND (dp.expires_at IS NULL OR datetime(dp.expires_at) > datetime('now'))
                          )
                      )
                    LIMIT 1""",
-                arrayOf(code, userId.toString(), userId.toString(), userId.toString())
+                arrayOf(userId.toString(), code, stationId.toString(), stationId.toString())
             ).use { it.moveToFirst() }
         } finally { dbLock.unlock() }
     }
