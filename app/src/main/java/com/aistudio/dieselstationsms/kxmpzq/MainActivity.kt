@@ -6495,7 +6495,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                     }
                     sqlDb.setTransactionSuccessful()
                 } finally { sqlDb.endTransaction() }
-                successResponse(saved, "تم حفظ صلاحيات الشاشات")
+                successResponse(saved.toLong(), "تم حفظ صلاحيات الشاشات")
             } catch (e: Exception) { DebugLogger.logException("RbacMatrixSave", e); errorResponse(e.message) }
         }
 
