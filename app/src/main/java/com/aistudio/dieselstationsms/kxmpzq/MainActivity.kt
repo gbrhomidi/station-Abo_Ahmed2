@@ -6343,7 +6343,9 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val data = JSONObject(jsonData); val userId = data.optLong("user_id", 0L)
+                val data = JSONObject(jsonData)
+                data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"))
+                val userId = data.optLong("user_id", 0L)
                 val ids = data.optJSONArray("permission_ids") ?: throw IllegalArgumentException("قائمة الصلاحيات مطلوبة")
                 require(userId > 0L && ids.length() in 1..500) { "المستخدم وقائمة الصلاحيات مطلوبان" }
                 val sqlDb = db.writableDatabase; var granted = 0; var skipped = 0
