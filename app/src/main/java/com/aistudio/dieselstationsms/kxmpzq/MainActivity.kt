@@ -6336,24 +6336,28 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getGroupScreenPermissionIds(groupId: Long, screenId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupScreenPermissionIds(groupId, screenId)) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getGroupPermissionIds(groupId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupPermissionIds(groupId)) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getGroupPermissions(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupPermissions()) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantGroupPermission(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val data = JSONObject(jsonData)
@@ -6363,18 +6367,21 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun grantGroupPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
             return try{dataResponse(db.grantGroupPermissionsBatch(JSONObject(jsonData)))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun revokeGroupPermissionsBatch(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
             return try{dataResponse(db.revokeGroupPermissionsBatch(JSONObject(jsonData)))}catch(e:Exception){errorResponse(e.message)}
         }
 
         @JavascriptInterface
         fun revokeGroupPermission(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val rows = db.revokeGroupPermission(id); successResponse(rows > 0, if (rows > 0) "تم إلغاء الربط" else "لم يتم العثور على الربط") } catch (e: Exception) { errorResponse(e.message) }
         }
@@ -6414,12 +6421,164 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
+
+        // RBAC screen-flags matrix bridge. All subject identifiers and flag names are
+        // validated natively; callers cannot supply SQL identifiers.
+        @JavascriptInterface
+        fun getScreenFlagsMatrix(subjectType: String, subjectId: Long, stationId: Long = 0L): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (subjectType !in setOf("role", "user", "group") || subjectId <= 0L || stationId < 0L) return errorResponse("معلمات المصفوفة غير صالحة")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val sqlDb = db.readableDatabase
+                val rows = JSONArray()
+                val cursor = sqlDb.rawQuery(
+                    "SELECT screen_id, station_id, can_read, can_write, can_update, can_delete, can_search, can_print, can_export, can_import, can_approve, is_granted FROM screen_flags WHERE subject_type=? AND subject_id=? AND (station_id IS NULL OR station_id=?) ORDER BY screen_id",
+                    arrayOf(subjectType, subjectId.toString(), stationId.takeIf { it > 0L }?.toString() ?: "-1")
+                )
+                cursor.use { c ->
+                    while (c.moveToNext()) {
+                        rows.put(JSONObject().apply {
+                            put("screen_id", c.getLong(0))
+                            if (c.isNull(1)) put("station_id", JSONObject.NULL) else put("station_id", c.getLong(1))
+                            val names = arrayOf("can_read","can_write","can_update","can_delete","can_search","can_print","can_export","can_import","can_approve")
+                            names.forEachIndexed { i, name -> put(name, c.getInt(i + 2) == 1) }
+                            put("is_granted", c.getInt(11) == 1)
+                        })
+                    }
+                }
+                dataResponse(rows)
+            } catch (e: Exception) { DebugLogger.logException("RbacMatrix", e); errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun saveScreenFlagsBatch(subjectType: String, subjectId: Long, flagsJson: String, stationId: Long = 0L): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actorId = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (subjectType !in setOf("role", "user", "group") || subjectId <= 0L || stationId < 0L) return errorResponse("معلمات المصفوفة غير صالحة")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            val allowed = linkedMapOf("can_read" to "can_read", "can_write" to "can_write", "can_update" to "can_update", "can_delete" to "can_delete", "can_search" to "can_search", "can_print" to "can_print", "can_export" to "can_export", "can_import" to "can_import", "can_approve" to "can_approve")
+            return try {
+                val payload = JSONObject(flagsJson)
+                val flags = payload.optJSONArray("flags") ?: JSONArray()
+                require(flags.length() <= 500) { "عدد عناصر المصفوفة يتجاوز الحد المسموح" }
+                val sqlDb = db.writableDatabase
+                var saved = 0
+                sqlDb.beginTransaction()
+                try {
+                    for (i in 0 until flags.length()) {
+                        val item = flags.getJSONObject(i)
+                        val screenId = item.optLong("screen_id", 0L)
+                        require(screenId > 0L) { "معرف الشاشة غير صالح" }
+                        val values = android.content.ContentValues().apply {
+                            allowed.forEach { (jsonKey, column) -> put(column, if (item.optBoolean(jsonKey, false)) 1 else 0) }
+                            put("is_granted", if (item.optBoolean("is_granted", true)) 1 else 0)
+                            put("updated_by", actorId)
+                            put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
+                        }
+                        val stationValue: Long? = stationId.takeIf { it > 0L }
+                        val where = "subject_type=? AND subject_id=? AND screen_id=? AND ((station_id IS NULL AND ? IS NULL) OR station_id=?)"
+                        val args = arrayOf(subjectType, subjectId.toString(), screenId.toString(), stationValue?.toString(), stationValue?.toString())
+                        val existing = sqlDb.query("screen_flags", arrayOf("id"), where, args, null, null, null)
+                        val exists = existing.use { it.moveToFirst() }
+                        if (exists) {
+                            sqlDb.update("screen_flags", values, where, args)
+                        } else {
+                            values.put("subject_type", subjectType)
+                            values.put("subject_id", subjectId)
+                            values.put("screen_id", screenId)
+                            if (stationValue == null) values.putNull("station_id") else values.put("station_id", stationValue)
+                            values.put("granted_by", actorId)
+                            sqlDb.insertOrThrow("screen_flags", null, values)
+                        }
+                        saved++
+                    }
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(saved, "تم حفظ صلاحيات الشاشات")
+            } catch (e: Exception) { DebugLogger.logException("RbacMatrixSave", e); errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun hasScreenFlag(userId: Long, screenId: Long, flag: String): String {
+            val actorId = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (userId <= 0L || userId != actorId || screenId <= 0L) return errorResponse("غير مصرح أو معلمات غير صالحة")
+            val column = mapOf("read" to "can_read", "write" to "can_write", "update" to "can_update", "delete" to "can_delete", "search" to "can_search", "print" to "can_print", "export" to "can_export", "import" to "can_import", "approve" to "can_approve")[flag.lowercase()]
+                ?: return errorResponse("العلم المطلوب غير معروف")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val sqlDb = db.readableDatabase
+                val roleId = sqlDb.rawQuery("SELECT role_id FROM users WHERE id=? LIMIT 1", arrayOf(actorId.toString())).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+                val stationId = try { requireCurrentStationId(db, actorId).toLong() } catch (_: Exception) { 0L }
+                fun granted(type: String, id: Long): Boolean {
+                    if (id <= 0L) return false
+                    val query = "SELECT $column FROM screen_flags WHERE subject_type=? AND subject_id=? AND screen_id=? AND is_granted=1 AND (station_id IS NULL OR station_id=?) ORDER BY CASE WHEN station_id=? THEN 0 ELSE 1 END LIMIT 1"
+                    return sqlDb.rawQuery(query, arrayOf(type,id.toString(),screenId.toString(),stationId.toString(),stationId.toString())).use { c -> c.moveToFirst() && c.getInt(0)==1 }
+                }
+                var allowed = granted("user", actorId) || granted("role", roleId)
+                if (!allowed) {
+                    val groups = sqlDb.rawQuery("SELECT group_id FROM user_groups WHERE user_id=? AND is_active=1", arrayOf(actorId.toString()))
+                    groups.use { c -> while (c.moveToNext() && !allowed) allowed = granted("group", c.getLong(0)) }
+                }
+                successResponse(allowed, if (allowed) "مسموح" else "غير مسموح")
+            } catch (e: Exception) { DebugLogger.logException("HasScreenFlag", e); errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun addUserToGroup(userId: Long, groupId: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (userId <= 0L || groupId <= 0L) return errorResponse("معرف المستخدم أو المجموعة غير صالح")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val values = android.content.ContentValues().apply { put("user_id",userId); put("group_id",groupId); put("is_active",1); put("created_by",actor) }
+                db.writableDatabase.insertWithOnConflict("user_groups",null,values,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
+                successResponse(true,"تمت إضافة المستخدم إلى المجموعة")
+            } catch(e:Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun removeUserFromGroup(userId: Long, groupId: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (userId <= 0L || groupId <= 0L) return errorResponse("معرف المستخدم أو المجموعة غير صالح")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try { val n=db.writableDatabase.delete("user_groups","user_id=? AND group_id=?",arrayOf(userId.toString(),groupId.toString())); successResponse(n>0,"تم تحديث عضوية المجموعة") } catch(e:Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun getUserGroups(userId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (userId <= 0L) return errorResponse("معرف المستخدم غير صالح")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try { val c=db.readableDatabase.rawQuery("SELECT g.*, ug.is_active AS membership_active, ug.joined_at FROM user_groups ug JOIN groups_table g ON g.id=ug.group_id WHERE ug.user_id=? ORDER BY g.name",arrayOf(userId.toString())); val rows=JSONArray(); c.use { while(it.moveToNext()) { val o=JSONObject(); for(i in 0 until it.columnCount) o.put(it.getColumnName(i),it.getString(i)); rows.put(o) } }; dataResponse(rows) } catch(e:Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun getGroupMembers(groupId: Long): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (groupId <= 0L) return errorResponse("معرف المجموعة غير صالح")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try { val c=db.readableDatabase.rawQuery("SELECT u.id,u.username,u.full_name,ug.is_active,ug.joined_at FROM user_groups ug JOIN users u ON u.id=ug.user_id WHERE ug.group_id=? ORDER BY u.full_name",arrayOf(groupId.toString())); val rows=JSONArray(); c.use { while(it.moveToNext()) rows.put(JSONObject().put("id",it.getLong(0)).put("username",it.getString(1)).put("full_name",it.getString(2)).put("is_active",it.getInt(3)==1).put("joined_at",it.getString(4))) }; dataResponse(rows) } catch(e:Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun getUserScreensFiltered(userId: Long): String {
+            val actorId = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (userId != actorId) return errorResponse("غير مصرح بطلب شاشات مستخدم آخر")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val enabled = db.readableDatabase.rawQuery("SELECT setting_value FROM settings WHERE setting_key='rbac_filter_screens_by_role' LIMIT 1", null).use { c -> c.moveToFirst() && c.getString(0) == "1" }
+                if (enabled) dataResponse(db.getUserScreens(userId)) else dataResponse(db.getScreens())
+            } catch(e:Exception) { DebugLogger.logException("UserScreens",e); errorResponse(e.message) }
+        }
+
         // ============================================================
         // 11. المستخدمين والموظفين
         // ============================================================
 
         @JavascriptInterface
         fun addUser(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "addUser called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -6438,6 +6597,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getUsers(): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "getUsers called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -6451,6 +6611,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun searchUsers(jsonData: String = "{}"): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "searchUsers called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -6471,6 +6632,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getUsersByRole(role: String): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "getUsersByRole called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -6484,6 +6646,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun updateUser(id: Long, jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "updateUser called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -6501,6 +6664,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun deleteUser(id: Long): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             DebugLogger.info("WebAppInterface", "deleteUser called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
