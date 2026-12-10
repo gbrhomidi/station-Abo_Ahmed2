@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 85
+        const val VERSION = 86
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -604,6 +604,173 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 updated_at TEXT DEFAULT CURRENT_TIMESTAMP
             )
         """.trimIndent())
+    }
+
+
+    /**
+     * Phase 1 RBAC foundation. Additive/idempotent schema and one-time grant backfill.
+     * Existing legacy grant rows are retained as the compatibility source of truth.
+     */
+    private fun ensureRbacScreenFlagsSchema(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "RBAC schema migration requires an active transaction" }
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS user_groups (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                user_id INTEGER NOT NULL,
+                group_id INTEGER NOT NULL,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                created_by INTEGER,
+                UNIQUE(user_id, group_id),
+                FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+                FOREIGN KEY (group_id) REFERENCES groups_table(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_user_groups_user ON user_groups(user_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_user_groups_group ON user_groups(group_id)")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS screen_flags (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                subject_type TEXT NOT NULL CHECK(subject_type IN ('role','user','group')),
+                subject_id INTEGER NOT NULL,
+                screen_id INTEGER NOT NULL,
+                station_id INTEGER,
+                can_read INTEGER NOT NULL DEFAULT 0,
+                can_write INTEGER NOT NULL DEFAULT 0,
+                can_update INTEGER NOT NULL DEFAULT 0,
+                can_delete INTEGER NOT NULL DEFAULT 0,
+                can_search INTEGER NOT NULL DEFAULT 0,
+                can_print INTEGER NOT NULL DEFAULT 0,
+                can_export INTEGER NOT NULL DEFAULT 0,
+                can_import INTEGER NOT NULL DEFAULT 0,
+                can_approve INTEGER NOT NULL DEFAULT 0,
+                is_granted INTEGER NOT NULL DEFAULT 1,
+                granted_by INTEGER,
+                granted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_by INTEGER,
+                updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE(subject_type, subject_id, screen_id, station_id),
+                FOREIGN KEY (screen_id) REFERENCES screens(id) ON DELETE CASCADE,
+                FOREIGN KEY (station_id) REFERENCES stations(id) ON DELETE CASCADE
+            )
+        """.trimIndent())
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_screen_flags_subject ON screen_flags(subject_type, subject_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_screen_flags_screen ON screen_flags(screen_id)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS idx_screen_flags_station ON screen_flags(station_id)")
+        ensureColumn(db, "role_permissions", "can_search", "INTEGER NOT NULL DEFAULT 0")
+        ensureColumn(db, "role_permissions", "can_import", "INTEGER NOT NULL DEFAULT 0")
+
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar,
+                 action, requires_station, requires_branch, is_active, is_deleted)
+            SELECT 'PER-' || UPPER(REPLACE(REPLACE(module, '.', '-'), '_', '-')) || '-SEARCH-V1',
+                   module || '.search', 'Search ' || module,
+                   'بحث في ' || COALESCE(NULLIF(module_name_ar, ''), module),
+                   module, module_name_ar, 'search', MAX(requires_station), MAX(requires_branch), 1, 0
+            FROM permissions
+            WHERE is_deleted=0 AND module IS NOT NULL AND TRIM(module) <> ''
+            GROUP BY module, module_name_ar
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar,
+                 action, requires_station, requires_branch, is_active, is_deleted)
+            SELECT 'PER-' || UPPER(REPLACE(REPLACE(module, '.', '-'), '_', '-')) || '-IMPORT-V1',
+                   module || '.import', 'Import ' || module,
+                   'استيراد إلى ' || COALESCE(NULLIF(module_name_ar, ''), module),
+                   module, module_name_ar, 'import', MAX(requires_station), MAX(requires_branch), 1, 0
+            FROM permissions
+            WHERE is_deleted=0 AND module IS NOT NULL AND TRIM(module) <> ''
+            GROUP BY module, module_name_ar
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1 FROM screens s
+            JOIN permissions p ON p.module=s.module
+            WHERE p.action IN ('search','import')
+              AND s.is_active=1 AND s.archived=0 AND p.is_active=1 AND p.is_deleted=0
+        """.trimIndent())
+
+        val migrationKey = "rbac_screen_flags_migrated_v1"
+        val migrated = db.rawQuery(
+            "SELECT setting_value FROM settings WHERE setting_key=? LIMIT 1",
+            arrayOf(migrationKey)
+        ).use { c -> c.moveToFirst() && c.getString(0) == "1" }
+        if (migrated) return
+
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_flags
+                (subject_type, subject_id, screen_id, station_id, can_read, can_write, can_update,
+                 can_delete, can_search, can_print, can_export, can_import, can_approve, is_granted)
+            SELECT 'role', rp.role_id, s.id, rp.station_id,
+                MAX(CASE WHEN p.action='read' AND rp.can_read=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='create' AND rp.can_create=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='update' AND rp.can_update=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='delete' AND rp.can_delete=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='search' AND rp.can_search=1 THEN 1 WHEN p.action='read' AND rp.can_read=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='print' AND rp.can_print=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='export' AND rp.can_export=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='import' AND rp.can_import=1 THEN 1 WHEN p.action='create' AND rp.can_create=1 THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='approve' AND rp.can_approve=1 THEN 1 ELSE 0 END), 1
+            FROM role_permissions rp
+            JOIN permissions p ON p.id=rp.permission_id
+            JOIN screen_permissions sp ON sp.permission_id=p.id AND sp.is_granted=1
+            JOIN screens s ON s.id=sp.screen_id
+            WHERE rp.is_deleted=0 AND p.is_active=1 AND p.is_deleted=0 AND s.is_active=1 AND s.archived=0
+            GROUP BY rp.role_id, s.id, rp.station_id
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_flags
+                (subject_type, subject_id, screen_id, station_id, can_read, can_write, can_update,
+                 can_delete, can_search, can_print, can_export, can_import, can_approve, is_granted)
+            SELECT 'user', up.user_id, s.id, NULL,
+                MAX(CASE WHEN p.action='read' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='create' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='update' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='delete' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action IN ('search','read') THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='print' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='export' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action IN ('import','create') THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='approve' THEN 1 ELSE 0 END), 1
+            FROM user_permissions up
+            JOIN permissions p ON p.id=up.permission_id
+            JOIN screen_permissions sp ON sp.permission_id=p.id AND sp.is_granted=1
+            JOIN screens s ON s.id=sp.screen_id
+            WHERE up.is_granted=1 AND p.is_active=1 AND p.is_deleted=0 AND s.is_active=1 AND s.archived=0
+            GROUP BY up.user_id, s.id
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_flags
+                (subject_type, subject_id, screen_id, station_id, can_read, can_write, can_update,
+                 can_delete, can_search, can_print, can_export, can_import, can_approve, is_granted)
+            SELECT 'group', gp.group_id, s.id, NULL,
+                MAX(CASE WHEN p.action='read' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='create' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='update' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='delete' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action IN ('search','read') THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='print' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='export' THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action IN ('import','create') THEN 1 ELSE 0 END),
+                MAX(CASE WHEN p.action='approve' THEN 1 ELSE 0 END), 1
+            FROM group_permissions gp
+            JOIN permissions p ON p.id=gp.permission_id
+            JOIN screen_permissions sp ON sp.permission_id=p.id AND sp.is_granted=1
+            JOIN screens s ON s.id=sp.screen_id
+            WHERE gp.is_granted=1 AND p.is_active=1 AND p.is_deleted=0 AND s.is_active=1 AND s.archived=0
+            GROUP BY gp.group_id, s.id
+        """.trimIndent())
+        db.insertWithOnConflict("settings", null, ContentValues().apply {
+            put("setting_key", migrationKey)
+            put("setting_value", "1")
+            put("setting_type", "boolean")
+            put("description", "RBAC legacy grants migrated to screen_flags")
+            put("is_editable", 0)
+            put("created_at", getCurrentDateTime())
+            put("updated_at", getCurrentDateTime())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private fun ensureScreenPermissionsSchema(db: SQLiteDatabase) {
