@@ -46,8 +46,11 @@ assert.match(html,/driver_id/,'driver review writes must use driver_id rather th
 assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
 assert.match(html,/employee_performance/,'employee performance remains in its existing SQLite table');
 assert.match(database,/driver_performance/,'driver performance uses a separate SQLite table');
-assert.match(database,/const val VERSION = 85/,'driver performance schema is migrated additively');
+assert.match(database,/const val VERSION = 86/,'driver performance schema is migrated additively and RBAC advances the version');
 assert.match(database,/84 -> ensureDriverPerformanceSchema/,'existing V84 databases receive the additive migration');
+assert.match(database,/ensureRbacScreenFlagsSchema\(db\)/,'RBAC screen flags schema is installed during compatibility migration');
+assert.match(database,/rbac_station_manager_seeded_v1/,'Station Manager and task permission seeds run once');
+assert.match(database,/p\.action='read'/,'getUserScreens filters screens by read action');
 assert.match(html,/editPerformanceReview/,'saved evaluations must be editable');
 assert.match(html,/exportPerformanceCSV/,'evaluations must export CSV');
 assert.match(html,/printPerformance/,'evaluations must be printable');

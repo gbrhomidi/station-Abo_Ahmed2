@@ -341,7 +341,6 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             insertInitialData(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
-            ensureTaskPermissions(db)
             ensureMessagingPermissions(db)
             ensureSmsSettings(db)
             ensureLegacySettingsSchema(db)
@@ -563,13 +562,13 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             ensureLegacyAssetsSchema(db)
             ensureVehicleTripLifecycleSchema(db)
             createTasksTable(db)
-            ensureTaskPermissions(db)
             ensureMessagingPermissions(db)
             ensureSmsSettings(db)
             ensureLegacySettingsSchema(db)
             ensureManagementIdentitySchema(db)
             ensureScreenPermissionsSchema(db)
-            ensureSalesPricingDefaults(db)
+            ensureRbacStationManagerSeeded(db)
+            ensureRbacScreenFlagsSchema(db)
             repairSettlementAccountMappings(db)
         } catch (error: Exception) {
             Log.e(TAG, "Open compatibility schema migration failed", error)
@@ -974,6 +973,28 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         ensureAccount("4190","Sales Discounts","خصومات المبيعات","revenue","pos_sales_discount","debit","41")
         ensureAccount("2102","Sales Tax Payable","ضريبة المبيعات المستحقة","liability","pos_sales_tax_payable","credit","21")
         ensureAccount("4103","Product Delivery Fee Revenue","إيرادات رسوم توصيل المنتجات","revenue","pos_delivery_fee_revenue","credit","41")
+    }
+
+    /** Run the legacy Station Manager and task permission seeds once per database. */
+    private fun ensureRbacStationManagerSeeded(db: SQLiteDatabase) {
+        ensureLegacySettingsSchema(db)
+        val key = "rbac_station_manager_seeded_v1"
+        val seeded = db.rawQuery(
+            "SELECT setting_value FROM settings WHERE setting_key=? LIMIT 1",
+            arrayOf(key)
+        ).use { cursor -> cursor.moveToFirst() && cursor.getString(0) == "1" }
+        if (seeded) return
+        ensureSalesPricingDefaults(db)
+        ensureTaskPermissions(db)
+        db.insertWithOnConflict("settings", null, ContentValues().apply {
+            put("setting_key", key)
+            put("setting_value", "1")
+            put("setting_type", "boolean")
+            put("description", "One-time Station Manager and task permission seed")
+            put("is_editable", 0)
+            put("created_at", getCurrentDateTime())
+            put("updated_at", getCurrentDateTime())
+        }, SQLiteDatabase.CONFLICT_REPLACE)
     }
 
     private fun ensureSalesPricingDefaults(db: SQLiteDatabase) {
@@ -17057,7 +17078,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                               s.screen_name NOT IN ('price-lists','price-change-log','promotions','pos','fuel-sales')
                               AND EXISTS (
                                 SELECT 1 FROM permissions p
-                                WHERE p.module=s.module AND p.is_active=1 AND p.is_deleted=0
+                                WHERE p.module=s.module AND p.action='read' AND p.is_active=1 AND p.is_deleted=0
                                   AND (
                                     EXISTS (
                                       SELECT 1 FROM role_permissions rp
