@@ -6077,6 +6077,97 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return db.hasPermission(actorId, permission)
         }
 
+        private fun insertPermissionAudit(sqlDb: android.database.sqlite.SQLiteDatabase, actorId: Long, action: String, targetType: String, targetId: Long, stationId: Long?, oldValues: String?, newValues: String?) {
+            val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+            val table = when (targetType) { "user" -> "users"; "group" -> "groups_table"; "role" -> "roles"; else -> "permissions" }
+            val values = android.content.ContentValues().apply {
+                put("uuid", java.util.UUID.randomUUID().toString()); put("user_id", actorId)
+                put("action", "permission_change"); put("action_category", "rbac")
+                put("description", action + " " + targetType + ":" + targetId); put("description_ar", action + " " + targetType + ":" + targetId)
+                put("target_table", table); put("target_id", targetId)
+                if (stationId != null && stationId > 0L) put("station_id", stationId) else putNull("station_id")
+                if (oldValues != null) put("old_values", oldValues) else putNull("old_values")
+                if (newValues != null) put("new_values", newValues) else putNull("new_values")
+                put("is_success", 1); put("created_at", now)
+            }
+            sqlDb.insertOrThrow("user_activity_log", null, values)
+        }
+
+        @JavascriptInterface
+        fun getUserPermissionGrants(userId: Long, stationId: Long = 0L): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (userId <= 0L || stationId < 0L) return errorResponse("معلمات المستخدم أو المحطة غير صالحة")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val rows = JSONArray()
+                val args = mutableListOf(userId.toString())
+                val stationClause = if (stationId > 0L) { args.add(stationId.toString()); " AND u.station_id=?" } else ""
+                db.readableDatabase.rawQuery(
+                    """SELECT up.id AS user_permission_id,up.user_id,up.permission_id,up.is_granted,up.reason,up.set_by,up.set_at,
+                              u.username,u.full_name,p.permission_code,p.permission_name,p.permission_name_ar,p.module,p.action,u.station_id
+                       FROM user_permissions up JOIN users u ON u.id=up.user_id JOIN permissions p ON p.id=up.permission_id
+                       WHERE up.user_id=? AND p.is_deleted=0""" + stationClause + " ORDER BY up.set_at DESC,up.id DESC", args.toTypedArray()
+                ).use { c -> while (c.moveToNext()) {
+                    val o = JSONObject()
+                    for (i in 0 until c.columnCount) {
+                        val v: Any = if (c.isNull(i)) JSONObject.NULL else when (c.getType(i)) {
+                            android.database.Cursor.FIELD_TYPE_INTEGER -> c.getLong(i)
+                            android.database.Cursor.FIELD_TYPE_FLOAT -> c.getDouble(i)
+                            else -> c.getString(i)
+                        }
+                        o.put(c.getColumnName(i), v)
+                    }
+                    rows.put(o)
+                } }
+                dataResponse(rows)
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun logPermissionChange(jsonData: String): String {
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val data = JSONObject(jsonData)
+                val targetType = data.optString("target_type", "user"); val targetId = data.optLong("target_id", 0L)
+                val action = data.optString("action", "")
+                val station = data.optLong("station_id", 0L).takeIf { it > 0L }
+                require(targetType in setOf("user", "group", "role", "permission") && targetId > 0L)
+                require(action.matches(Regex("[a-z][a-z0-9_]{1,63}")))
+                val sqlDb = db.writableDatabase
+                sqlDb.beginTransaction()
+                try {
+                    insertPermissionAudit(sqlDb, actor, action, targetType, targetId, station, data.optJSONObject("old_values")?.toString(), data.optJSONObject("new_values")?.toString())
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(true, "تم تسجيل تدقيق تغيير الصلاحيات")
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
+
+        @JavascriptInterface
+        fun getPermissionAuditLog(jsonData: String = "{}"): String {
+            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val data = JSONObject(jsonData.ifBlank { "{}" })
+                val where = mutableListOf("ual.action=?"); val args = mutableListOf("permission_change")
+                val station = data.optLong("station_id", 0L); val target = data.optLong("user_id", 0L); val actor = data.optLong("actor_id", 0L)
+                if (station > 0L) { where.add("ual.station_id=?"); args.add(station.toString()) }
+                if (target > 0L) { where.add("ual.target_id=? AND ual.target_table='users'"); args.add(target.toString()) }
+                if (actor > 0L) { where.add("ual.user_id=?"); args.add(actor.toString()) }
+                args.add(data.optInt("limit", 200).coerceIn(1, 500).toString())
+                val rows = JSONArray()
+                val sql = "SELECT ual.*,actor.username AS actor_username,actor.full_name AS actor_name FROM user_activity_log ual LEFT JOIN users actor ON actor.id=ual.user_id WHERE " + where.joinToString(" AND ") + " ORDER BY ual.created_at DESC,ual.id DESC LIMIT ?"
+                db.readableDatabase.rawQuery(sql, args.toTypedArray()).use { c -> while (c.moveToNext()) {
+                    val o = JSONObject()
+                    for (i in 0 until c.columnCount) o.put(c.getColumnName(i), if (c.isNull(i)) JSONObject.NULL else c.getString(i))
+                    rows.put(o)
+                } }
+                dataResponse(rows)
+            } catch (e: Exception) { errorResponse(e.message) }
+        }
+
         // ============================================================
         // Typed IAM contracts — backed by the existing SQLite schema
         // ============================================================
@@ -6219,26 +6310,93 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun grantUserPermission(jsonData: String): String {
             if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val data = JSONObject(jsonData)
-                data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"))
-                successResponse(db.grantUserPermission(data), "تم منح الصلاحية")
+                val userId = data.optLong("user_id", 0L); val permissionId = data.optLong("permission_id", 0L)
+                require(userId > 0L && permissionId > 0L) { "المستخدم والصلاحية مطلوبان" }
+                val granted = data.optBoolean("is_granted", true)
+                val sqlDb = db.writableDatabase
+                var rowId = -1L
+                sqlDb.beginTransaction()
+                try {
+                    val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                    val old = sqlDb.rawQuery("SELECT id,is_granted,reason FROM user_permissions WHERE user_id=? AND permission_id=? ORDER BY id DESC LIMIT 1", arrayOf(userId.toString(), permissionId.toString())).use { c -> if (!c.moveToFirst()) null else JSONObject().put("id", c.getLong(0)).put("is_granted", c.getInt(1)).put("reason", c.getString(2)).toString() }
+                    val values = android.content.ContentValues().apply {
+                        put("user_id", userId); put("permission_id", permissionId); put("is_granted", if (granted) 1 else 0)
+                        put("reason", data.optString("reason").trim()); put("set_by", actor)
+                        put("set_at", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
+                    }
+                    rowId = sqlDb.insertOrThrow("user_permissions", null, values)
+                    insertPermissionAudit(sqlDb, actor, if (granted) "user_permission_granted" else "user_permission_denied", "user", userId, station, old, JSONObject().put("permission_id", permissionId).put("is_granted", if (granted) 1 else 0).put("reason", data.optString("reason")).put("record_id", rowId).toString())
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(rowId, if (granted) "تم منح الصلاحية" else "تم تسجيل المنع الصريح")
             } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun grantUserPermissionsBatch(jsonData: String): String {
             if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
-            val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
-            return try{val data=JSONObject(jsonData);data.put("granted_by", requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً"));dataResponse(db.grantUserPermissionsBatch(data))}catch(e:Exception){errorResponse(e.message)}
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val data = JSONObject(jsonData); val userId = data.optLong("user_id", 0L)
+                val ids = data.optJSONArray("permission_ids") ?: throw IllegalArgumentException("قائمة الصلاحيات مطلوبة")
+                require(userId > 0L && ids.length() in 1..500) { "المستخدم وقائمة الصلاحيات مطلوبان" }
+                val sqlDb = db.writableDatabase; var granted = 0; var skipped = 0
+                sqlDb.beginTransaction()
+                try {
+                    val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                    val seen = linkedSetOf<Long>()
+                    for (i in 0 until ids.length()) {
+                        val permissionId = ids.optLong(i, 0L); require(permissionId > 0L)
+                        if (!seen.add(permissionId)) continue
+                        val exists = sqlDb.rawQuery("SELECT 1 FROM user_permissions WHERE user_id=? AND permission_id=? AND is_granted=1 LIMIT 1", arrayOf(userId.toString(), permissionId.toString())).use { it.moveToFirst() }
+                        if (exists) { skipped++; continue }
+                        val values = android.content.ContentValues().apply { put("user_id", userId); put("permission_id", permissionId); put("is_granted", 1); put("reason", data.optString("reason")); put("set_by", actor) }
+                        val rowId = sqlDb.insertOrThrow("user_permissions", null, values)
+                        insertPermissionAudit(sqlDb, actor, "user_permission_granted", "user", userId, station, null, JSONObject().put("permission_id", permissionId).put("is_granted", 1).put("record_id", rowId).toString())
+                        granted++
+                    }
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                dataResponse(JSONObject().put("affected_rows", granted).put("granted_count", granted).put("skipped_count", skipped).put("requested_permissions", ids.length()))
+            } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun revokeUserPermissionsBatch(jsonData: String): String {
             if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
-            val db=getDbHelper()?:return errorResponse("قاعدة البيانات غير متاحة")
-            return try{dataResponse(db.revokeUserPermissionsBatch(JSONObject(jsonData)))}catch(e:Exception){errorResponse(e.message)}
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val ids = JSONObject(jsonData).optJSONArray("user_permission_ids") ?: throw IllegalArgumentException("قائمة سجلات الصلاحيات مطلوبة")
+                require(ids.length() in 1..500)
+                val sqlDb = db.writableDatabase; var removed = 0
+                sqlDb.beginTransaction()
+                try {
+                    val seen = linkedSetOf<Long>()
+                    for (i in 0 until ids.length()) {
+                        val id = ids.optLong(i, 0L); require(id > 0L)
+                        if (!seen.add(id)) continue
+                        val target = sqlDb.rawQuery("SELECT user_id,permission_id,is_granted,reason FROM user_permissions WHERE id=?", arrayOf(id.toString())).use { c -> if (!c.moveToFirst()) null else JSONObject().put("user_id",c.getLong(0)).put("permission_id",c.getLong(1)).put("is_granted",c.getInt(2)).put("reason",c.getString(3)) }
+                        if (target != null) {
+                            require(target.optInt("is_granted",0) == 1) { "لا يمكن سحب DENY ضمن عملية Revoke" }
+                            val userId = target.getLong("user_id")
+                            val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                            val count = sqlDb.delete("user_permissions", "id=? AND is_granted=1", arrayOf(id.toString()))
+                            if (count > 0) {
+                                insertPermissionAudit(sqlDb, actor, "user_permission_revoked", "user", userId, station, target.toString(), JSONObject().put("permission_id",target.getLong("permission_id")).put("record_id",id).put("revoked",true).toString())
+                                removed += count
+                            }
+                        }
+                    }
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                dataResponse(JSONObject().put("affected_rows",removed).put("requested_records",ids.length()))
+            } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
@@ -6251,8 +6409,26 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun revokeUserPermission(id: Long): String {
             if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
+            if (id <= 0L) return errorResponse("معرف سجل الصلاحية غير صالح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { val rows = db.revokeUserPermission(id); successResponse(rows > 0, if (rows > 0) "تم سحب الصلاحية" else "لم يتم العثور على الصلاحية") } catch (e: Exception) { errorResponse(e.message) }
+            return try {
+                val sqlDb = db.writableDatabase
+                sqlDb.beginTransaction()
+                val rows: Int
+                try {
+                    val target = sqlDb.rawQuery("SELECT user_id,permission_id,is_granted,reason FROM user_permissions WHERE id=?", arrayOf(id.toString())).use { c -> if (!c.moveToFirst()) null else JSONObject().put("user_id", c.getLong(0)).put("permission_id", c.getLong(1)).put("is_granted", c.getInt(2)).put("reason", c.getString(3)) }
+                    if (target == null) rows = 0 else {
+                        require(target.optInt("is_granted", 0) == 1) { "لا يمكن سحب سجل DENY؛ اختر سجل المنح فقط" }
+                        val userId = target.getLong("user_id"); val permissionId = target.getLong("permission_id")
+                        val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                        rows = sqlDb.delete("user_permissions", "id=? AND is_granted=1", arrayOf(id.toString()))
+                        if (rows > 0) insertPermissionAudit(sqlDb, actor, "user_permission_revoked", "user", userId, station, target.toString(), JSONObject().put("permission_id", permissionId).put("record_id", id).put("revoked", true).toString())
+                    }
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(rows > 0, if (rows > 0) "تم سحب المنح وحذف سجله" else "لم يتم العثور على سجل المنح")
+            } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
@@ -6459,10 +6635,10 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val allowed = linkedMapOf("can_read" to "can_read", "can_write" to "can_write", "can_update" to "can_update", "can_delete" to "can_delete", "can_search" to "can_search", "can_print" to "can_print", "can_export" to "can_export", "can_import" to "can_import", "can_approve" to "can_approve")
             return try {
-                val payload = JSONObject(flagsJson)
-                val flags = payload.optJSONArray("flags") ?: JSONArray()
+                val flags = JSONObject(flagsJson).optJSONArray("flags") ?: JSONArray()
                 require(flags.length() <= 500) { "عدد عناصر المصفوفة يتجاوز الحد المسموح" }
                 val sqlDb = db.writableDatabase
+                val stationValue: Long? = stationId.takeIf { it > 0L }
                 var saved = 0
                 sqlDb.beginTransaction()
                 try {
@@ -6470,27 +6646,27 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                         val item = flags.getJSONObject(i)
                         val screenId = item.optLong("screen_id", 0L)
                         require(screenId > 0L) { "معرف الشاشة غير صالح" }
+                        val where = "subject_type=? AND subject_id=? AND screen_id=? AND ((station_id IS NULL AND ? IS NULL) OR station_id=?)"
+                        val args = arrayOf(subjectType, subjectId.toString(), screenId.toString(), stationValue?.toString(), stationValue?.toString())
+                        val old = sqlDb.query("screen_flags", arrayOf("can_read","can_write","can_update","can_delete","can_search","can_print","can_export","can_import","can_approve","is_granted"), where, args, null, null, null).use { c ->
+                            if (!c.moveToFirst()) null else JSONObject().apply { for (j in 0 until c.columnCount) put(c.getColumnName(j), c.getInt(j)) }.toString()
+                        }
                         val values = android.content.ContentValues().apply {
-                            allowed.forEach { (jsonKey, column) -> put(column, if (item.optBoolean(jsonKey, false)) 1 else 0) }
+                            allowed.forEach { (key, column) -> put(column, if (item.optBoolean(key, false)) 1 else 0) }
                             put("is_granted", if (item.optBoolean("is_granted", true)) 1 else 0)
                             put("updated_by", actorId)
                             put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date()))
                         }
-                        val stationValue: Long? = stationId.takeIf { it > 0L }
-                        val where = "subject_type=? AND subject_id=? AND screen_id=? AND ((station_id IS NULL AND ? IS NULL) OR station_id=?)"
-                        val args = arrayOf(subjectType, subjectId.toString(), screenId.toString(), stationValue?.toString(), stationValue?.toString())
-                        val existing = sqlDb.query("screen_flags", arrayOf("id"), where, args, null, null, null)
-                        val exists = existing.use { it.moveToFirst() }
-                        if (exists) {
-                            sqlDb.update("screen_flags", values, where, args)
-                        } else {
-                            values.put("subject_type", subjectType)
-                            values.put("subject_id", subjectId)
-                            values.put("screen_id", screenId)
+                        if (old != null) sqlDb.update("screen_flags", values, where, args) else {
+                            values.put("subject_type", subjectType); values.put("subject_id", subjectId); values.put("screen_id", screenId)
                             if (stationValue == null) values.putNull("station_id") else values.put("station_id", stationValue)
-                            values.put("granted_by", actorId)
-                            sqlDb.insertOrThrow("screen_flags", null, values)
+                            values.put("granted_by", actorId); sqlDb.insertOrThrow("screen_flags", null, values)
                         }
+                        val newState = JSONObject().apply {
+                            allowed.values.forEach { put(it, values.getAsInteger(it) ?: 0) }
+                            put("is_granted", values.getAsInteger("is_granted") ?: 1)
+                        }.toString()
+                        insertPermissionAudit(sqlDb, actorId, "screen_flags_updated", subjectType, subjectId, stationValue, old, newState)
                         saved++
                     }
                     sqlDb.setTransactionSuccessful()
@@ -6531,18 +6707,38 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (userId <= 0L || groupId <= 0L) return errorResponse("معرف المستخدم أو المجموعة غير صالح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
-                val values = android.content.ContentValues().apply { put("user_id",userId); put("group_id",groupId); put("is_active",1); put("created_by",actor) }
-                db.writableDatabase.insertWithOnConflict("user_groups",null,values,android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE)
-                successResponse(true,"تمت إضافة المستخدم إلى المجموعة")
-            } catch(e:Exception) { errorResponse(e.message) }
+                val sqlDb = db.writableDatabase
+                sqlDb.beginTransaction()
+                try {
+                    val values = android.content.ContentValues().apply { put("user_id", userId); put("group_id", groupId); put("is_active", 1); put("created_by", actor) }
+                    require(sqlDb.insertWithOnConflict("user_groups", null, values, android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE) > 0L)
+                    val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                    insertPermissionAudit(sqlDb, actor, "user_added_to_group", "user", userId, station, null, JSONObject().put("group_id", groupId).put("is_active", 1).toString())
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(true, "تمت إضافة المستخدم إلى المجموعة")
+            } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun removeUserFromGroup(userId: Long, groupId: Long): String {
             if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            val actor = requireAuthenticatedSessionUserId() ?: return errorResponse("يجب تسجيل الدخول أولاً")
             if (userId <= 0L || groupId <= 0L) return errorResponse("معرف المستخدم أو المجموعة غير صالح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { val n=db.writableDatabase.delete("user_groups","user_id=? AND group_id=?",arrayOf(userId.toString(),groupId.toString())); successResponse(n>0,"تم تحديث عضوية المجموعة") } catch(e:Exception) { errorResponse(e.message) }
+            return try {
+                val sqlDb = db.writableDatabase
+                sqlDb.beginTransaction()
+                val rows: Int
+                try {
+                    val station = sqlDb.rawQuery("SELECT station_id FROM users WHERE id=?", arrayOf(userId.toString())).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+                    val old = sqlDb.rawQuery("SELECT is_active FROM user_groups WHERE user_id=? AND group_id=?", arrayOf(userId.toString(), groupId.toString())).use { c -> if (c.moveToFirst()) JSONObject().put("group_id", groupId).put("is_active", c.getInt(0)).toString() else null }
+                    rows = sqlDb.delete("user_groups", "user_id=? AND group_id=?", arrayOf(userId.toString(), groupId.toString()))
+                    if (rows > 0) insertPermissionAudit(sqlDb, actor, "user_removed_from_group", "user", userId, station, old, JSONObject().put("group_id", groupId).put("removed", true).toString())
+                    sqlDb.setTransactionSuccessful()
+                } finally { sqlDb.endTransaction() }
+                successResponse(rows > 0, "تم تحديث عضوية المجموعة")
+            } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
