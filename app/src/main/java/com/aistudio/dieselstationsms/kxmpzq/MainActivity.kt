@@ -6336,21 +6336,21 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getGroupScreenPermissionIds(groupId: Long, screenId: Long): String {
-            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupScreenPermissionIds(groupId, screenId)) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getGroupPermissionIds(groupId: Long): String {
-            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupPermissionIds(groupId)) } catch (e: Exception) { errorResponse(e.message) }
         }
 
         @JavascriptInterface
         fun getGroupPermissions(): String {
-            if (!requireIamBridgePermission("settings.read")) return errorResponse("غير مصرح أو انتهت الجلسة")
+            if (!requireIamBridgePermission("settings.update")) return errorResponse("غير مصرح أو انتهت الجلسة")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { dataResponse(db.getGroupPermissions()) } catch (e: Exception) { errorResponse(e.message) }
         }
