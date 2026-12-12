@@ -8,6 +8,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -33,13 +34,7 @@ class DatabaseHelperUserUpdateContractTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         helper = DatabaseHelper.getInstance(context)
         val db = helper.writableDatabase
-        roleId = db.rawQuery(
-            "SELECT id FROM roles WHERE is_deleted = 0 LIMIT 1",
-            null
-        ).use { cursor ->
-            require(cursor.moveToFirst()) { "The test database must contain an active role" }
-            cursor.getLong(0)
-        }
+        roleId = roleIdFor("STATION_MANAGER")
         employeeId = db.insertOrThrow("employees", null, ContentValues().apply {
             put("uuid", UUID.randomUUID().toString())
             put("employee_code", "EMP-UPDATE-" + UUID.randomUUID().toString().take(8))
@@ -56,6 +51,86 @@ class DatabaseHelperUserUpdateContractTest {
     fun tearDown() {
         DatabaseHelper.closeInstance()
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+    }
+
+    @Test
+    fun createWithoutRoleIdIsRejectedAndAuditedEvenWhenJobTitleMatchesAdmin() {
+        setEmployeeJobTitle("مدير النظام")
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(userPayload().put("job_title", "مدير النظام").put("created_by", targetUserId))
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+    }
+
+    @Test
+    fun createWithExplicitCashierRoleDoesNotInferAccountantFromJobTitle() {
+        setEmployeeJobTitle("محاسب")
+        val cashierRoleId = roleIdFor("CASHIER")
+        val prepared = helper.prepareUserManagementPayload(
+            userPayload().put("role_id", cashierRoleId).put("job_title", "محاسب").put("created_by", targetUserId)
+        )
+        val createdId = helper.addUser(
+            JSONObject(prepared.toString()).put("username", "sec001-cashier").put("password", "test-password-123")
+        )
+        assertTrue(createdId > 0L)
+        assertEquals(cashierRoleId, userRoleId(createdId))
+        assertEquals("محاسب", userJobTitle(createdId))
+        assertFalse(prepared.has("role"))
+    }
+
+    @Test
+    fun updateWithJobTitleOnlyPreservesExistingRoleId() {
+        val originalRoleId = userRoleId(targetUserId)
+        setEmployeeJobTitle("مدير النظام")
+        val prepared = helper.prepareUserManagementPayload(
+            JSONObject().put("id", targetUserId).put("updated_by", targetUserId)
+                .put("employee_id", employeeId).put("full_name", "Updated HR Metadata")
+        )
+        assertFalse(prepared.has("role_id"))
+        assertEquals(1, helper.updateUser(targetUserId, prepared))
+        assertEquals(originalRoleId, userRoleId(targetUserId))
+        assertEquals("مدير النظام", userJobTitle(targetUserId))
+    }
+
+    @Test
+    fun explicitRoleIdWinsWhenJobTitleMatchesAnotherRole() {
+        setEmployeeJobTitle("مدير النظام")
+        val cashierRoleId = roleIdFor("CASHIER")
+        val prepared = helper.prepareUserManagementPayload(
+            userPayload().put("role_id", cashierRoleId).put("job_title", "مدير النظام").put("created_by", targetUserId)
+        )
+        assertEquals(cashierRoleId, prepared.getLong("role_id"))
+        assertEquals("مدير النظام", prepared.getString("job_title"))
+    }
+
+    @Test
+    fun preparingUserPayloadDoesNotChangeAnyExistingUsersRoleIds() {
+        val before = userRoleSnapshot()
+        setEmployeeJobTitle("مدير النظام")
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(userPayload().put("job_title", "مدير النظام").put("created_by", targetUserId))
+        }
+        assertEquals(before, userRoleSnapshot())
+    }
+
+    @Test
+    fun deniedAutoAssignmentAndInvalidRoleAreRecordedAsPermissionDenied() {
+        setEmployeeJobTitle("مدير النظام")
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(userPayload().put("job_title", "مدير النظام").put("created_by", targetUserId))
+        }
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(userPayload().put("role_id", 9_999_999L).put("created_by", targetUserId))
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+        assertTrue(auditCount("INVALID_ROLE_ID") > 0)
+        helper.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM audit_logs WHERE action_type='PERMISSION_DENIED' AND table_name='users' AND user_id=?",
+            arrayOf(targetUserId.toString())
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue(cursor.getInt(0) >= 2)
+        }
     }
 
     @Test
@@ -134,6 +209,50 @@ class DatabaseHelperUserUpdateContractTest {
         assertEquals("Original Target", userFullName(targetUserId))
         assertEquals("Untouched Other", userFullName(otherUserId))
     }
+
+    private fun userPayload(): JSONObject = JSONObject().put("employee_id", employeeId)
+        .put("full_name", "SEC-001 Synthetic User")
+
+    private fun roleIdFor(code: String): Long =
+        helper.readableDatabase.rawQuery(
+            "SELECT id FROM roles WHERE role_code=? AND is_active=1 AND is_deleted=0 LIMIT 1", arrayOf(code)
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Expected active role $code" }
+            cursor.getLong(0)
+        }
+
+    private fun setEmployeeJobTitle(title: String) {
+        helper.writableDatabase.update("employees", ContentValues().apply { put("job_title", title) },
+            "id=?", arrayOf(employeeId.toString()))
+    }
+
+    private fun userRoleId(id: Long): Long =
+        helper.readableDatabase.rawQuery("SELECT role_id FROM users WHERE id=?", arrayOf(id.toString())).use { cursor ->
+            require(cursor.moveToFirst())
+            cursor.getLong(0)
+        }
+
+    private fun userJobTitle(id: Long): String =
+        helper.readableDatabase.rawQuery("SELECT job_title FROM users WHERE id=?", arrayOf(id.toString())).use { cursor ->
+            require(cursor.moveToFirst())
+            cursor.getString(0)
+        }
+
+    private fun userRoleSnapshot(): Map<Long, Long?> =
+        helper.readableDatabase.rawQuery("SELECT id, role_id FROM users ORDER BY id", null).use { cursor ->
+            buildMap {
+                while (cursor.moveToNext()) put(cursor.getLong(0), if (cursor.isNull(1)) null else cursor.getLong(1))
+            }
+        }
+
+    private fun auditCount(reason: String): Int =
+        helper.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM audit_logs WHERE action_type='PERMISSION_DENIED' AND table_name='users' AND new_row_json LIKE ?",
+            arrayOf("%$reason%")
+        ).use { cursor ->
+            require(cursor.moveToFirst())
+            cursor.getInt(0)
+        }
 
     private fun insertUser(username: String, fullName: String): Long =
         helper.writableDatabase.insertOrThrow("users", null, ContentValues().apply {

@@ -38907,6 +38907,30 @@ private fun postSalesReversalJournal(
         return result
     }
 
+    private fun auditUserRolePermissionDenied(data: JSONObject, reason: String, requestedRoleId: Long) {
+        val db = writableDatabase
+        val actorCandidate = data.optLong("updated_by", 0L).takeIf { it > 0L } ?: data.optLong("created_by", 0L)
+        val actorId = if (actorCandidate > 0L) {
+            db.rawQuery("SELECT 1 FROM users WHERE id = ? AND is_deleted = 0 LIMIT 1", arrayOf(actorCandidate.toString()))
+                .use { cursor -> if (cursor.moveToFirst()) actorCandidate else 0L }
+        } else 0L
+        val recordId = data.optLong("id", data.optLong("user_id", 0L))
+        val details = JSONObject().put("reason", reason).put("requested_role_id", requestedRoleId)
+            .put("job_title", data.optString("job_title")).put("source", "prepareUserManagementPayload")
+        val values = ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            if (actorId > 0L) put("user_id", actorId) else putNull("user_id")
+            put("action_type", "PERMISSION_DENIED")
+            put("table_name", "users")
+            if (recordId > 0L) put("record_id", recordId) else putNull("record_id")
+            putNull("old_row_json")
+            put("new_row_json", details.toString())
+            put("changed_columns", "role_id")
+            put("created_at", getCurrentDateTime())
+        }
+        db.insertOrThrow("audit_logs", null, values)
+    }
+
     fun prepareUserManagementPayload(input: org.json.JSONObject): org.json.JSONObject {
         val data = org.json.JSONObject(input.toString())
         val employeeId = data.optLong("employee_id", 0L)
@@ -38915,59 +38939,63 @@ private fun postSalesReversalJournal(
         val employeeColumns = managementColumns("employees")
         managementRequired(employeeColumns, "employees", "id")
         managementRequired(employeeColumns, "employees", "job_title")
+        check("role_id" in userColumns) { "جدول users لا يحتوي role_id؛ تم رفض تجهيز صلاحيات المستخدم" }
 
         managementEmployee(employeeId)?.use { cursor ->
-  require(cursor.moveToFirst()) { "الموظف المحدد غير موجود في SQLite" }
-  require(managementEmployeeIsActive(cursor)) { "الموظف المحدد غير نشط ولا يمكن ربط حساب المستخدم به" }
-  val jobTitle = managementValue(cursor, "job_title")?.trim().orEmpty()
-  require(jobTitle.isNotBlank()) { "الموظف المحدد لا يملك employees.job_title" }
-  data.put("employee_id", employeeId)
-  if ("job_title" in userColumns) data.put("job_title", jobTitle)
-  if ("department" in userColumns) {
-      val department = managementValue(cursor, "department", "department_name")
-      if (!department.isNullOrBlank()) data.put("department", department)
-  }
-  if ("role" in userColumns) data.put("role", jobTitle) else data.remove("role")
+            require(cursor.moveToFirst()) { "الموظف المحدد غير موجود في SQLite" }
+            require(managementEmployeeIsActive(cursor)) { "الموظف المحدد غير نشط ولا يمكن ربط حساب المستخدم به" }
+            val employeeJobTitle = managementValue(cursor, "job_title")?.trim().orEmpty()
+            val jobTitle = data.optString("job_title").trim().ifBlank { employeeJobTitle }
+            require(jobTitle.isNotBlank()) { "الموظف المحدد لا يملك employees.job_title" }
+            data.put("employee_id", employeeId)
+            if ("job_title" in userColumns) data.put("job_title", jobTitle)
+            if ("department" in userColumns && !data.has("department")) {
+                managementValue(cursor, "department", "department_name")?.takeIf { it.isNotBlank() }
+                    ?.let { data.put("department", it) }
+            }
+            // job_title is HR metadata only. It must never populate the legacy role field.
         }
 
-        if ("role_id" in userColumns) {
-  var matchedRoleId = 0L
-  if (getReadableDatabase().query("sqlite_master", arrayOf("name"), "type = ? AND name = ?", arrayOf("table", "roles"), null, null, null, "1").use { it.moveToFirst() }) {
-      getReadableDatabase().query("roles", null, null, null, null, null, "id").use { cursor ->
-          val jobTitle = data.optString("job_title").trim()
-          while (cursor.moveToNext()) {
-              val name = managementValue(cursor, "role_name_ar", "role_name", "role_code")?.trim().orEmpty()
-              if (name.equals(jobTitle, ignoreCase = true) || name.lowercase() == jobTitle.lowercase()) {
-                  matchedRoleId = managementLong(cursor, "id") ?: 0L
-                  if (matchedRoleId > 0L) break
-              }
-          }
-      }
-  }
-  val roleInfo = managementTableColumnInfo("users", "role_id")
-  val requiredRole = roleInfo?.second == 1 && roleInfo.third == null
-  if (matchedRoleId > 0L) {
-      data.put("role_id", matchedRoleId)
-  } else if (requiredRole) {
-      throw IllegalStateException("لا يوجد سجل roles مطابق لـ employees.job_title: ${data.optString("job_title")}")
-  } else {
-      data.remove("role_id")
-  }
-        } else {
-  data.remove("role_id")
+        // MainActivity supplies updated_by for updates; direct contracts may supply id/user_id.
+        val isUpdate = data.optLong("id", 0L) > 0L || data.optLong("user_id", 0L) > 0L ||
+            data.optLong("updated_by", 0L) > 0L
+        val explicitRoleId = data.optLong("role_id", 0L)
+
+        if (!isUpdate && !data.has("role_id")) {
+            auditUserRolePermissionDenied(data, "MISSING_ROLE_ID", 0L)
+            throw IllegalArgumentException("role_id إلزامي عند إنشاء مستخدم")
         }
+        if (data.has("role_id")) {
+            if (explicitRoleId <= 0L) {
+                auditUserRolePermissionDenied(data, "INVALID_ROLE_ID", explicitRoleId)
+                throw IllegalArgumentException("الدور المحدد غير صالح")
+            }
+            val exists = getReadableDatabase().rawQuery(
+                "SELECT 1 FROM roles WHERE id = ? AND is_active = 1 AND is_deleted = 0 LIMIT 1",
+                arrayOf(explicitRoleId.toString())
+            ).use { cursor -> cursor.moveToFirst() }
+            if (!exists) {
+                auditUserRolePermissionDenied(data, "INVALID_ROLE_ID", explicitRoleId)
+                throw IllegalArgumentException("الدور المحدد غير موجود أو غير نشط")
+            }
+            data.put("role_id", explicitRoleId)
+        } else if (!isUpdate) {
+            auditUserRolePermissionDenied(data, "MISSING_ROLE_ID", 0L)
+            throw IllegalArgumentException("role_id إلزامي عند إنشاء مستخدم")
+        }
+        // If an update omits role_id, keep it absent so updateUser() preserves the stored value.
 
         val stationId = data.optLong("station_id", 0L)
         if (stationId > 0L) {
-  val stationColumns = managementColumns("stations")
-  managementRequired(stationColumns, "stations", "id")
-  managementRequired(stationColumns, "stations", "branch_id")
-  managementRequired(stationColumns, "stations", "company_id")
-  getReadableDatabase().query("stations", null, "id = ?", arrayOf(stationId.toString()), null, null, null, "1").use { cursor ->
-      require(cursor.moveToFirst()) { "المحطة المحددة غير موجودة في SQLite" }
-      managementLong(cursor, "branch_id")?.let { if ("branch_id" in userColumns) data.put("branch_id", it) }
-      managementLong(cursor, "company_id")?.let { if ("company_id" in userColumns) data.put("company_id", it) }
-  }
+            val stationColumns = managementColumns("stations")
+            managementRequired(stationColumns, "stations", "id")
+            managementRequired(stationColumns, "stations", "branch_id")
+            managementRequired(stationColumns, "stations", "company_id")
+            getReadableDatabase().query("stations", null, "id = ?", arrayOf(stationId.toString()), null, null, null, "1").use { cursor ->
+                require(cursor.moveToFirst()) { "المحطة المحددة غير موجودة في SQLite" }
+                managementLong(cursor, "branch_id")?.let { if ("branch_id" in userColumns) data.put("branch_id", it) }
+                managementLong(cursor, "company_id")?.let { if ("company_id" in userColumns) data.put("company_id", it) }
+            }
         }
         return data
     }
