@@ -133,6 +133,103 @@ class DatabaseHelperUserUpdateContractTest {
         }
     }
 
+
+    @Test
+    fun sec001bCreateWithUpdatedByAndMissingRoleIsRejectedAndAudited() {
+        val payload = userPayload().put("updated_by", targetUserId)
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(payload)
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+    }
+
+    @Test
+    fun sec001bCreateWithUpdatedByAndExplicitCashierRoleSucceedsAndStripsUpdatedBy() {
+        val cashierRoleId = roleIdFor("CASHIER")
+        val payload = userPayload().put("updated_by", targetUserId)
+            .put("role_id", cashierRoleId)
+            .put("username", "sec001b-updated-by")
+            .put("password", "test-password-123")
+        val prepared = helper.prepareUserManagementPayload(payload)
+        val createdId = helper.addUser(prepared)
+        assertTrue(createdId > 0L)
+        assertEquals(cashierRoleId, userRoleId(createdId))
+        assertFalse("addUser must strip caller-supplied updated_by", prepared.has("updated_by"))
+    }
+
+    @Test
+    fun sec001bCreateWithCreatedByAndMissingRoleIsRejected() {
+        val payload = userPayload().put("created_by", targetUserId)
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(payload)
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+    }
+
+    @Test
+    fun sec001bUpdateWithUpdatedByAndNoRoleIdPreservesStoredRole() {
+        val originalRoleId = userRoleId(targetUserId)
+        val prepared = helper.prepareUserManagementPayload(
+            JSONObject().put("id", targetUserId).put("updated_by", otherUserId)
+                .put("employee_id", employeeId).put("full_name", "SEC001b update")
+        )
+        assertFalse(prepared.has("role_id"))
+        assertEquals(1, helper.updateUser(targetUserId, prepared))
+        assertEquals(originalRoleId, userRoleId(targetUserId))
+    }
+
+    @Test
+    fun sec001bUpdateWithExplicitIdAndRoleIdUsesRequestedRole() {
+        val cashierRoleId = roleIdFor("CASHIER")
+        val prepared = helper.prepareUserManagementPayload(
+            JSONObject().put("id", targetUserId).put("employee_id", employeeId)
+                .put("full_name", "SEC001b explicit role").put("role_id", cashierRoleId)
+        )
+        assertEquals(cashierRoleId, prepared.getLong("role_id"))
+        assertEquals(1, helper.updateUser(targetUserId, prepared))
+        assertEquals(cashierRoleId, userRoleId(targetUserId))
+    }
+
+    @Test
+    fun sec001bCreateWithUserIdButNoExplicitRoleIsRejected() {
+        val payload = userPayload().put("user_id", 99L)
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(payload)
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+    }
+
+    @Test
+    fun sec001bAdminJobTitleAndUpdatedByCannotBypassExplicitRoleRequirement() {
+        setEmployeeJobTitle("مدير النظام")
+        val payload = userPayload().put("job_title", "مدير النظام").put("updated_by", targetUserId)
+        assertThrows(IllegalArgumentException::class.java) {
+            helper.prepareUserManagementPayload(payload)
+        }
+        assertTrue(auditCount("MISSING_ROLE_ID") > 0)
+    }
+
+    @Test
+    fun sec001bEveryRejectedCreateBypassWritesPermissionDeniedAudit() {
+        val attempts = listOf(
+            userPayload().put("updated_by", targetUserId),
+            userPayload().put("created_by", targetUserId),
+            userPayload().put("user_id", 99L)
+        )
+        attempts.forEach { payload ->
+            assertThrows(IllegalArgumentException::class.java) {
+                helper.prepareUserManagementPayload(payload)
+            }
+        }
+        helper.readableDatabase.rawQuery(
+            "SELECT COUNT(*) FROM audit_logs WHERE action_type='PERMISSION_DENIED' AND table_name='users' AND new_row_json LIKE '%MISSING_ROLE_ID%'",
+            null
+        ).use { cursor ->
+            assertTrue(cursor.moveToFirst())
+            assertTrue("each bypass attempt must be audited", cursor.getInt(0) >= attempts.size)
+        }
+    }
+
     @Test
     fun updateUserUsesTheExplicitIdAndChangesOnlyTheTargetRow() {
         val payload = JSONObject()

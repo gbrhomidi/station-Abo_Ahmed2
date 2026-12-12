@@ -16551,6 +16551,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     }
 
     fun addUser(data: JSONObject): Long {
+        // Creation is never an update. Ignore caller-supplied update metadata.
+        data.remove("updated_by")
         dbLock.lock()
         return try {
             val db = writableDatabase
@@ -38956,9 +38958,9 @@ private fun postSalesReversalJournal(
             // job_title is HR metadata only. It must never populate the legacy role field.
         }
 
-        // MainActivity supplies updated_by for updates; direct contracts may supply id/user_id.
-        val isUpdate = data.optLong("id", 0L) > 0L || data.optLong("user_id", 0L) > 0L ||
-            data.optLong("updated_by", 0L) > 0L
+        // Only the explicit target record id distinguishes an update from a create.
+        // Actor metadata (created_by/updated_by) and user_id are never operation selectors.
+        val isUpdate = data.has("id") && data.optLong("id", 0L) > 0L
         val explicitRoleId = data.optLong("role_id", 0L)
 
         if (!isUpdate && !data.has("role_id")) {
