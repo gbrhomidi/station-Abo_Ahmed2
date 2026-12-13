@@ -296,6 +296,78 @@ class MainActivityHrBridgePermissionTest {
         assertTrue("Expected an audited PERMISSION_DENIED for hr.approve", denialCount >= 1L)
     }
 
+    @Test
+    fun t_b4_2_5_cashierViewerCannotSaveAttendanceAndNoRowIsInserted() {
+        val db = helper.writableDatabase
+        assertFalse("CASHIER must not have hr.create", helper.hasPermission(viewerId, "hr.create", stationId))
+
+        val beforeAttendance = scalarLong("SELECT COUNT(*) FROM attendance")
+        val response = JSONObject(
+            bridge.saveAttendanceRecord(
+                JSONObject()
+                    .put("employee_id", 1)
+                    .put("attendance_date", "2026-12-13")
+                    .toString()
+            )
+        )
+
+        assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue(
+            "Denial must identify hr.create; response=$response",
+            error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true)
+        )
+        assertEquals(
+            "Denied saveAttendanceRecord must not insert an attendance row",
+            beforeAttendance,
+            scalarLong("SELECT COUNT(*) FROM attendance")
+        )
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.create"%'""",
+            viewerId
+        )
+        assertTrue("Expected an audited PERMISSION_DENIED for attendance hr.create", denialCount >= 1L)
+    }
+
+    @Test
+    fun t_b4_2_6_cashierViewerCannotSavePayrollAndNoRowIsInserted() {
+        val db = helper.writableDatabase
+        assertFalse("CASHIER must not have hr.create", helper.hasPermission(viewerId, "hr.create", stationId))
+
+        val beforePayroll = scalarLong("SELECT COUNT(*) FROM payroll")
+        val response = JSONObject(
+            bridge.savePayrollRecord(
+                JSONObject()
+                    .put("payroll_year", 2026)
+                    .put("payroll_month", 12)
+                    .put("period_start", "2026-12-01")
+                    .put("period_end", "2026-12-31")
+                    .toString()
+            )
+        )
+
+        assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue(
+            "Denial must identify hr.create; response=$response",
+            error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true)
+        )
+        assertEquals(
+            "Denied savePayrollRecord must not insert a payroll row",
+            beforePayroll,
+            scalarLong("SELECT COUNT(*) FROM payroll")
+        )
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.create"%'""",
+            viewerId
+        )
+        assertTrue("Expected an audited PERMISSION_DENIED for payroll hr.create", denialCount >= 1L)
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
