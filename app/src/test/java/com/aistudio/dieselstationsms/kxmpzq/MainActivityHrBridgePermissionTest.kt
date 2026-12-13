@@ -153,6 +153,65 @@ class MainActivityHrBridgePermissionTest {
         )
     }
 
+    @Test
+    fun t_b4_2_2_cashierViewerCannotUpdateEmployeeAndExistingRowRemainsUnchanged() {
+        val db = helper.writableDatabase
+        assertFalse(
+            "CASHIER must not have hr.update",
+            helper.hasPermission(viewerId, "hr.update", stationId)
+        )
+
+        val employeeId = db.insertOrThrow("employees", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("employee_code", "HR-UPD-" + UUID.randomUUID().toString().take(8))
+            put("full_name", "Original Protected Employee")
+            put("job_title", "Operator")
+            put("hire_date", "2026-01-01")
+            put("status", "active")
+        })
+        val beforeName = db.rawQuery(
+            "SELECT full_name FROM employees WHERE id = ?",
+            arrayOf(employeeId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Employee fixture must exist before update" }
+            cursor.getString(0)
+        }
+
+        val response = JSONObject(
+            bridge.updateEmployeeRecord(
+                employeeId,
+                JSONObject()
+                    .put("full_name", "Unauthorized Employee Change")
+                    .put("station_id", stationId)
+                    .toString()
+            )
+        )
+
+        assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue(
+            "Denial must identify hr.update; response=$response",
+            error.contains("صلاحية") || error.contains("hr.update", ignoreCase = true)
+        )
+
+        val afterName = db.rawQuery(
+            "SELECT full_name FROM employees WHERE id = ?",
+            arrayOf(employeeId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Denied update must not delete the employee fixture" }
+            cursor.getString(0)
+        }
+        assertEquals("Denied update must leave the employee row unchanged", beforeName, afterName)
+
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.update"%'""",
+            viewerId
+        )
+        assertTrue("Expected an audited PERMISSION_DENIED for hr.update", denialCount >= 1L)
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
