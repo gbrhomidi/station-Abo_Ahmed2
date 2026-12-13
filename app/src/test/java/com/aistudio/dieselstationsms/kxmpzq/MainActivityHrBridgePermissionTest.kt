@@ -625,6 +625,244 @@ class MainActivityHrBridgePermissionTest {
         assertTrue("Expected PERMISSION_DENIED audit for hr.performance.create", denialCount >= 1L)
     }
 
+
+    @Test
+    fun t_b4_2_14_stationManagerCanAttemptNewEmployeePerformanceWithoutCreateGrant() {
+        val db = helper.writableDatabase
+        val managerId = createStationManagerSession("t-b4-2-14")
+
+        val explicitGrantCount = scalarLong(
+            """SELECT COUNT(*) FROM user_permissions up
+               JOIN permissions p ON p.id = up.permission_id
+               WHERE up.user_id = ? AND p.permission_code = 'hr.performance.create'
+                 AND up.is_granted = 1""",
+            managerId
+        )
+        assertEquals("T-B4.2-14 manager fixture must have no explicit hr.performance.create grant", 0L, explicitGrantCount)
+
+        val response = JSONObject(
+            bridge.saveEmployeePerformance(
+                """{"subject_type":"employee","id":0,"review_month":"2026-12"}"""
+            )
+        )
+        val error = response.optString("error", "") + " " + response.optString("message", "")
+        assertFalse("STATION_MANAGER must not be denied by the performance-create gate: $response",
+            error.contains("صلاحية") || error.contains("hr.performance.create", ignoreCase = true))
+        assertEquals(
+            "Privileged STATION_MANAGER must not emit PERMISSION_DENIED for hr.performance.create",
+            0L,
+            scalarLong(
+                """SELECT COUNT(*) FROM audit_logs
+                   WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                     AND new_row_json LIKE '%"permission":"hr.performance.create"%'""",
+                managerId
+            )
+        )
+        // Missing employee_id / score may fail downstream validation. The contract here
+        // is that the privileged role passes the permission gate without an explicit grant.
+        assertTrue("The response must be either a successful save or a downstream validation error",
+            response.has("success") || response.has("error"))
+    }
+
+    @Test
+    fun t_b4_2_15_cashierWithCreateOnlyGrantCannotUpdateExistingEmployeePerformance() {
+        val db = helper.writableDatabase
+        val createPermissionId = db.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code = 'hr.performance.create' AND is_active = 1 AND is_deleted = 0",
+            null
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Seeded hr.performance.create permission must exist" }
+            cursor.getLong(0)
+        }
+        db.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", viewerId)
+            put("permission_id", createPermissionId)
+            put("is_granted", 1)
+            put("reason", "T-B4.2-15 create-only permission fixture")
+            put("set_by", viewerId)
+        })
+        assertTrue("CASHIER must have the explicit create grant",
+            helper.hasPermission(viewerId, "hr.performance.create", stationId))
+        assertFalse("Create-only CASHIER must not have hr.performance.update",
+            helper.hasPermission(viewerId, "hr.performance.update", stationId))
+
+        val employeeId = db.insertOrThrow("employees", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("employee_code", "HR-PERF-" + UUID.randomUUID().toString().take(8))
+            put("full_name", "Performance Split Fixture")
+            put("job_title", "Operator")
+            put("hire_date", "2026-01-01")
+            put("station_id", stationId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        val performanceId = db.insertOrThrow("employee_performance", null, ContentValues().apply {
+            put("uuid", "PERF-TEST-" + UUID.randomUUID().toString())
+            put("employee_id", employeeId)
+            put("review_month", "2026-11")
+            put("score", 4)
+            put("status", "draft")
+            put("created_by", viewerId)
+        })
+        val beforeScore = scalarLong(
+            "SELECT CAST(score AS INTEGER) FROM employee_performance WHERE id = ?",
+            performanceId
+        )
+        assertEquals("Performance fixture must start at score=4", 4L, beforeScore)
+
+        val response = JSONObject(
+            bridge.saveEmployeePerformance(
+                JSONObject()
+                    .put("subject_type", "employee")
+                    .put("id", performanceId)
+                    .put("employee_id", employeeId)
+                    .put("review_month", "2026-11")
+                    .put("score", 2)
+                    .put("notes", "Unauthorized update attempt")
+                    .toString()
+            )
+        )
+        assertFalse("Create-only grant must not authorize an existing performance update: $response",
+            response.optBoolean("success", true))
+        val error = response.optString("error", "") + " " + response.optString("message", "")
+        assertTrue("Denied update must identify hr.performance.update: $response",
+            error.contains("hr.performance.update", ignoreCase = true) || error.contains("صلاحية"))
+
+        val updateDenials = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.performance.update"%'""",
+            viewerId
+        )
+        assertTrue("Audit must record hr.performance.update denial, not hr.performance.create", updateDenials >= 1L)
+        assertEquals(
+            "The create-only user must not change the existing performance score",
+            4L,
+            scalarLong("SELECT CAST(score AS INTEGER) FROM employee_performance WHERE id = ?", performanceId)
+        )
+        assertEquals(
+            "The denied update must not be misclassified as hr.performance.create",
+            0L,
+            scalarLong(
+                """SELECT COUNT(*) FROM audit_logs
+                   WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                     AND new_row_json LIKE '%"permission":"hr.performance.create"%'""",
+                viewerId
+            )
+        )
+    }
+
+    @Test
+    fun t_b4_2_16_auditRecordsHrCreateDeniedAndPrivilegedOutcome() {
+        val db = helper.writableDatabase
+        assertFalse("CASHIER fixture must not have hr.create",
+            helper.hasPermission(viewerId, "hr.create", stationId))
+
+        val deniedResponse = JSONObject(
+            bridge.saveEmployeeRecord(
+                JSONObject()
+                    .put("employee_code", "AUDIT-DENIED-" + UUID.randomUUID().toString().take(8))
+                    .put("full_name", "Must Remain Denied")
+                    .put("job_title", "Operator")
+                    .put("hire_date", "2026-01-01")
+                    .put("role_id", 4)
+                    .put("station_id", stationId)
+                    .toString()
+            )
+        )
+        assertFalse("CASHIER saveEmployeeRecord must be denied: $deniedResponse",
+            deniedResponse.optBoolean("success"))
+        val deniedError = deniedResponse.optString("error", "") + " " + deniedResponse.optString("message", "")
+        assertTrue("CASHIER denial must identify hr.create",
+            deniedError.contains("صلاحية") || deniedError.contains("hr.create", ignoreCase = true))
+
+        val deniedAuditCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.create"%'
+                 AND new_row_json LIKE '%"success":false%'""",
+            viewerId
+        )
+        assertTrue("Audit must persist DENIED + permission=hr.create + success=false", deniedAuditCount >= 1L)
+
+        val managerId = createStationManagerSession("t-b4-2-16")
+        val managerResponse = JSONObject(
+            bridge.saveEmployeeRecord(
+                JSONObject()
+                    .put("employee_code", "AUDIT-MANAGER-" + UUID.randomUUID().toString().take(8))
+                    .put("full_name", "Privileged Audit Test Employee")
+                    .put("job_title", "Operator")
+                    .put("hire_date", "2026-01-01")
+                    .put("role_id", 4)
+                    .put("station_id", stationId)
+                    .toString()
+            )
+        )
+        val managerError = managerResponse.optString("error", "") + " " + managerResponse.optString("message", "")
+        assertFalse("STATION_MANAGER save must not be rejected by hr.create permission gate: $managerResponse",
+            managerError.contains("صلاحية") || managerError.contains("hr.create", ignoreCase = true))
+        assertEquals(
+            "STATION_MANAGER attempt must not produce a PERMISSION_DENIED audit for hr.create",
+            0L,
+            scalarLong(
+                """SELECT COUNT(*) FROM audit_logs
+                   WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                     AND new_row_json LIKE '%"permission":"hr.create"%'""",
+                managerId
+            )
+        )
+
+        val successAuditCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'OPERATION_SUCCESS'
+                 AND new_row_json LIKE '%"permission":"hr.create"%'
+                 AND new_row_json LIKE '%"success":true%'""",
+            managerId
+        )
+        if (managerResponse.optBoolean("success")) {
+            assertTrue("Successful privileged save must have an OPERATION_SUCCESS audit", successAuditCount >= 1L)
+        } else {
+            // A non-permission FK/validation error is acceptable; it must not become DENIED.
+            assertEquals("A failed non-permission save must not claim OPERATION_SUCCESS", 0L, successAuditCount)
+        }
+    }
+
+    private fun createStationManagerSession(label: String): Long {
+        val db = helper.writableDatabase
+        val roleId = 3L
+        val roleCode = db.rawQuery(
+            "SELECT role_code FROM roles WHERE id = ? AND is_active = 1 AND is_deleted = 0",
+            arrayOf(roleId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Seeded STATION_MANAGER role_id=3 must exist" }
+            cursor.getString(0)
+        }
+        assertEquals("role_id=3 must be STATION_MANAGER", "STATION_MANAGER", roleCode)
+
+        val managerId = db.insertOrThrow("users", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("username", "$label-manager-" + UUID.randomUUID().toString().take(8))
+            put("password_hash", "synthetic-test-password-hash")
+            put("password_salt", "synthetic-test-password-salt")
+            put("full_name", "HR Privileged Test Manager")
+            put("role_id", roleId)
+            put("station_id", stationId)
+            put("company_id", companyId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        val managerToken = "$label-session-" + UUID.randomUUID()
+        val sessionId = helper.createUserSession(managerId, managerToken, "2099-12-31 23:59:59")
+        require(sessionId > 0L) { "STATION_MANAGER session must be persisted" }
+        assertEquals("Persisted manager session must resolve to its principal",
+            managerId, helper.getActiveSessionUserId(managerToken))
+        activity.sharedPrefs.edit()
+            .putString("auth_token", managerToken)
+            .putLong("user_id", managerId)
+            .commit()
+        return managerId
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
