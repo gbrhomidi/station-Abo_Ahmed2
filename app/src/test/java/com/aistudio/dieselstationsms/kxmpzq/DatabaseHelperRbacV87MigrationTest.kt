@@ -73,7 +73,12 @@ class DatabaseHelperRbacV87MigrationTest {
             try { raw.version = 86 } finally { raw.close() }
             val upgraded = DatabaseHelper.getInstance(context).writableDatabase
             assertEquals(87, upgraded.version)
-            assertEquals("T-B4.2.3-10 permissions idempotent", permissions, scalar(upgraded, "SELECT COUNT(*) FROM permissions"))
+            // Compatibility repair may add unrelated module search/import permissions on upgrade.
+            // Assert idempotency only for the twelve permissions owned by V87, not the global catalog.
+            assertEquals("T-B4.2.3-10 V87 permissions remain exactly twelve", 12,
+                scalar(upgraded, "SELECT COUNT(*) FROM permissions WHERE permission_code IN ($codes) AND is_active=1 AND is_deleted=0"))
+            assertEquals("T-B4.2.3-10 no duplicate V87 permission codes", 0,
+                scalar(upgraded, "SELECT COUNT(*) FROM (SELECT permission_code FROM permissions WHERE permission_code IN ($codes) GROUP BY permission_code HAVING COUNT(*) > 1)"))
             assertEquals("T-B4.2.3-10 screens idempotent", screens, scalar(upgraded, "SELECT COUNT(*) FROM screens"))
             assertEquals("T-B4.2.3-10 bindings idempotent", bindings, scalar(upgraded, "SELECT COUNT(*) FROM screen_permissions"))
             assertEquals("no role grant drift", roleGrants, scalar(upgraded, "SELECT COUNT(*) FROM role_permissions"))
