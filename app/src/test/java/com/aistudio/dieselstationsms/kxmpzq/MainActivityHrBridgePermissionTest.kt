@@ -450,6 +450,71 @@ class MainActivityHrBridgePermissionTest {
         )
     }
 
+
+    @Test
+    fun t_b4_2_8_cashierWithExplicitHrCreateGrantIsNotDenied() {
+        val db = helper.writableDatabase
+        val permissionId = db.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code = 'hr.create' AND is_active = 1 AND is_deleted = 0", null
+        ).use { cursor -> require(cursor.moveToFirst()) { "Seeded hr.create permission must exist" }; cursor.getLong(0) }
+        db.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", viewerId); put("permission_id", permissionId); put("is_granted", 1)
+            put("reason", "T-B4.2-8 explicit grant fixture"); put("set_by", viewerId)
+        })
+        assertTrue("Explicit hr.create grant must be effective for CASHIER", helper.hasPermission(viewerId, "hr.create", stationId))
+        val beforeEmployees = scalarLong("SELECT COUNT(*) FROM employees")
+        val response = JSONObject(bridge.saveEmployeeRecord(
+            JSONObject().put("employee_code", "GRANT-HR-" + UUID.randomUUID().toString().take(8))
+                .put("full_name", "Explicit Grant Test Employee").put("job_title", "فني")
+                .put("hire_date", "2026-12-14").put("role_id", 4).put("station_id", stationId).toString()
+        ))
+        val error = response.optString("error", "")
+        assertFalse("Explicit hr.create grant must not be DENIED; response=$response",
+            error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true))
+        assertEquals("Explicit grant must not create a PERMISSION_DENIED audit for hr.create", 0L, scalarLong(
+            """SELECT COUNT(*) FROM audit_logs WHERE user_id = ? AND action_type = 'PERMISSION_DENIED' AND new_row_json LIKE '%hr.create%'""", viewerId))
+        val successCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs WHERE user_id = ? AND action_type = 'OPERATION_SUCCESS' AND new_row_json LIKE '%hr.create%'""", viewerId)
+        if (response.optBoolean("success")) {
+            assertEquals("Successful granted save must be audited exactly once", 1L, successCount)
+            assertEquals("Successful granted save must persist one employee", beforeEmployees + 1L, scalarLong("SELECT COUNT(*) FROM employees"))
+        } else {
+            assertEquals("A failed validation/FK save must not emit operation-success audit", 0L, successCount)
+        }
+    }
+
+    @Test
+    fun t_b4_2_9_oldWarehouseSaveSignatureDoesNotRequireHrCreate() {
+        assertFalse("CASHIER fixture must not have hr.create", helper.hasPermission(viewerId, "hr.create", stationId))
+        val beforeWarehouses = scalarLong("SELECT COUNT(*) FROM warehouses")
+        val response = JSONObject(bridge.saveWarehouseRecord(
+            JSONObject().put("warehouse_name", "WH1-" + UUID.randomUUID().toString().take(6))
+                .put("station_id", stationId).toString()
+        ))
+        val error = response.optString("error", "")
+        assertFalse("Legacy inventory save must not require hr.create; response=$response", error.contains("hr.create", ignoreCase = true))
+        assertFalse("Legacy inventory save must not require any hr.* permission; response=$response", error.contains("صلاحية hr.", ignoreCase = true))
+        assertEquals("Legacy inventory wrapper must not write an HR permission denial", 0L, scalarLong(
+            """SELECT COUNT(*) FROM audit_logs WHERE user_id = ? AND action_type = 'PERMISSION_DENIED' AND new_row_json LIKE '%hr.%'""", viewerId))
+        val afterWarehouses = scalarLong("SELECT COUNT(*) FROM warehouses")
+        assertEquals("Warehouse DB state must reflect only an actual successful save",
+            if (response.optBoolean("success")) beforeWarehouses + 1L else beforeWarehouses, afterWarehouses)
+    }
+
+    @Test
+    fun t_b4_2_10_oldVehicleUpdateSignatureDoesNotRequireHrUpdate() {
+        assertFalse("CASHIER fixture must not have hr.update", helper.hasPermission(viewerId, "hr.update", stationId))
+        val beforeTarget = scalarLong("SELECT COUNT(*) FROM vehicles WHERE id = 999")
+        val response = JSONObject(bridge.updateVehicleRecord(999L, """{"plate":"X"}"""))
+        val error = response.optString("error", "")
+        assertFalse("Legacy vehicle update must not require hr.update; response=$response", error.contains("hr.update", ignoreCase = true))
+        assertFalse("Legacy vehicle update must not require any hr.* permission; response=$response", error.contains("صلاحية hr.", ignoreCase = true))
+        assertEquals("Legacy vehicle wrapper must not write an HR permission denial", 0L, scalarLong(
+            """SELECT COUNT(*) FROM audit_logs WHERE user_id = ? AND action_type = 'PERMISSION_DENIED' AND new_row_json LIKE '%hr.%'""", viewerId))
+        assertEquals("Updating nonexistent vehicle 999 must not mutate vehicle rows", beforeTarget,
+            scalarLong("SELECT COUNT(*) FROM vehicles WHERE id = 999"))
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
