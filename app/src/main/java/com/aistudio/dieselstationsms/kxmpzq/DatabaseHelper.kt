@@ -21252,6 +21252,45 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
     // باقي الدوال كما هي في الملف الأصلي (بدءاً من هنا جميع الدوال المتبقية)
     // ========================================================================
 
+    /**
+     * Append-only security audit event emitted by the authenticated Native Bridge.
+     * The existing audit_logs schema and its no-update/no-delete triggers remain authoritative.
+     */
+    fun logAudit(
+        userId: Long,
+        actionType: String,
+        permission: String,
+        recordId: Long? = null,
+        stationId: Long,
+        success: Boolean,
+        details: String? = null
+    ): Long {
+        require(userId > 0L) { "Audit actor is invalid" }
+        require(actionType.isNotBlank()) { "Audit action type is required" }
+        require(permission.isNotBlank()) { "Audit permission is required" }
+        require(stationId > 0L) { "Audit station is invalid" }
+        dbLock.lock()
+        return try {
+            val payload = JSONObject()
+                .put("permission", permission)
+                .put("station_id", stationId)
+                .put("success", success)
+            if (!details.isNullOrBlank()) payload.put("details", details)
+            val values = ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("user_id", userId)
+                put("action_type", actionType)
+                put("table_name", "Native Bridge")
+                if (recordId != null && recordId > 0L) put("record_id", recordId)
+                put("new_row_json", payload.toString())
+                put("created_at", getCurrentDateTime())
+            }
+            writableDatabase.insertOrThrow("audit_logs", null, values)
+        } finally {
+            dbLock.unlock()
+        }
+    }
+
     // ========================================================================
     // تسجيل النشاطات
     // ========================================================================
