@@ -368,6 +368,88 @@ class MainActivityHrBridgePermissionTest {
         assertTrue("Expected an audited PERMISSION_DENIED for payroll hr.create", denialCount >= 1L)
     }
 
+
+    @Test
+    fun t_b4_2_7_stationManagerPrivilegedBypassAcrossAllTwelveHrOperations() {
+        val db = helper.writableDatabase
+        val stationManagerRoleId = 3L
+        val roleCode = db.rawQuery(
+            "SELECT role_code FROM roles WHERE id = ? AND is_active = 1 AND is_deleted = 0",
+            arrayOf(stationManagerRoleId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Seeded role_id=3 must exist" }
+            cursor.getString(0)
+        }
+        assertEquals("role_id=3 must be STATION_MANAGER", "STATION_MANAGER", roleCode)
+
+        val managerId = db.insertOrThrow("users", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("username", "station-manager-pending-" + UUID.randomUUID().toString().take(8))
+            put("password_hash", "synthetic-test-password-hash")
+            put("password_salt", "synthetic-test-password-salt")
+            put("full_name", "HR Privileged Bypass Test Manager")
+            put("role_id", stationManagerRoleId)
+            put("station_id", stationId)
+            put("company_id", companyId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        val managerUsername = "test_station_manager_$managerId"
+        assertEquals(
+            1,
+            db.update("users", ContentValues().apply { put("username", managerUsername) },
+                "id = ?", arrayOf(managerId.toString()))
+        )
+
+        val managerToken = "hr-station-manager-session-" + UUID.randomUUID()
+        val managerSessionId = helper.createUserSession(
+            managerId, managerToken, "2099-12-31 23:59:59"
+        )
+        assertTrue("STATION_MANAGER session must be persisted", managerSessionId > 0L)
+        assertEquals(managerId, helper.getActiveSessionUserId(managerToken))
+        activity.sharedPrefs.edit()
+            .putString("auth_token", managerToken)
+            .putLong("user_id", managerId)
+            .commit()
+
+        val responses = listOf(
+            bridge.saveEmployeeRecord("""{"full_name":"X","role_id":4,"station_id":$stationId}"""),
+            bridge.updateEmployeeRecord(1L, """{"full_name":"X"}"""),
+            bridge.deleteEmployeeRecord(999L),
+            bridge.resolveEmployeeRecord(1L, "note"),
+            bridge.saveAttendanceRecord("""{"employee_id":1,"attendance_date":"2026-12-13"}"""),
+            bridge.updateAttendanceRecord(999L, "{}"),
+            bridge.deleteAttendanceRecord(999L),
+            bridge.resolveAttendanceRecord(999L, "note"),
+            bridge.savePayrollRecord("""{"payroll_year":2026,"payroll_month":12,"period_start":"2026-12-01","period_end":"2026-12-31"}"""),
+            bridge.updatePayrollRecord(999L, "{}"),
+            bridge.deletePayrollRecord(999L),
+            bridge.resolvePayrollRecord(999L, "note")
+        )
+
+        assertEquals("Exactly 12 HR bridge operations must be exercised", 12, responses.size)
+        responses.forEachIndexed { index, rawResponse ->
+            val response = JSONObject(rawResponse)
+            assertFalse(
+                "Op ${index + 1}: STATION_MANAGER must not receive PERMISSION_DENIED; response=$response",
+                response.optString("error", "").contains("صلاحية")
+            )
+        }
+
+        val deniedCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%hr.%'"""
+        )
+        assertEquals("Privileged STATION_MANAGER operations must not create HR permission denials", 0L, deniedCount)
+
+        assertEquals(
+            "Persisted manager fixture must retain role_id=3",
+            stationManagerRoleId,
+            scalarLong("SELECT role_id FROM users WHERE id = ?", managerId)
+        )
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
