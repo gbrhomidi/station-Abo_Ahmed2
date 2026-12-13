@@ -1,5 +1,6 @@
 package com.aistudio.dieselstationsms.kxmpzq
 
+import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.test.core.app.ApplicationProvider
@@ -9,6 +10,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.UUID
 
 @RunWith(RobolectricTestRunner::class)
 class DatabaseHelperRbacV87MigrationTest {
@@ -39,22 +41,39 @@ class DatabaseHelperRbacV87MigrationTest {
                     JOIN roles r ON r.id=rp.role_id
                     JOIN permissions p ON p.id=rp.permission_id
                     WHERE r.role_code='STATION_MANAGER' AND p.permission_code IN ($codes)"""))
-            val managerUserId = db.rawQuery(
-                """SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id
-                   WHERE r.role_code='STATION_MANAGER' AND u.is_deleted=0
-                     AND COALESCE(u.status,'active')='active' ORDER BY u.id LIMIT 1""", null
-            ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
-            if (managerUserId > 0L) {
-                db.rawQuery("SELECT permission_code FROM permissions WHERE permission_code IN ($codes)", null).use { c ->
-                    while (c.moveToNext()) {
-                        assertTrue("T-B4.2.3-4c: STATION_MANAGER privileged bypass for ${c.getString(0)}",
-                            DatabaseHelper.getInstance(context).hasPermission(managerUserId, c.getString(0)))
-                    }
-                }
+            val stationManagerRoleId = db.rawQuery(
+                "SELECT id FROM roles WHERE role_code='STATION_MANAGER' ORDER BY id LIMIT 1", null
+            ).use { c ->
+                assertTrue("T-B4.2.3-4c: STATION_MANAGER role must exist", c.moveToFirst())
+                c.getLong(0)
             }
-            val screenFlagsBefore = scalar(db, "SELECT COUNT(*) FROM screen_flags")
-            assertEquals("T-B4.2.3-5: baseline screen_flags rows captured", screenFlagsBefore,
-                scalar(db, "SELECT COUNT(*) FROM screen_flags"))
+            // Always create an isolated active manager fixture; absence of a seeded user is not a skip.
+            val managerUserId = db.insertOrThrow("users", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("username", "rbac-v87-manager-${UUID.randomUUID().toString().take(12)}")
+                put("password_hash", "test-only")
+                put("password_salt", "test-only")
+                put("full_name", "RBAC V87 STATION_MANAGER test")
+                put("role_id", stationManagerRoleId)
+                put("station_id", 1)
+                put("status", "active")
+                put("is_deleted", 0)
+            })
+            val managerCodes = mutableListOf<String>()
+            db.rawQuery("SELECT permission_code FROM permissions WHERE permission_code IN ($codes) ORDER BY permission_code", null).use { c ->
+                while (c.moveToNext()) managerCodes += c.getString(0)
+            }
+            assertEquals("T-B4.2.3-4c: all twelve permission fixtures exist", 12, managerCodes.size)
+            managerCodes.forEach { code ->
+                assertTrue("T-B4.2.3-4c: STATION_MANAGER privileged bypass for $code",
+                    DatabaseHelper.getInstance(context).hasPermission(managerUserId, code))
+            }
+            assertEquals("T-B4.2.3-4c: no explicit role_permissions for manager across the twelve permissions", 0,
+                scalar(db, """SELECT COUNT(*) FROM role_permissions
+                    WHERE role_id=? AND permission_id IN (
+                        SELECT id FROM permissions WHERE permission_code IN ($codes)
+                    )""".replace("?", stationManagerRoleId.toString())))
+
             assertEquals("T-B4.2.3-6 hr.read", 1, scalar(db, "SELECT COUNT(*) FROM permissions WHERE permission_code='hr.read' AND is_active=1"))
             assertEquals("T-B4.2.3-7 driver create", 1, scalar(db, "SELECT COUNT(*) FROM permissions WHERE permission_code='vehicles.performance.create' AND is_active=1"))
             assertEquals("T-B4.2.3-8 attendance screen", 1, scalar(db, "SELECT COUNT(*) FROM screens WHERE screen_name='attendance' AND module='hr'"))
@@ -67,10 +86,12 @@ class DatabaseHelperRbacV87MigrationTest {
             val screens = scalar(db, "SELECT COUNT(*) FROM screens")
             val bindings = scalar(db, "SELECT COUNT(*) FROM screen_permissions")
             val roleGrants = scalar(db, "SELECT COUNT(*) FROM role_permissions")
-            val flags = scalar(db, "SELECT COUNT(*) FROM screen_flags")
             DatabaseHelper.closeInstance(context)
             val raw = SQLiteDatabase.openDatabase(context.getDatabasePath(DatabaseHelper.DATABASE_NAME).absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
-            try { raw.version = 86 } finally { raw.close() }
+            val screenFlagsBefore = try {
+                raw.version = 86
+                scalar(raw, "SELECT COUNT(*) FROM screen_flags")
+            } finally { raw.close() }
             val upgraded = DatabaseHelper.getInstance(context).writableDatabase
             assertEquals(87, upgraded.version)
             // Compatibility repair may add unrelated module search/import permissions on upgrade.
@@ -82,8 +103,9 @@ class DatabaseHelperRbacV87MigrationTest {
             assertEquals("T-B4.2.3-10 screens idempotent", screens, scalar(upgraded, "SELECT COUNT(*) FROM screens"))
             assertEquals("T-B4.2.3-10 bindings idempotent", bindings, scalar(upgraded, "SELECT COUNT(*) FROM screen_permissions"))
             assertEquals("no role grant drift", roleGrants, scalar(upgraded, "SELECT COUNT(*) FROM role_permissions"))
-            assertEquals("T-B4.2.3-5: no rows added to screen_flags by migration", flags,
-                scalar(upgraded, "SELECT COUNT(*) FROM screen_flags"))
+            val screenFlagsAfter = scalar(upgraded, "SELECT COUNT(*) FROM screen_flags")
+            assertEquals("T-B4.2.3-5: no rows added to screen_flags by migrateToV87",
+                screenFlagsBefore, screenFlagsAfter)
             assertEquals("SQLite integrity", "ok", upgraded.rawQuery("PRAGMA integrity_check", null).use { it.moveToFirst(); it.getString(0) })
             assertEquals("foreign-key integrity", 0, upgraded.rawQuery("PRAGMA foreign_key_check", null).use { it.count })
         } finally {
