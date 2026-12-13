@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 86
+        const val VERSION = 87
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -339,6 +339,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             ensureModule010Schema(db)
             ensureReportCacheTable(db)
             insertInitialData(db)
+            ensureScreenPermissionsSchema(db)
+            migrateToV87(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
             ensureMessagingPermissions(db)
@@ -456,6 +458,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         ensurePayrollAdjustmentsSchema(db)
                     }
                     84 -> ensureDriverPerformanceSchema(db)
+                    86 -> migrateToV87(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -503,6 +506,53 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         }
     }
 
+    /** B4.2.3 / Migration 3.2.3.5 (V86 -> V87); deliberately creates no role grants. */
+    private fun migrateToV87(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "B4.2.3 migration requires an active transaction" }
+        ensureScreenPermissionsSchema(db)
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar, action, is_active, is_deleted)
+            VALUES
+                ('PER-HR-READ-V1','hr.read','Read HR','عرض الموارد البشرية','hr','الموارد البشرية','read',1,0),
+                ('PER-HR-CREATE-V1','hr.create','Create HR','إنشاء سجلات HR','hr','الموارد البشرية','create',1,0),
+                ('PER-HR-UPDATE-V1','hr.update','Update HR','تعديل سجلات HR','hr','الموارد البشرية','update',1,0),
+                ('PER-HR-DELETE-V1','hr.delete','Delete HR','حذف سجلات HR','hr','الموارد البشرية','delete',1,0),
+                ('PER-HR-APPROVE-V1','hr.approve','Approve HR','اعتماد عمليات HR','hr','الموارد البشرية','approve',1,0),
+                ('PER-HR-ATTENDANCE-CLOCK-V1','hr.attendance.clock','Clock In/Out','تسجيل الحضور والانصراف','hr','الموارد البشرية','clock',1,0),
+                ('PER-HR-PERFORMANCE-READ-V1','hr.performance.read','Read Performance','عرض التقييمات','hr','الموارد البشرية','read',1,0),
+                ('PER-HR-PERFORMANCE-CREATE-V1','hr.performance.create','Create Performance','إنشاء تقييم','hr','الموارد البشرية','create',1,0),
+                ('PER-HR-PERFORMANCE-UPDATE-V1','hr.performance.update','Update Performance','تعديل تقييم','hr','الموارد البشرية','update',1,0),
+                ('PER-HR-PERFORMANCE-DELETE-V1','hr.performance.delete','Delete Performance','حذف تقييم','hr','الموارد البشرية','delete',1,0),
+                ('PER-VEHICLES-PERF-CREATE-V1','vehicles.performance.create','Create Driver Performance','إنشاء تقييم سائق','vehicles','المركبات','create',1,0),
+                ('PER-VEHICLES-PERF-UPDATE-V1','vehicles.performance.update','Update Driver Performance','تعديل تقييم سائق','vehicles','المركبات','update',1,0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screens (uuid, screen_name, module, description, is_active, archived)
+            VALUES
+                ('SCR-ATTENDANCE-V1','attendance','hr','الحضور والانصراف',1,0),
+                ('SCR-PAYROLL-V1','payroll','hr','الرواتب',1,0),
+                ('SCR-EMPLOYEE-PAYMENTS-V1','employee-payments','hr','دفعات الموظفين',1,0),
+                ('SCR-VEHICLES-V1','vehicles','vehicles','المركبات',1,0)
+        """.trimIndent())
+        val mismatchedScreen = db.rawQuery("""
+            SELECT screen_name FROM screens
+            WHERE (screen_name IN ('attendance','payroll','employee-payments') AND COALESCE(module,'') <> 'hr')
+               OR (screen_name='vehicles' AND COALESCE(module,'') <> 'vehicles') LIMIT 1
+        """.trimIndent(), null).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        check(mismatchedScreen == null) { "B4.2.3 screen/module conflict for $mismatchedScreen" }
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1 FROM screens s JOIN permissions p ON p.module=s.module
+            WHERE ((p.module='hr' AND s.screen_name IN ('employees','attendance','payroll','employee-payments'))
+                OR (p.module='vehicles' AND s.screen_name='vehicles'))
+              AND p.permission_code IN ('hr.read','hr.create','hr.update','hr.delete','hr.approve',
+                'hr.attendance.clock','hr.performance.read','hr.performance.create','hr.performance.update',
+                'hr.performance.delete','vehicles.performance.create','vehicles.performance.update')
+              AND s.is_active=1 AND s.archived=0 AND p.is_active=1 AND p.is_deleted=0
+        """.trimIndent())
+        Log.i(TAG, "Applied B4.2.3 permissions and B4.2.4 screen bindings (V87)")
+    }
     override fun onOpen(db: SQLiteDatabase) {
         // Keep connection-open work intentionally constant-time. Compatibility DDL,
         // indexes and data repair run once in the transactional V51 migration.
