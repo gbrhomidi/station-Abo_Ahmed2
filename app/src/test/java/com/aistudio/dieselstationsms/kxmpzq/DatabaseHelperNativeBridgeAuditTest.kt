@@ -39,7 +39,7 @@ class DatabaseHelperNativeBridgeAuditTest {
             put("password_salt", "test-only")
             put("full_name", "Native Bridge Audit Test")
             put("role_id", roleId)
-            put("station_id", 5)
+            put("station_id", 1)
             put("status", "active")
             put("is_deleted", 0)
         })
