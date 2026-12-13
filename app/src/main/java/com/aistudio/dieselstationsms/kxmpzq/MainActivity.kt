@@ -16312,7 +16312,16 @@ private fun operationalResolve(module: String, key: String, permission: String, 
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val actorId = requireBridgeSessionUserId()
+                // The generic operational sanitizer intentionally strips primary-key fields.
+                // This bridge needs the caller's record ID only to select the correct RBAC
+                // action (create vs update); preserve that one validated routing field after
+                // sanitizing every other payload field. The update permission is checked below
+                // before DatabaseHelper can mutate any record.
+                val rawPayload = JSONObject(jsonData)
+                val requestedRecordId = rawPayload.optLong("id", 0L)
+                require(requestedRecordId >= 0L) { "معرف تقييم الأداء غير صالح" }
                 val payload = JSONObject(SecurityValidator.sanitizeOperationalJson(jsonData))
+                if (requestedRecordId > 0L) payload.put("id", requestedRecordId)
                 val subjectType = payload.optString("subject_type", "employee")
                 require(subjectType == "driver" || subjectType == "employee") { "نوع صاحب التقييم غير صالح" }
                 val stationId = requireCurrentStationId(db, actorId)
