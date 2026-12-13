@@ -212,6 +212,90 @@ class MainActivityHrBridgePermissionTest {
         assertTrue("Expected an audited PERMISSION_DENIED for hr.update", denialCount >= 1L)
     }
 
+    @Test
+    fun t_b4_2_3_cashierViewerCannotDeleteEmployeeAndActiveRowRemains() {
+        val db = helper.writableDatabase
+        assertFalse("CASHIER must not have hr.delete", helper.hasPermission(viewerId, "hr.delete", stationId))
+
+        val employeeId = db.insertOrThrow("employees", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("employee_code", "HR-DEL-" + UUID.randomUUID().toString().take(8))
+            put("full_name", "Protected Employee For Delete")
+            put("job_title", "Operator")
+            put("hire_date", "2026-01-01")
+            put("station_id", stationId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+
+        val response = JSONObject(bridge.deleteEmployeeRecord(employeeId))
+        assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue("Denial must identify hr.delete; response=$response",
+            error.contains("صلاحية") || error.contains("hr.delete", ignoreCase = true))
+
+        val remaining = db.rawQuery(
+            "SELECT COUNT(*) FROM employees WHERE id = ? AND is_deleted = 0",
+            arrayOf(employeeId.toString())
+        ).use { cursor -> if (cursor.moveToFirst()) cursor.getLong(0) else 0L }
+        assertEquals("Denied delete must leave the employee active and present", 1L, remaining)
+
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.delete"%'""",
+            viewerId
+        )
+        assertTrue("Expected an audited PERMISSION_DENIED for hr.delete", denialCount >= 1L)
+    }
+
+    @Test
+    fun t_b4_2_4_cashierViewerCannotResolveEmployeeAndApprovalStateRemainsUnchanged() {
+        val db = helper.writableDatabase
+        assertFalse("CASHIER must not have hr.approve", helper.hasPermission(viewerId, "hr.approve", stationId))
+
+        val employeeId = db.insertOrThrow("employees", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("employee_code", "HR-APR-" + UUID.randomUUID().toString().take(8))
+            put("full_name", "Protected Employee For Resolve")
+            put("job_title", "Operator")
+            put("hire_date", "2026-01-01")
+            put("station_id", stationId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+        val beforeState = db.rawQuery(
+            "SELECT status || ':' || is_deleted FROM employees WHERE id = ?",
+            arrayOf(employeeId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Employee fixture must exist before resolve" }
+            cursor.getString(0)
+        }
+
+        val response = JSONObject(bridge.resolveEmployeeRecord(employeeId, "test note"))
+        assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue("Denial must identify hr.approve; response=$response",
+            error.contains("صلاحية") || error.contains("hr.approve", ignoreCase = true))
+
+        val afterState = db.rawQuery(
+            "SELECT status || ':' || is_deleted FROM employees WHERE id = ?",
+            arrayOf(employeeId.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Denied resolve must not remove the employee fixture" }
+            cursor.getString(0)
+        }
+        assertEquals("Denied resolve must leave the employee state unchanged", beforeState, afterState)
+
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%"permission":"hr.approve"%'""",
+            viewerId
+        )
+        assertTrue("Expected an audited PERMISSION_DENIED for hr.approve", denialCount >= 1L)
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
