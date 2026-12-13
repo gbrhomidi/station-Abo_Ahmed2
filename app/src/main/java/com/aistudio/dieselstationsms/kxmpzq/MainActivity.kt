@@ -12822,14 +12822,14 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key save")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId.toLong(), false, "$module.$key save")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val result = operationalSaveLegacy(module, key, jsonData)
                 if (JSONObject(result).optBoolean("success", false)) {
                     val recordId = JSONObject(result).optLong("id", 0L).takeIf { it > 0L }
-                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "$module.$key save")
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId.toLong(), true, "$module.$key save")
                 }
                 result
             } catch (e: Exception) {
@@ -12875,13 +12875,13 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key update")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId.toLong(), false, "$module.$key update")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val result = operationalUpdateLegacy(module, key, id, jsonData)
                 if (JSONObject(result).optBoolean("success", false)) {
-                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key update")
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId.toLong(), true, "$module.$key update")
                 }
                 result
             } catch (e: Exception) {
@@ -12914,13 +12914,13 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key delete")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId.toLong(), false, "$module.$key delete")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val result = operationalDeleteLegacy(module, key, id)
                 if (JSONObject(result).optBoolean("success", false)) {
-                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key delete")
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId.toLong(), true, "$module.$key delete")
                 }
                 result
             } catch (e: Exception) {
@@ -12966,13 +12966,13 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return try {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key approve")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId.toLong(), false, "$module.$key approve")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val result = operationalResolveLegacy(module, key, id, note)
                 if (JSONObject(result).optBoolean("success", false)) {
-                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key approve")
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId.toLong(), true, "$module.$key approve")
                 }
                 result
             } catch (e: Exception) {
@@ -15294,12 +15294,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
                 val permission = "hr.attendance.clock"
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "attendance check-in")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId.toLong(), false, "attendance check-in")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val recordId = db.checkInEmployee(JSONObject(jsonData), stationId, actorId)
-                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "attendance check-in")
+                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId.toLong(), true, "attendance check-in")
                 successResponse(recordId, "تم تسجيل الحضور")
             } catch (e: Exception) { DebugLogger.logException("AttendanceCheckIn", e); errorResponse(e.message) }
         }
@@ -15311,12 +15311,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 val actorId = requireBridgeSessionUserId()
                 val stationId = requireCurrentStationId(db, actorId)
                 val permission = "hr.attendance.clock"
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "attendance check-out")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId.toLong(), false, "attendance check-out")
                     return errorResponse("لا تملك صلاحية $permission")
                 }
                 val recordId = db.checkOutEmployee(id, JSONObject(jsonData.ifBlank { "{}" }), stationId, actorId).toLong()
-                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "attendance check-out")
+                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId.toLong(), true, "attendance check-out")
                 successResponse(recordId, "تم تسجيل الانصراف")
             } catch (e: Exception) { DebugLogger.logException("AttendanceCheckOut", e); errorResponse(e.message) }
         }
@@ -16327,12 +16327,12 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                     isUpdate -> "hr.performance.update"
                     else -> "hr.performance.create"
                 }
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, payload.optLong("id", 0L).takeIf { it > 0L }, stationId, false, "performance $subjectType")
+                if (!db.hasPermission(actorId, permission, stationId.toLong())) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, payload.optLong("id", 0L).takeIf { it > 0L }, stationId.toLong(), false, "performance $subjectType")
                     throw SecurityException("لا تملك صلاحية $permission")
                 }
                 val id = db.saveEmployeePerformance(payload, actorId, stationId)
-                if (id > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "performance $subjectType")
+                if (id > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId.toLong(), true, "performance $subjectType")
                 successResponse(id, "تم حفظ تقييم الأداء")
             } catch (e: Exception) { errorResponse(e.message) }
         }
