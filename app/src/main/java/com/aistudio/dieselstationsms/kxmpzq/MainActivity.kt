@@ -12813,7 +12813,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             catch (e: Exception) { DebugLogger.logException("OperationalReport-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalSave(module: String, key: String, jsonData: String) {
+        private fun operationalSave(module: String, key: String, jsonData: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12865,7 +12865,7 @@ private fun operationalSave(module: String, key: String, permission: String, jso
             }
         }
 
-        private fun operationalUpdate(module: String, key: String, id: Long, jsonData: String) {
+        private fun operationalUpdate(module: String, key: String, id: Long, jsonData: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12903,7 +12903,7 @@ private fun operationalUpdate(module: String, key: String, permission: String, i
             }
         }
 
-        private fun operationalDelete(module: String, key: String, id: Long) {
+        private fun operationalDelete(module: String, key: String, id: Long): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12954,7 +12954,7 @@ private fun operationalDelete(module: String, key: String, permission: String, i
             } catch (e: Exception) { DebugLogger.logException("OperationalRestore-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalResolve(module: String, key: String, id: Long, note: String) {
+        private fun operationalResolve(module: String, key: String, id: Long, note: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
