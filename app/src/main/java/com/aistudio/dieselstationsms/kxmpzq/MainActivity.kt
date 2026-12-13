@@ -12813,7 +12813,32 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             catch (e: Exception) { DebugLogger.logException("OperationalReport-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalSave(permission: String, key: String, jsonData: String): String {
+        private fun operationalSave(module: String, key: String, jsonData: String): String =
+            operationalSave(module, key, "", jsonData)
+
+        private fun operationalSave(module: String, key: String, permission: String, jsonData: String): String {
+            if (permission.isBlank()) return operationalSaveLegacy(module, key, jsonData)
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key save")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val result = operationalSaveLegacy(module, key, jsonData)
+                if (JSONObject(result).optBoolean("success", false)) {
+                    val recordId = JSONObject(result).optLong("id", 0L).takeIf { it > 0L }
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "$module.$key save")
+                }
+                result
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalSavePermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
+
+        private fun operationalSaveLegacy(permission: String, key: String, jsonData: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12841,7 +12866,31 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             catch (e: Exception) { DebugLogger.logException("OperationalSave-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalUpdate(permission: String, key: String, id: Long, jsonData: String): String {
+        private fun operationalUpdate(module: String, key: String, id: Long, jsonData: String): String =
+            operationalUpdate(module, key, "", id, jsonData)
+
+        private fun operationalUpdate(module: String, key: String, permission: String, id: Long, jsonData: String): String {
+            if (permission.isBlank()) return operationalUpdateLegacy(module, key, id, jsonData)
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key update")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val result = operationalUpdateLegacy(module, key, id, jsonData)
+                if (JSONObject(result).optBoolean("success", false)) {
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key update")
+                }
+                result
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalUpdatePermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
+
+        private fun operationalUpdateLegacy(permission: String, key: String, id: Long, jsonData: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12856,7 +12905,31 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             catch (e: Exception) { DebugLogger.logException("OperationalUpdate-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalDelete(permission: String, key: String, id: Long): String {
+        private fun operationalDelete(module: String, key: String, id: Long): String =
+            operationalDelete(module, key, "", id)
+
+        private fun operationalDelete(module: String, key: String, permission: String, id: Long): String {
+            if (permission.isBlank()) return operationalDeleteLegacy(module, key, id)
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key delete")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val result = operationalDeleteLegacy(module, key, id)
+                if (JSONObject(result).optBoolean("success", false)) {
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key delete")
+                }
+                result
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalDeletePermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
+
+        private fun operationalDeleteLegacy(permission: String, key: String, id: Long): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12884,7 +12957,31 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             } catch (e: Exception) { DebugLogger.logException("OperationalRestore-$key", e); errorResponse(e.message) }
         }
 
-        private fun operationalResolve(permission: String, key: String, id: Long, note: String): String {
+        private fun operationalResolve(module: String, key: String, id: Long, note: String): String =
+            operationalResolve(module, key, "", id, note)
+
+        private fun operationalResolve(module: String, key: String, permission: String, id: Long, note: String): String {
+            if (permission.isBlank()) return operationalResolveLegacy(module, key, id, note)
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key approve")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val result = operationalResolveLegacy(module, key, id, note)
+                if (JSONObject(result).optBoolean("success", false)) {
+                    db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "$module.$key approve")
+                }
+                result
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalResolvePermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
+
+        private fun operationalResolveLegacy(permission: String, key: String, id: Long, note: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -15192,14 +15289,36 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun checkInEmployee(jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.checkInEmployee(JSONObject(jsonData), requireCurrentStationId(db, activity.currentUserId), activity.currentUserId), "تم تسجيل الحضور") }
-            catch (e: Exception) { DebugLogger.logException("AttendanceCheckIn", e); errorResponse(e.message) }
+            return try {
+                val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                val permission = "hr.attendance.clock"
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "attendance check-in")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val recordId = db.checkInEmployee(JSONObject(jsonData), stationId, actorId)
+                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "attendance check-in")
+                successResponse(recordId, "تم تسجيل الحضور")
+            } catch (e: Exception) { DebugLogger.logException("AttendanceCheckIn", e); errorResponse(e.message) }
         }
         @JavascriptInterface
         fun checkOutEmployee(id: Long, jsonData: String = "{}"): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
-            return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.checkOutEmployee(id, JSONObject(jsonData.ifBlank { "{}" }), requireCurrentStationId(db, activity.currentUserId), activity.currentUserId).toLong(), "تم تسجيل الانصراف") }
-            catch (e: Exception) { DebugLogger.logException("AttendanceCheckOut", e); errorResponse(e.message) }
+            return try {
+                val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
+                val actorId = requireBridgeSessionUserId()
+                val stationId = requireCurrentStationId(db, actorId)
+                val permission = "hr.attendance.clock"
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "attendance check-out")
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
+                val recordId = db.checkOutEmployee(id, JSONObject(jsonData.ifBlank { "{}" }), stationId, actorId).toLong()
+                if (recordId > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, recordId, stationId, true, "attendance check-out")
+                successResponse(recordId, "تم تسجيل الانصراف")
+            } catch (e: Exception) { DebugLogger.logException("AttendanceCheckOut", e); errorResponse(e.message) }
         }
         @JavascriptInterface
         fun createPayroll(jsonData: String): String {
@@ -16187,11 +16306,11 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun generateEmployeeReport(jsonData: String = "{}") = operationalReport("hr", "employees", jsonData)
         @JavascriptInterface
-        fun saveEmployeeRecord(jsonData: String) = operationalSave("hr", "employees", jsonData)
+        fun saveEmployeeRecord(jsonData: String) = operationalSave("hr", "employees", "hr.create", jsonData)
         @JavascriptInterface
-        fun updateEmployeeRecord(id: Long, jsonData: String) = operationalUpdate("hr", "employees", id, jsonData)
+        fun updateEmployeeRecord(id: Long, jsonData: String) = operationalUpdate("hr", "employees", "hr.update", id, jsonData)
         @JavascriptInterface
-        fun deleteEmployeeRecord(id: Long) = operationalDelete("hr", "employees", id)
+        fun deleteEmployeeRecord(id: Long) = operationalDelete("hr", "employees", "hr.delete", id)
         @JavascriptInterface
         fun saveEmployeePerformance(jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
@@ -16199,12 +16318,21 @@ fun getDashboardStats(jsonData: String = "{}"): String {
                 val actorId = requireBridgeSessionUserId()
                 val payload = JSONObject(SecurityValidator.sanitizeOperationalJson(jsonData))
                 val subjectType = payload.optString("subject_type", "employee")
-                val permissionModule = if (subjectType == "driver") "vehicles" else "hr"
-                if (!checkPermission(permissionModule, "create") && !checkPermission(permissionModule, "update")) {
-                    throw SecurityException("لا تملك صلاحية $permissionModule.create أو $permissionModule.update")
-                }
+                require(subjectType == "driver" || subjectType == "employee") { "نوع صاحب التقييم غير صالح" }
                 val stationId = requireCurrentStationId(db, actorId)
+                val isUpdate = payload.optLong("id", 0L) > 0L
+                val permission = when {
+                    subjectType == "driver" && isUpdate -> "vehicles.performance.update"
+                    subjectType == "driver" -> "vehicles.performance.create"
+                    isUpdate -> "hr.performance.update"
+                    else -> "hr.performance.create"
+                }
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, payload.optLong("id", 0L).takeIf { it > 0L }, stationId, false, "performance $subjectType")
+                    throw SecurityException("لا تملك صلاحية $permission")
+                }
                 val id = db.saveEmployeePerformance(payload, actorId, stationId)
+                if (id > 0L) db.logAudit(actorId, "OPERATION_SUCCESS", permission, id, stationId, true, "performance $subjectType")
                 successResponse(id, "تم حفظ تقييم الأداء")
             } catch (e: Exception) { errorResponse(e.message) }
         }
@@ -16241,33 +16369,33 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
         @JavascriptInterface
-        fun resolveEmployeeRecord(id: Long, note: String = "") = operationalResolve("hr", "employees", id, note)
+        fun resolveEmployeeRecord(id: Long, note: String = "") = operationalResolve("hr", "employees", "hr.approve", id, note)
 
         @JavascriptInterface
         fun getAttendanceRecords(jsonData: String = "{}") = operationalList("hr", "attendance", jsonData)
         @JavascriptInterface
         fun generateAttendanceReport(jsonData: String = "{}") = operationalReport("hr", "attendance", jsonData)
         @JavascriptInterface
-        fun saveAttendanceRecord(jsonData: String) = operationalSave("hr", "attendance", jsonData)
+        fun saveAttendanceRecord(jsonData: String) = operationalSave("hr", "attendance", "hr.create", jsonData)
         @JavascriptInterface
-        fun updateAttendanceRecord(id: Long, jsonData: String) = operationalUpdate("hr", "attendance", id, jsonData)
+        fun updateAttendanceRecord(id: Long, jsonData: String) = operationalUpdate("hr", "attendance", "hr.update", id, jsonData)
         @JavascriptInterface
-        fun deleteAttendanceRecord(id: Long) = operationalDelete("hr", "attendance", id)
+        fun deleteAttendanceRecord(id: Long) = operationalDelete("hr", "attendance", "hr.delete", id)
         @JavascriptInterface
-        fun resolveAttendanceRecord(id: Long, note: String = "") = operationalResolve("hr", "attendance", id, note)
+        fun resolveAttendanceRecord(id: Long, note: String = "") = operationalResolve("hr", "attendance", "hr.approve", id, note)
 
         @JavascriptInterface
         fun getPayrollRecords(jsonData: String = "{}") = operationalList("hr", "payroll", jsonData)
         @JavascriptInterface
         fun generatePayrollReport(jsonData: String = "{}") = operationalReport("hr", "payroll", jsonData)
         @JavascriptInterface
-        fun savePayrollRecord(jsonData: String) = operationalSave("hr", "payroll", jsonData)
+        fun savePayrollRecord(jsonData: String) = operationalSave("hr", "payroll", "hr.create", jsonData)
         @JavascriptInterface
-        fun updatePayrollRecord(id: Long, jsonData: String) = operationalUpdate("hr", "payroll", id, jsonData)
+        fun updatePayrollRecord(id: Long, jsonData: String) = operationalUpdate("hr", "payroll", "hr.update", id, jsonData)
         @JavascriptInterface
-        fun deletePayrollRecord(id: Long) = operationalDelete("hr", "payroll", id)
+        fun deletePayrollRecord(id: Long) = operationalDelete("hr", "payroll", "hr.delete", id)
         @JavascriptInterface
-        fun resolvePayrollRecord(id: Long, note: String = "") = operationalResolve("hr", "payroll", id, note)
+        fun resolvePayrollRecord(id: Long, note: String = "") = operationalResolve("hr", "payroll", "hr.approve", id, note)
 
         @JavascriptInterface
         fun getEmployeePaymentRecords(jsonData: String = "{}"): String  {
