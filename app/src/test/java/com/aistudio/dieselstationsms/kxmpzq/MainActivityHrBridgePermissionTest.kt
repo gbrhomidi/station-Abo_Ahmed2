@@ -515,6 +515,116 @@ class MainActivityHrBridgePermissionTest {
             scalarLong("SELECT COUNT(*) FROM vehicles WHERE id = 999"))
     }
 
+
+    @Test
+    fun t_b4_2_11_cashierViewerCannotCheckInAttendanceAndDenialIsAudited() {
+        val db = helper.writableDatabase
+        assertFalse(
+            "CASHIER must not have hr.attendance.clock",
+            helper.hasPermission(viewerId, "hr.attendance.clock", stationId)
+        )
+        val beforeAttendance = scalarLong("SELECT COUNT(*) FROM attendance")
+        val response = JSONObject(bridge.checkInEmployee("""{"employee_id":1}"""))
+
+        assertFalse("Viewer check-in must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue(
+            "Denial must identify hr.attendance.clock; response=$response",
+            error.contains("صلاحية") || error.contains("hr.attendance.clock", ignoreCase = true)
+        )
+        assertEquals(
+            "Denied check-in must not insert an attendance row",
+            beforeAttendance,
+            scalarLong("SELECT COUNT(*) FROM attendance")
+        )
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%hr.attendance.clock%'""",
+            viewerId
+        )
+        assertTrue("Expected PERMISSION_DENIED audit for hr.attendance.clock", denialCount >= 1L)
+    }
+
+    @Test
+    fun t_b4_2_12_cashierWithAttendanceClockGrantIsNotDenied() {
+        val db = helper.writableDatabase
+        val permissionId = db.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code = 'hr.attendance.clock' AND is_active = 1 AND is_deleted = 0",
+            null
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Seeded hr.attendance.clock permission must exist" }
+            cursor.getLong(0)
+        }
+        db.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", viewerId)
+            put("permission_id", permissionId)
+            put("is_granted", 1)
+            put("reason", "T-B4.2-12 explicit attendance clock grant")
+            put("set_by", viewerId)
+        })
+        assertTrue(
+            "Explicit hr.attendance.clock grant must be effective for CASHIER",
+            helper.hasPermission(viewerId, "hr.attendance.clock", stationId)
+        )
+
+        val response = JSONObject(bridge.checkInEmployee("""{"employee_id":1}"""))
+        val error = response.optString("error", "") + " " + response.optString("message", "")
+        assertFalse(
+            "Clock grant must not be rejected as a permission denial; response=$response",
+            error.contains("صلاحية")
+        )
+        assertFalse(
+            "Error must not identify hr.attendance.clock after explicit grant; response=$response",
+            error.contains("hr.attendance.clock", ignoreCase = true)
+        )
+        assertEquals(
+            "Explicit clock grant must not emit PERMISSION_DENIED",
+            0L,
+            scalarLong(
+                """SELECT COUNT(*) FROM audit_logs
+                   WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                     AND new_row_json LIKE '%hr.attendance.clock%'""",
+                viewerId
+            )
+        )
+        // A downstream validation or FK failure (for example, a required shift_id)
+        // is acceptable; this test specifically proves the permission gate was passed.
+    }
+
+    @Test
+    fun t_b4_2_13_cashierViewerCannotCreateEmployeePerformanceAndDenialIsAudited() {
+        assertFalse(
+            "CASHIER must not have hr.performance.create",
+            helper.hasPermission(viewerId, "hr.performance.create", stationId)
+        )
+        val beforePerformance = scalarLong("SELECT COUNT(*) FROM employee_performance")
+        val response = JSONObject(
+            bridge.saveEmployeePerformance(
+                """{"subject_type":"employee","id":0,"review_month":"2026-12"}"""
+            )
+        )
+
+        assertFalse("Viewer performance creation must be unsuccessful: $response", response.optBoolean("success"))
+        val error = response.optString("error") + " " + response.optString("message")
+        assertTrue(
+            "Denial must identify hr.performance.create; response=$response",
+            error.contains("صلاحية") || error.contains("hr.performance.create", ignoreCase = true)
+        )
+        assertEquals(
+            "Denied performance creation must not insert a row",
+            beforePerformance,
+            scalarLong("SELECT COUNT(*) FROM employee_performance")
+        )
+        val denialCount = scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
+                 AND new_row_json LIKE '%hr.performance.create%'""",
+            viewerId
+        )
+        assertTrue("Expected PERMISSION_DENIED audit for hr.performance.create", denialCount >= 1L)
+    }
+
     private fun scalarLong(sql: String, vararg args: Any): Long =
         helper.readableDatabase.rawQuery(
             sql,
