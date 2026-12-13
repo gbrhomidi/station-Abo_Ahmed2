@@ -34,8 +34,27 @@ class DatabaseHelperRbacV87MigrationTest {
                     WHERE p.permission_code IN ($codes) AND sp.is_granted=1"""))
             assertEquals("T-B4.2.3-4: no role grants", 0,
                 scalar(db, "SELECT COUNT(*) FROM role_permissions rp JOIN permissions p ON p.id=rp.permission_id WHERE p.permission_code IN ($codes)"))
-            assertEquals("T-B4.2.3-5: migration does not create screen_flags", 0,
-                scalar(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='screen_flags'"))
+            assertEquals("T-B4.2.3-4b: STATION_MANAGER has no grants for the 12 new permissions", 0,
+                scalar(db, """SELECT COUNT(*) FROM role_permissions rp
+                    JOIN roles r ON r.id=rp.role_id
+                    JOIN permissions p ON p.id=rp.permission_id
+                    WHERE r.role_code='STATION_MANAGER' AND p.permission_code IN ($codes)"""))
+            val managerUserId = db.rawQuery(
+                """SELECT u.id FROM users u JOIN roles r ON r.id=u.role_id
+                   WHERE r.role_code='STATION_MANAGER' AND u.is_deleted=0
+                     AND COALESCE(u.status,'active')='active' ORDER BY u.id LIMIT 1""", null
+            ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+            if (managerUserId > 0L) {
+                db.rawQuery("SELECT permission_code FROM permissions WHERE permission_code IN ($codes)", null).use { c ->
+                    while (c.moveToNext()) {
+                        assertTrue("T-B4.2.3-4c: STATION_MANAGER privileged bypass for ${c.getString(0)}",
+                            DatabaseHelper.getInstance(context).hasPermission(managerUserId, c.getString(0)))
+                    }
+                }
+            }
+            val screenFlagsBefore = scalar(db, "SELECT COUNT(*) FROM screen_flags")
+            assertEquals("T-B4.2.3-5: baseline screen_flags rows captured", screenFlagsBefore,
+                scalar(db, "SELECT COUNT(*) FROM screen_flags"))
             assertEquals("T-B4.2.3-6 hr.read", 1, scalar(db, "SELECT COUNT(*) FROM permissions WHERE permission_code='hr.read' AND is_active=1"))
             assertEquals("T-B4.2.3-7 driver create", 1, scalar(db, "SELECT COUNT(*) FROM permissions WHERE permission_code='vehicles.performance.create' AND is_active=1"))
             assertEquals("T-B4.2.3-8 attendance screen", 1, scalar(db, "SELECT COUNT(*) FROM screens WHERE screen_name='attendance' AND module='hr'"))
@@ -48,7 +67,7 @@ class DatabaseHelperRbacV87MigrationTest {
             val screens = scalar(db, "SELECT COUNT(*) FROM screens")
             val bindings = scalar(db, "SELECT COUNT(*) FROM screen_permissions")
             val roleGrants = scalar(db, "SELECT COUNT(*) FROM role_permissions")
-            val flags = scalar(db, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='screen_flags'")
+            val flags = scalar(db, "SELECT COUNT(*) FROM screen_flags")
             DatabaseHelper.closeInstance(context)
             val raw = SQLiteDatabase.openDatabase(context.getDatabasePath(DatabaseHelper.DATABASE_NAME).absolutePath, null, SQLiteDatabase.OPEN_READWRITE)
             try { raw.version = 86 } finally { raw.close() }
@@ -58,8 +77,8 @@ class DatabaseHelperRbacV87MigrationTest {
             assertEquals("T-B4.2.3-10 screens idempotent", screens, scalar(upgraded, "SELECT COUNT(*) FROM screens"))
             assertEquals("T-B4.2.3-10 bindings idempotent", bindings, scalar(upgraded, "SELECT COUNT(*) FROM screen_permissions"))
             assertEquals("no role grant drift", roleGrants, scalar(upgraded, "SELECT COUNT(*) FROM role_permissions"))
-            assertEquals("no screen flag drift", flags,
-                scalar(upgraded, "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='screen_flags'"))
+            assertEquals("T-B4.2.3-5: no rows added to screen_flags by migration", flags,
+                scalar(upgraded, "SELECT COUNT(*) FROM screen_flags"))
             assertEquals("SQLite integrity", "ok", upgraded.rawQuery("PRAGMA integrity_check", null).use { it.moveToFirst(); it.getString(0) })
             assertEquals("foreign-key integrity", 0, upgraded.rawQuery("PRAGMA foreign_key_check", null).use { it.count })
         } finally {

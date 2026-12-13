@@ -1076,6 +1076,13 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 SELECT lower(hex(randomblob(16))), ?, p.id, 1, 1, 1, 1, 1, 1, 1, 0
                 FROM permissions p
                 WHERE p.is_active=1 AND p.is_deleted=0
+                  AND p.permission_code NOT IN (
+                    'hr.read', 'hr.create', 'hr.update', 'hr.delete', 'hr.approve',
+                    'hr.attendance.clock',
+                    'hr.performance.read', 'hr.performance.create',
+                    'hr.performance.update', 'hr.performance.delete',
+                    'vehicles.performance.create', 'vehicles.performance.update'
+                  )
                   AND NOT EXISTS (
                     SELECT 1 FROM role_permissions rp
                     WHERE rp.role_id=? AND rp.permission_id=p.id
@@ -1087,7 +1094,15 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                        can_export=1, can_print=1, can_approve=1, is_deleted=0,
                        updated_at=CURRENT_TIMESTAMP
                  WHERE role_id=? AND permission_id IN (
-                    SELECT id FROM permissions WHERE is_active=1 AND is_deleted=0
+                    SELECT id FROM permissions
+                    WHERE is_active=1 AND is_deleted=0
+                      AND permission_code NOT IN (
+                        'hr.read', 'hr.create', 'hr.update', 'hr.delete', 'hr.approve',
+                        'hr.attendance.clock',
+                        'hr.performance.read', 'hr.performance.create',
+                        'hr.performance.update', 'hr.performance.delete',
+                        'vehicles.performance.create', 'vehicles.performance.update'
+                      )
                  )
             """.trimIndent(), arrayOf<Any>(stationManagerRoleId))
         }
