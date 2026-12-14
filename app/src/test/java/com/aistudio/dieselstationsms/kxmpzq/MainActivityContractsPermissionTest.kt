@@ -250,8 +250,8 @@ class MainActivityContractsPermissionTest {
                    WHERE user_id=? AND action_type='PERMISSION_DENIED'
                      AND table_name='Native Bridge'
                      AND new_row_json LIKE ? AND new_row_json NOT LIKE ?""",
-                viewerId, "%\\"permission\\":\\"contracts.update\\"%",
-                "%\\"permission\\":\\"contracts.create\\"%"
+                viewerId, "%\"permission\":\"contracts.update\"%",
+                "%\"permission\":\"contracts.create\"%"
             ) >= 1L
         )
         assertEquals("Denied edit must leave the contract unchanged", before, contractSnapshot(contractId))
@@ -272,7 +272,7 @@ class MainActivityContractsPermissionTest {
             """SELECT COUNT(*) FROM audit_logs
                WHERE user_id=? AND action_type='PERMISSION_DENIED'
                  AND table_name='Native Bridge' AND new_row_json LIKE ?""",
-            viewerId, "%\\"permission\\":\\"contracts.create\\"%"
+            viewerId, "%\"permission\":\"contracts.create\"%"
         ) >= 1L)
     }
 
