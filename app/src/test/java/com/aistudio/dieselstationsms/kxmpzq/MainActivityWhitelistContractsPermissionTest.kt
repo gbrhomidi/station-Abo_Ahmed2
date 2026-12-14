@@ -238,6 +238,75 @@ class MainActivityWhitelistContractsPermissionTest {
         assertDenialAudit("whitelist.delete")
     }
 
+
+    @Test
+    fun t_w_9_stationManagerIsNotDeniedByAllEightWhitelistOperations() {
+        helper.writableDatabase.execSQL("UPDATE users SET role_id = 3 WHERE id = ?", arrayOf(viewerId))
+        val calls = listOf(
+            "getWhitelist" to { bridge.getWhitelist() },
+            "addWhitelist" to { bridge.addWhitelist("""{"phone":"967770000209","name":"Manager Add"}""") },
+            "updateWhitelist" to { bridge.updateWhitelist("""{"phone":"967770000209","name":"Manager Updated","enabled":1}""") },
+            "removeWhitelist" to { bridge.removeWhitelist("""{"phone":"967770000209"}""") },
+            "getWhitelistPage" to { bridge.getWhitelistPage("{}") },
+            "addWhitelistRecordTyped" to { bridge.addWhitelistRecordTyped("""{"phone":"967770000210","name":"Manager Typed Add","enabled":1}""") },
+            "updateWhitelistRecordTyped" to { bridge.updateWhitelistRecordTyped("""{"id":1,"phone":"967770000210","name":"Manager Typed Update","enabled":1}""") },
+            "deleteWhitelistRecordTyped" to { bridge.deleteWhitelistRecordTyped(1L) }
+        )
+        calls.forEach { (operation, invoke) ->
+            val response = JSONObject(invoke())
+            val error = response.optString("error")
+            assertFalse("$operation must not be permission-denied: $response",
+                error.contains("ليس لديك صلاحية") || error.contains("whitelist."))
+        }
+    }
+
+    @Test
+    fun t_w_10_whitelistReadOnlyAllowsGetWhitelist() {
+        setPermission("whitelist.read", true)
+        setPermission("whitelist.create", false)
+        assertTrue(helper.hasPermission(viewerId, "whitelist.read", stationId))
+        assertFalse(helper.hasPermission(viewerId, "whitelist.create", stationId))
+        val response = JSONObject(bridge.getWhitelist())
+        assertTrue("Read-only permission must allow getWhitelist: $response",
+            response.optBoolean("success"))
+    }
+
+    @Test
+    fun t_w_11_whitelistReadOnlyCannotAddAndDenialIsAudited() {
+        setPermission("whitelist.read", true)
+        setPermission("whitelist.create", false)
+        assertTrue(helper.hasPermission(viewerId, "whitelist.read", stationId))
+        assertFalse(helper.hasPermission(viewerId, "whitelist.create", stationId))
+        val before = scalarLong("SELECT COUNT(*) FROM sms_whitelist")
+        val response = JSONObject(bridge.addWhitelist(
+            """{"phone":"967770000211","name":"Read Only Denied"}"""
+        ))
+        assertFalse("Read-only user must not add whitelist rows: $response", response.optBoolean("success"))
+        assertTrue("Response must identify whitelist.create: $response",
+            response.optString("error").contains("whitelist.create"))
+        assertEquals(before, scalarLong("SELECT COUNT(*) FROM sms_whitelist"))
+        assertDenialAudit("whitelist.create")
+    }
+
+    private fun setPermission(code: String, granted: Boolean) {
+        val permissionId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code=?",
+            arrayOf(code)
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Permission $code must exist" }
+            cursor.getLong(0)
+        }
+        helper.writableDatabase.delete("user_permissions", "user_id=? AND permission_id=?",
+            arrayOf(viewerId.toString(), permissionId.toString()))
+        helper.writableDatabase.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", viewerId)
+            put("permission_id", permissionId)
+            put("is_granted", if (granted) 1 else 0)
+            put("reason", "B4.2b permission boundary test")
+            put("set_by", viewerId)
+        })
+    }
+
     private fun assertDenialAudit(permission: String) {
         assertTrue(
             "Expected PERMISSION_DENIED audit for $permission",

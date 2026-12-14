@@ -189,6 +189,171 @@ class MainActivityContractsPermissionTest {
         assertDenied("contracts.audit") { bridge.getContractAudit(1L) }
     }
 
+
+    @Test
+    fun t_c_13_stationManagerIsNotDeniedByAllTwelveContractOperations() {
+        helper.writableDatabase.execSQL("UPDATE users SET role_id = 3 WHERE id = ?", arrayOf(viewerId))
+        assertEquals("STATION_MANAGER", helper.readableDatabase.rawQuery(
+            "SELECT role_code FROM roles WHERE id = (SELECT role_id FROM users WHERE id = ?)",
+            arrayOf(viewerId.toString())
+        ).use { it.moveToFirst(); it.getString(0) })
+        val partyId = createContractParty()
+        val contractId = insertContract(partyId, "TC13-EXISTING")
+        val newContract = contractJson(partyId, 0L, "TC13-NEW")
+        val calls = listOf(
+            "getContracts" to { bridge.getContracts(false) },
+            "getContractBundle" to { bridge.getContractBundle(contractId) },
+            "getContractParties" to { bridge.getContractParties() },
+            "getContractBundleAsync" to { bridge.getContractBundleAsync("tc13", contractId) },
+            "saveContract" to { bridge.saveContract(newContract) },
+            "deleteContract" to { bridge.deleteContract(contractId) },
+            "archiveContract" to { bridge.archiveContract(contractId) },
+            "restoreContract" to { bridge.restoreContract(contractId) },
+            "cloneContract" to { bridge.cloneContract(contractId, contractJson(partyId, 0L, "TC13-CLONE")) },
+            "changeContractStatus" to { bridge.changeContractStatus(contractId, "active", "test") },
+            "generateContractReport" to { bridge.generateContractReport("{}") },
+            "getContractAudit" to { bridge.getContractAudit(contractId) }
+        )
+        calls.forEach { (operation, invoke) -> assertNotDenied("contracts", operation, invoke()) }
+    }
+
+    @Test
+    fun t_c_14_contractsCreateOnlyAllowsNewContract() {
+        setPermission("contracts.create", true)
+        setPermission("contracts.update", false)
+        assertTrue(helper.hasPermission(viewerId, "contracts.create", stationId))
+        assertFalse(helper.hasPermission(viewerId, "contracts.update", stationId))
+        val partyId = createContractParty()
+        val response = JSONObject(bridge.saveContract(contractJson(partyId, 0L, "TC14-CREATE")))
+        assertTrue("Create-only user should save a new contract: $response", response.optBoolean("success"))
+    }
+
+    @Test
+    fun t_c_15_contractsCreateOnlyCannotEditExistingContractAndAuditsUpdate() {
+        setPermission("contracts.create", true)
+        setPermission("contracts.update", false)
+        assertTrue(helper.hasPermission(viewerId, "contracts.create", stationId))
+        assertFalse(helper.hasPermission(viewerId, "contracts.update", stationId))
+        val partyId = createContractParty()
+        val contractId = insertContract(partyId, "TC15-IMMUTABLE")
+        val before = contractSnapshot(contractId)
+        val payload = contractJson(partyId, contractId, "TC15-UNAUTHORIZED-EDIT")
+        val response = JSONObject(bridge.saveContract(payload))
+
+        assertFalse("Create-only edit must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify contracts.update: $response",
+            response.optString("error").contains("contracts.update"))
+        assertTrue(
+            "Audit must record PERMISSION_DENIED for contracts.update and not create",
+            scalarLong(
+                """SELECT COUNT(*) FROM audit_logs
+                   WHERE user_id=? AND action_type='PERMISSION_DENIED'
+                     AND table_name='Native Bridge'
+                     AND new_row_json LIKE ? AND new_row_json NOT LIKE ?""",
+                viewerId, "%\\"permission\\":\\"contracts.update\\"%",
+                "%\\"permission\\":\\"contracts.create\\"%"
+            ) >= 1L
+        )
+        assertEquals("Denied edit must leave the contract unchanged", before, contractSnapshot(contractId))
+    }
+
+    @Test
+    fun t_c_16_contractsUpdateOnlyCannotCreateNewContractAndAuditsCreate() {
+        setPermission("contracts.create", false)
+        setPermission("contracts.update", true)
+        assertFalse(helper.hasPermission(viewerId, "contracts.create", stationId))
+        assertTrue(helper.hasPermission(viewerId, "contracts.update", stationId))
+        val partyId = createContractParty()
+        val response = JSONObject(bridge.saveContract(contractJson(partyId, 0L, "TC16-DENIED-CREATE")))
+        assertFalse("Update-only new contract must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify contracts.create: $response",
+            response.optString("error").contains("contracts.create"))
+        assertTrue("Audit must record contracts.create", scalarLong(
+            """SELECT COUNT(*) FROM audit_logs
+               WHERE user_id=? AND action_type='PERMISSION_DENIED'
+                 AND table_name='Native Bridge' AND new_row_json LIKE ?""",
+            viewerId, "%\\"permission\\":\\"contracts.create\\"%"
+        ) >= 1L)
+    }
+
+    private fun createContractParty(): Long {
+        val typeId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM party_types ORDER BY id LIMIT 1", null
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Seeded party type is required" }
+            cursor.getLong(0)
+        }
+        return helper.writableDatabase.insertOrThrow("parties", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("party_code", "TC-" + UUID.randomUUID().toString().take(8))
+            put("party_type_id", typeId)
+            put("station_id", stationId)
+            put("legal_name", "Contracts Permission Test Party")
+            put("commercial_name", "Contracts Permission Test Party")
+            put("is_active", 1)
+            put("is_deleted", 0)
+        })
+    }
+
+    private fun contractJson(partyId: Long, id: Long, code: String): String =
+        JSONObject().apply {
+            put("id", id)
+            put("contract_code", code + "-" + UUID.randomUUID().toString().take(6))
+            put("contract_name", code)
+            put("party_id", partyId)
+            put("contract_type", "other")
+            put("start_date", "2026-01-01")
+            put("status", "draft")
+            put("total_value", 100.0)
+        }.toString()
+
+    private fun insertContract(partyId: Long, name: String): Long =
+        helper.writableDatabase.insertOrThrow("contracts", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("contract_code", name + "-" + UUID.randomUUID().toString().take(6))
+            put("contract_name", name)
+            put("party_id", partyId)
+            put("contract_type", "other")
+            put("start_date", "2026-01-01")
+            put("status", "draft")
+            put("created_by", viewerId)
+        })
+
+    private fun contractSnapshot(id: Long): String =
+        helper.readableDatabase.rawQuery(
+            "SELECT contract_code || '|' || contract_name || '|' || status FROM contracts WHERE id=?",
+            arrayOf(id.toString())
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Contract $id must exist" }
+            cursor.getString(0)
+        }
+
+    private fun setPermission(code: String, granted: Boolean) {
+        val permissionId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM permissions WHERE permission_code=?",
+            arrayOf(code)
+        ).use { cursor ->
+            require(cursor.moveToFirst()) { "Permission $code must exist" }
+            cursor.getLong(0)
+        }
+        helper.writableDatabase.delete("user_permissions", "user_id=? AND permission_id=?",
+            arrayOf(viewerId.toString(), permissionId.toString()))
+        helper.writableDatabase.insertOrThrow("user_permissions", null, ContentValues().apply {
+            put("user_id", viewerId)
+            put("permission_id", permissionId)
+            put("is_granted", if (granted) 1 else 0)
+            put("reason", "B4.2b permission boundary test")
+            put("set_by", viewerId)
+        })
+    }
+
+    private fun assertNotDenied(module: String, operation: String, raw: String) {
+        val response = JSONObject(raw)
+        val error = response.optString("error")
+        assertFalse("$operation must not be denied: $response",
+            error.contains("ليس لديك صلاحية") || error.contains("$module."))
+    }
+
     private fun assertDenied(permission: String, invoke: () -> String) {
         assertFalse("CASHIER fixture must not have $permission",
             helper.hasPermission(viewerId, permission, stationId))
