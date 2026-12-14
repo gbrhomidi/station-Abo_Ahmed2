@@ -7529,6 +7529,19 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun getWhitelist(): String {
             DebugLogger.info("WebAppInterface", "getWhitelist called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.read")
+            }
             return try {
                 val whitelist = db.getSmsWhitelist()
                 dataResponse(whitelist)
@@ -7542,6 +7555,19 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun addWhitelist(jsonData: String): String {
             DebugLogger.info("WebAppInterface", "addWhitelist called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.create")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.create", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.create")
+            }
             return try {
                 val data = JSONObject(jsonData)
                 val phone = data.optString("phone", "")
@@ -7560,6 +7586,19 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun removeWhitelist(jsonData: String): String {
             DebugLogger.info("WebAppInterface", "removeWhitelist called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.delete")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.delete", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.delete")
+            }
             return try {
                 val data = JSONObject(jsonData)
                 val phone = data.optString("phone", "")
@@ -7577,6 +7616,19 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun updateWhitelist(jsonData: String): String {
             DebugLogger.info("WebAppInterface", "updateWhitelist called")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.update")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.update", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.update")
+            }
             return try {
                 val data = JSONObject(jsonData)
                 val phone = data.optString("phone", "").trim()
