@@ -133,8 +133,10 @@ class MainActivityWhitelistContractsPermissionTest {
     fun t_w_3_cashierViewerCannotUpdateWhitelistAndExistingRowRemainsUnchanged() {
         assertFalse("CASHIER fixture must not have whitelist.update",
             helper.hasPermission(viewerId, "whitelist.update", stationId))
-        helper.addToSmsWhitelist("+967770000202", "Original Whitelist Name")
-        val before = whitelistRow("+967770000202")
+        assertTrue("Whitelist fixture must be inserted",
+            helper.addToSmsWhitelist("+967770000202", "Original Whitelist Name"))
+        // addToSmsWhitelist stores Yemen numbers in canonical 967XXXXXXXXX form.
+        val before = whitelistRow("967770000202")
         val response = JSONObject(bridge.updateWhitelist(
             """{"phone":"+967770000202","name":"Unauthorized Change","enabled":0}"""
         ))
@@ -142,7 +144,7 @@ class MainActivityWhitelistContractsPermissionTest {
         assertTrue("Response must identify whitelist.update: $response",
             response.optString("error").contains("whitelist.update"))
         assertEquals("Denied update must preserve the existing whitelist row", before,
-            whitelistRow("+967770000202"))
+            whitelistRow("967770000202"))
         assertDenialAudit("whitelist.update")
     }
 
@@ -150,15 +152,17 @@ class MainActivityWhitelistContractsPermissionTest {
     fun t_w_4_cashierViewerCannotRemoveWhitelistAndExistingRowRemainsPresent() {
         assertFalse("CASHIER fixture must not have whitelist.delete",
             helper.hasPermission(viewerId, "whitelist.delete", stationId))
-        helper.addToSmsWhitelist("+967770000203", "Protected Whitelist Row")
+        assertTrue("Whitelist fixture must be inserted",
+            helper.addToSmsWhitelist("+967770000203", "Protected Whitelist Row"))
+        // addToSmsWhitelist stores Yemen numbers in canonical 967XXXXXXXXX form.
         val before = scalarLong("SELECT COUNT(*) FROM sms_whitelist WHERE phone = ?",
-            "+967770000203")
+            "967770000203")
         val response = JSONObject(bridge.removeWhitelist("""{"phone":"+967770000203"}"""))
         assertFalse("Viewer whitelist remove must be denied: $response", response.optBoolean("success"))
         assertTrue("Response must identify whitelist.delete: $response",
             response.optString("error").contains("whitelist.delete"))
         assertEquals("Denied remove must preserve the whitelist row", before,
-            scalarLong("SELECT COUNT(*) FROM sms_whitelist WHERE phone = ?", "+967770000203"))
+            scalarLong("SELECT COUNT(*) FROM sms_whitelist WHERE phone = ?", "967770000203"))
         assertEquals(1L, before)
         assertDenialAudit("whitelist.delete")
     }
