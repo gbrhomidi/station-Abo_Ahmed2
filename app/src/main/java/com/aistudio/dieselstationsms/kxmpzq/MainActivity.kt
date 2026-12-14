@@ -15994,6 +15994,20 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun getWhitelistPage(jsonData: String): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.read")
+            }
             return try {
                 val obj = JSONObject(jsonData)
                 val arr = db.getWhitelistPage(
@@ -16005,6 +16019,20 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun addWhitelistRecordTyped(jsonData: String): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.create")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.create", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.create")
+            }
             return try {
                 val obj = JSONObject(jsonData)
                 val id = db.addWhitelistRecordTyped(obj)
@@ -16014,6 +16042,20 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun updateWhitelistRecordTyped(jsonData: String): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.update")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.update", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.update")
+            }
             return try {
                 val obj = JSONObject(jsonData)
                 val id = obj.optLong("id", 0)
@@ -16024,6 +16066,20 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun deleteWhitelistRecordTyped(id: Long): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("whitelist.delete")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L && db != null) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "whitelist.delete", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية whitelist.delete")
+            }
             return try {
                 db.deleteWhitelistRecordTyped(id)
                 successResponse(id, "تم الحذف بنجاح")

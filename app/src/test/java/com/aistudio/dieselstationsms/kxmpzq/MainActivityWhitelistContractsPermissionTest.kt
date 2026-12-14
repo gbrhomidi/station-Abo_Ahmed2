@@ -167,6 +167,77 @@ class MainActivityWhitelistContractsPermissionTest {
         assertDenialAudit("whitelist.delete")
     }
 
+
+    @Test
+    fun t_w_5_cashierViewerCannotReadWhitelistPageAndDenialIsAudited() {
+        assertFalse("CASHIER fixture must not have whitelist.read",
+            helper.hasPermission(viewerId, "whitelist.read", stationId))
+        val response = JSONObject(bridge.getWhitelistPage("{}"))
+        assertFalse("Viewer typed whitelist read must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify whitelist.read: $response",
+            response.optString("error").contains("whitelist.read"))
+        assertDenialAudit("whitelist.read")
+    }
+
+    @Test
+    fun t_w_6_cashierViewerCannotAddWhitelistRecordTypedAndDatabaseRemainsUnchanged() {
+        assertFalse("CASHIER fixture must not have whitelist.create",
+            helper.hasPermission(viewerId, "whitelist.create", stationId))
+        val before = scalarLong("SELECT COUNT(*) FROM sms_whitelist")
+        val response = JSONObject(bridge.addWhitelistRecordTyped(
+            """{"phone":"967770000206","name":"Denied Typed Add","enabled":1}"""
+        ))
+        assertFalse("Viewer typed whitelist add must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify whitelist.create: $response",
+            response.optString("error").contains("whitelist.create"))
+        assertEquals("Denied typed add must not insert a whitelist row", before,
+            scalarLong("SELECT COUNT(*) FROM sms_whitelist"))
+        assertDenialAudit("whitelist.create")
+    }
+
+    @Test
+    fun t_w_7_cashierViewerCannotUpdateWhitelistRecordTypedAndExistingRowRemainsUnchanged() {
+        assertFalse("CASHIER fixture must not have whitelist.update",
+            helper.hasPermission(viewerId, "whitelist.update", stationId))
+        val id = helper.addWhitelistRecordTyped(JSONObject().apply {
+            put("phone", "967770000207")
+            put("name", "Original Typed Whitelist Name")
+            put("enabled", 1)
+        })
+        assertTrue("Typed whitelist fixture must be inserted", id > 0L)
+        val before = whitelistRow("967770000207")
+        val response = JSONObject(bridge.updateWhitelistRecordTyped(
+            """{"id":$id,"phone":"967770000207","name":"Unauthorized Typed Change","enabled":0}"""
+        ))
+        assertFalse("Viewer typed whitelist update must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify whitelist.update: $response",
+            response.optString("error").contains("whitelist.update"))
+        assertEquals("Denied typed update must preserve the existing whitelist row", before,
+            whitelistRow("967770000207"))
+        assertDenialAudit("whitelist.update")
+    }
+
+    @Test
+    fun t_w_8_cashierViewerCannotDeleteWhitelistRecordTypedAndExistingRowRemainsPresent() {
+        assertFalse("CASHIER fixture must not have whitelist.delete",
+            helper.hasPermission(viewerId, "whitelist.delete", stationId))
+        val id = helper.addWhitelistRecordTyped(JSONObject().apply {
+            put("phone", "967770000208")
+            put("name", "Protected Typed Whitelist Row")
+            put("enabled", 1)
+        })
+        assertTrue("Typed whitelist fixture must be inserted", id > 0L)
+        val before = scalarLong("SELECT COUNT(*) FROM sms_whitelist WHERE id = ?", id)
+        val response = JSONObject(bridge.deleteWhitelistRecordTyped(id))
+        assertFalse("Viewer typed whitelist delete must be denied: $response", response.optBoolean("success"))
+        assertTrue("Response must identify whitelist.delete: $response",
+            response.optString("error").contains("whitelist.delete"))
+        assertEquals("Denied typed delete must preserve the whitelist row", before,
+            scalarLong("SELECT COUNT(*) FROM sms_whitelist WHERE id = ?", id))
+        assertEquals(1L, before)
+        assertDenialAudit("whitelist.delete")
+    }
+
     private fun assertDenialAudit(permission: String) {
         assertTrue(
             "Expected PERMISSION_DENIED audit for $permission",
