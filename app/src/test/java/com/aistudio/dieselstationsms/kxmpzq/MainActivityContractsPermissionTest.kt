@@ -148,6 +148,57 @@ class MainActivityContractsPermissionTest {
         assertDenialAudit("contracts.read")
     }
 
+
+    @Test
+    fun t_c_5_viewerCannotSaveContractAndDenialIsAudited() {
+        assertDenied("contracts.create") { bridge.saveContract("""{"id":0,"contract_number":"DENIED-CREATE"}""") }
+    }
+
+    @Test
+    fun t_c_6_viewerCannotDeleteContractAndDenialIsAudited() {
+        assertDenied("contracts.delete") { bridge.deleteContract(1L) }
+    }
+
+    @Test
+    fun t_c_7_viewerCannotArchiveContractAndDenialIsAudited() {
+        assertDenied("contracts.update") { bridge.archiveContract(1L) }
+    }
+
+    @Test
+    fun t_c_8_viewerCannotRestoreContractAndDenialIsAudited() {
+        assertDenied("contracts.update") { bridge.restoreContract(1L) }
+    }
+
+    @Test
+    fun t_c_9_viewerCannotCloneContractAndDenialIsAudited() {
+        assertDenied("contracts.create") { bridge.cloneContract(1L, "{}") }
+    }
+
+    @Test
+    fun t_c_10_viewerCannotChangeContractStatusAndDenialIsAudited() {
+        assertDenied("contracts.update") { bridge.changeContractStatus(1L, "active", "test") }
+    }
+
+    @Test
+    fun t_c_11_viewerCannotGenerateContractReportAndDenialIsAudited() {
+        assertDenied("contracts.export") { bridge.generateContractReport("{}") }
+    }
+
+    @Test
+    fun t_c_12_viewerCannotReadContractAuditAndDenialIsAudited() {
+        assertDenied("contracts.audit") { bridge.getContractAudit(1L) }
+    }
+
+    private fun assertDenied(permission: String, invoke: () -> String) {
+        assertFalse("CASHIER fixture must not have $permission",
+            helper.hasPermission(viewerId, permission, stationId))
+        val response = JSONObject(invoke())
+        assertFalse("Viewer request must be denied for $permission: $response", response.optBoolean("success"))
+        assertTrue("Response must identify $permission: $response",
+            response.optString("error").contains(permission))
+        assertDenialAudit(permission)
+    }
+
     private fun assertDenialAudit(permission: String) {
         assertTrue(
             "Expected PERMISSION_DENIED audit for $permission",

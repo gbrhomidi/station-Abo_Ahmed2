@@ -6070,6 +6070,25 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
 
 
+        /** Enforces contract permissions before any contract database operation and audits denials. */
+        private fun requireContractBridgePermission(permission: String): Boolean {
+            val actorId = requireAuthenticatedSessionUserId() ?: return false
+            val permissionDb = getDbHelper() ?: return false
+            val stationId = runCatching {
+                val currentActivity = getActivity() ?: return false
+                requireCurrentStationId(permissionDb, actorId).toLong()
+            }.getOrDefault(0L)
+            val allowed = runCatching {
+                stationId > 0L && permissionDb.hasPermission(actorId, permission, stationId)
+            }.getOrDefault(false)
+            if (!allowed && actorId > 0L && stationId > 0L) {
+                runCatching {
+                    permissionDb.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false)
+                }
+            }
+            return allowed
+        }
+
         /** Enforces the existing seeded IAM settings permissions at the native bridge boundary. */
         private fun requireIamBridgePermission(permission: String): Boolean {
             val actorId = requireAuthenticatedSessionUserId() ?: return false
@@ -10268,6 +10287,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         fun saveContract(jsonData: String): String {
             val payload = try { JSONObject(jsonData.ifBlank { "{}" }) } catch (e: Exception) { return errorResponse("بيانات العقد غير صالحة") }
             val required = if (payload.optLong("id", 0L) > 0) "update" else "create"
+            if (!requireContractBridgePermission("contracts.$required")) return errorResponse("ليس لديك صلاحية contracts.$required")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10281,6 +10301,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun deleteContract(id: Long): String {
+            if (!requireContractBridgePermission("contracts.delete")) return errorResponse("ليس لديك صلاحية contracts.delete")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10294,6 +10315,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun archiveContract(id: Long): String {
+            if (!requireContractBridgePermission("contracts.update")) return errorResponse("ليس لديك صلاحية contracts.update")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10307,6 +10329,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun restoreContract(id: Long): String {
+            if (!requireContractBridgePermission("contracts.update")) return errorResponse("ليس لديك صلاحية contracts.update")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10320,6 +10343,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun cloneContract(id: Long, jsonData: String): String {
+            if (!requireContractBridgePermission("contracts.create")) return errorResponse("ليس لديك صلاحية contracts.create")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10333,6 +10357,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun changeContractStatus(id: Long, status: String, reason: String?): String {
+            if (!requireContractBridgePermission("contracts.update")) return errorResponse("ليس لديك صلاحية contracts.update")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -10346,6 +10371,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun generateContractReport(jsonData: String): String {
+            if (!requireContractBridgePermission("contracts.export")) return errorResponse("ليس لديك صلاحية contracts.export")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try { dataResponse(db.generateContractReport(JSONObject(jsonData.ifBlank { "{}" }), requireCurrentStationId(db, activity.currentUserId))) } catch (e: Exception) {
@@ -10356,6 +10382,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
 
         @JavascriptInterface
         fun getContractAudit(id: Long): String {
+            if (!requireContractBridgePermission("contracts.audit")) return errorResponse("ليس لديك صلاحية contracts.audit")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try { dataResponse(db.getContractAudit(id, 100, requireCurrentStationId(db, activity.currentUserId))) } catch (e: Exception) {
