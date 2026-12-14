@@ -10175,6 +10175,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun getContracts(includeArchived: Boolean): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("contracts.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "contracts.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية contracts.read")
+            }
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try { dataResponse(db.getContracts(includeArchived, requireCurrentStationId(db, activity.currentUserId))) } catch (e: Exception) {
                 DebugLogger.logException("ContractsRead", e)
@@ -10185,6 +10199,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun getContractParties(): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("contracts.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "contracts.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية contracts.read")
+            }
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try { dataResponse(db.getParties("", requireCurrentStationId(db, activity.currentUserId))) } catch (e: Exception) {
                 DebugLogger.logException("ContractParties", e)
@@ -10194,6 +10222,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         @JavascriptInterface
         fun getContractBundle(id: Long): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("contracts.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "contracts.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية contracts.read")
+            }
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             return try { dataResponse(db.getContractBundle(id, requireCurrentStationId(db, activity.currentUserId))) } catch (e: Exception) {
                 DebugLogger.logException("ContractBundle", e)
@@ -10202,10 +10244,25 @@ fun getDashboardStats(jsonData: String = "{}"): String {
         }
 
         @JavascriptInterface
-        fun getContractBundleAsync(requestId: String, id: Long): String =
-            runContractDetailsRead(requestId) { db, stationId ->
+        fun getContractBundleAsync(requestId: String, id: Long): String {
+            val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+            if (!requireIamBridgePermission("contracts.read")) {
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = if (actor > 0L) runCatching {
+                    val currentActivity = getActivity()
+                    if (currentActivity != null) requireCurrentStationId(db, actor).toLong() else 0L
+                }.getOrDefault(0L) else 0L
+                if (actor > 0L && stationId > 0L) {
+                    runCatching {
+                        db.logAudit(actor, "PERMISSION_DENIED", "contracts.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية contracts.read")
+            }
+            return runContractDetailsRead(requestId) { db, stationId ->
                 dataResponse(db.getContractBundle(id, stationId))
             }
+        }
 
         @JavascriptInterface
         fun saveContract(jsonData: String): String {
