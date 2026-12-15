@@ -6096,6 +6096,24 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             return db.hasPermission(actorId, permission)
         }
 
+        /** Documents bridge guard: enforce the IAM grant and record station-scoped denials. */
+        private fun requireDocumentBridgePermission(permission: String): Boolean {
+            if (requireIamBridgePermission(permission)) return true
+            val actorId = requireAuthenticatedSessionUserId() ?: return false
+            val permissionDb = getDbHelper() ?: return false
+            val stationId = runCatching {
+                requireCurrentStationId(permissionDb, actorId).toLong()
+            }.getOrDefault(0L)
+            if (stationId > 0L) {
+                runCatching {
+                    permissionDb.logAudit(
+                        actorId, "PERMISSION_DENIED", permission, null, stationId, false
+                    )
+                }
+            }
+            return false
+        }
+
         private fun insertPermissionAudit(sqlDb: android.database.sqlite.SQLiteDatabase, actorId: Long, action: String, targetType: String, targetId: Long, stationId: Long?, oldValues: String?, newValues: String?) {
             val now = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", java.util.Locale.US).format(java.util.Date())
             val table = when (targetType) { "user" -> "users"; "group" -> "groups_table"; "role" -> "roles"; else -> "permissions" }
@@ -16285,6 +16303,9 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun getDocumentsPageTyped(jsonData: String): String {
+            if (!requireDocumentBridgePermission("documents.read")) {
+                return errorResponse("ليس لديك صلاحية documents.read")
+            }
             return try {
                 val obj = JSONObject(jsonData)
                 val arr = db.getDocumentsPageTyped(obj)
@@ -16294,6 +16315,9 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun addDocumentTyped(jsonData: String): String {
+            if (!requireDocumentBridgePermission("documents.create")) {
+                return errorResponse("ليس لديك صلاحية documents.create")
+            }
             return try {
                 val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
                 val obj = JSONObject(jsonData)
@@ -16304,6 +16328,9 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun updateDocumentTyped(jsonData: String): String {
+            if (!requireDocumentBridgePermission("documents.update")) {
+                return errorResponse("ليس لديك صلاحية documents.update")
+            }
             return try {
                 val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
                 val obj = JSONObject(jsonData)
@@ -16315,6 +16342,9 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun deleteDocumentTyped(id: Long): String {
+            if (!requireDocumentBridgePermission("documents.delete")) {
+                return errorResponse("ليس لديك صلاحية documents.delete")
+            }
             return try {
                 db.deleteDocumentTyped(id)
                 successResponse(id, "تم حذف الوثيقة بنجاح")
@@ -16803,17 +16833,25 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         fun resolvePredictionRecord(id: Long, note: String = "") = operationalResolve("reports", "predictions", id, note)
 
         @JavascriptInterface
-        fun getDocumentRecords(jsonData: String = "{}") = operationalList("system", "documents", jsonData)
+        fun getDocumentRecords(jsonData: String = "{}") =
+            if (!requireDocumentBridgePermission("documents.read")) errorResponse("ليس لديك صلاحية documents.read")
+            else operationalList("system", "documents", jsonData)
         @JavascriptInterface
-        fun generateDocumentReport(jsonData: String = "{}") = operationalReport("system", "documents", jsonData)
+        fun generateDocumentReport(jsonData: String = "{}") =
+            if (!requireDocumentBridgePermission("documents.read")) errorResponse("ليس لديك صلاحية documents.read")
+            else operationalReport("system", "documents", jsonData)
         @JavascriptInterface
-        fun saveDocumentRecord(jsonData: String) = operationalSave("system", "documents", jsonData)
+        fun saveDocumentRecord(jsonData: String) =
+            operationalSave("system", "documents", "documents.create", jsonData)
         @JavascriptInterface
-        fun updateDocumentRecord(id: Long, jsonData: String) = operationalUpdate("system", "documents", id, jsonData)
+        fun updateDocumentRecord(id: Long, jsonData: String) =
+            operationalUpdate("system", "documents", "documents.update", id, jsonData)
         @JavascriptInterface
-        fun deleteDocumentRecord(id: Long) = operationalDelete("system", "documents", id)
+        fun deleteDocumentRecord(id: Long) =
+            operationalDelete("system", "documents", "documents.delete", id)
         @JavascriptInterface
-        fun resolveDocumentRecord(id: Long, note: String = "") = operationalResolve("system", "documents", id, note)
+        fun resolveDocumentRecord(id: Long, note: String = "") =
+            operationalResolve("system", "documents", "documents.update", id, note)
 
         @JavascriptInterface
         fun getSyncDeviceRecords(jsonData: String = "{}") = operationalList("sync", "sync_devices", jsonData)

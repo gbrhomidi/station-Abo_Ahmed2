@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 87
+        const val VERSION = 88
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -341,6 +341,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             insertInitialData(db)
             ensureScreenPermissionsSchema(db)
             migrateToV87(db)
+            migrateToV88(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
             ensureMessagingPermissions(db)
@@ -459,6 +460,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     }
                     84 -> ensureDriverPerformanceSchema(db)
                     86 -> migrateToV87(db)
+                    87 -> migrateToV88(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -552,6 +554,52 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
               AND s.is_active=1 AND s.archived=0 AND p.is_active=1 AND p.is_deleted=0
         """.trimIndent())
         Log.i(TAG, "Applied B4.2.3 permissions and B4.2.4 screen bindings (V87)")
+    }
+
+    /** B4.3a: additive, idempotent Documents permission catalog and screen bindings. */
+    private fun migrateToV88(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "B4.3a migration requires an active transaction" }
+        ensureScreenPermissionsSchema(db)
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar,
+                 action, requires_station, is_active, is_deleted)
+            VALUES
+                ('PER-DOCUMENTS-READ-V1','documents.read','Read Documents','عرض المستندات','documents','المستندات','read',1,1,0),
+                ('PER-DOCUMENTS-CREATE-V1','documents.create','Create Documents','إنشاء المستندات','documents','المستندات','create',1,1,0),
+                ('PER-DOCUMENTS-UPDATE-V1','documents.update','Update Documents','تعديل المستندات','documents','المستندات','update',1,1,0),
+                ('PER-DOCUMENTS-DELETE-V1','documents.delete','Delete Documents','حذف المستندات','documents','المستندات','delete',1,1,0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screens
+                (uuid, screen_name, module, description, is_active, archived)
+            VALUES
+                ('SCR-DOCUMENTS-V1','documents','documents','إدارة المستندات',1,0)
+        """.trimIndent())
+        val documentsScreenModule = db.rawQuery(
+            "SELECT module FROM screens WHERE screen_name='documents' LIMIT 1", null
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        check(documentsScreenModule == "documents") {
+            "B4.3a documents screen/module conflict: $documentsScreenModule"
+        }
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1
+            FROM screens s JOIN permissions p ON p.module=s.module
+            WHERE s.screen_name='documents' AND s.module='documents'
+              AND p.permission_code IN ('documents.read','documents.create','documents.update','documents.delete')
+              AND s.is_active=1 AND s.archived=0 AND p.is_active=1 AND p.is_deleted=0
+        """.trimIndent())
+        val linkedCount = db.rawQuery("""
+            SELECT COUNT(*) FROM screen_permissions sp
+            JOIN screens s ON s.id=sp.screen_id
+            JOIN permissions p ON p.id=sp.permission_id
+            WHERE s.screen_name='documents' AND p.permission_code IN
+                ('documents.read','documents.create','documents.update','documents.delete')
+              AND sp.is_granted=1
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(linkedCount == 4) { "B4.3a expected four documents screen bindings, found $linkedCount" }
+        Log.i(TAG, "Applied B4.3a documents permissions and screen bindings (V88)")
     }
     override fun onOpen(db: SQLiteDatabase) {
         // Keep connection-open work intentionally constant-time. Compatibility DDL,

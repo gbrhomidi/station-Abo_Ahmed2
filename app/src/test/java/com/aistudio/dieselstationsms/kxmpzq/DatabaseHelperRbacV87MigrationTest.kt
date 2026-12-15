@@ -22,7 +22,7 @@ class DatabaseHelperRbacV87MigrationTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         try {
             val db = DatabaseHelper.getInstance(context).writableDatabase
-            assertEquals(87, db.version)
+            assertEquals(88, db.version)
             val codes = "'hr.read','hr.create','hr.update','hr.delete','hr.approve','hr.attendance.clock'," +
                 "'hr.performance.read','hr.performance.create','hr.performance.update','hr.performance.delete'," +
                 "'vehicles.performance.create','vehicles.performance.update'"
@@ -93,11 +93,21 @@ class DatabaseHelperRbacV87MigrationTest {
                 scalar(raw, "SELECT COUNT(*) FROM screen_flags")
             } finally { raw.close() }
             val upgraded = DatabaseHelper.getInstance(context).writableDatabase
-            assertEquals(87, upgraded.version)
+            assertEquals(88, upgraded.version)
             // Compatibility repair may add unrelated module search/import permissions on upgrade.
             // Assert idempotency only for the twelve permissions owned by V87, not the global catalog.
             assertEquals("T-B4.2.3-10 V87 permissions remain exactly twelve", 12,
                 scalar(upgraded, "SELECT COUNT(*) FROM permissions WHERE permission_code IN ($codes) AND is_active=1 AND is_deleted=0"))
+
+            // V88 adds Documents permissions without changing any V87 HR/vehicle grants or bindings.
+            val documentCodes = "'documents.read','documents.create','documents.update','documents.delete'"
+            assertEquals("B4.3a V88: four active Documents permissions", 4,
+                scalar(upgraded, "SELECT COUNT(*) FROM permissions WHERE permission_code IN ($documentCodes) AND module='documents' AND module_name_ar='المستندات' AND is_active=1 AND is_deleted=0"))
+            assertEquals("B4.3a V88: four Documents screen bindings", 4,
+                scalar(upgraded, """SELECT COUNT(*) FROM screen_permissions sp
+                    JOIN screens s ON s.id=sp.screen_id JOIN permissions p ON p.id=sp.permission_id
+                    WHERE s.screen_name='documents' AND s.module='documents'
+                      AND p.permission_code IN ($documentCodes) AND sp.is_granted=1"""))
             assertEquals("T-B4.2.3-10 no duplicate V87 permission codes", 0,
                 scalar(upgraded, "SELECT COUNT(*) FROM (SELECT permission_code FROM permissions WHERE permission_code IN ($codes) GROUP BY permission_code HAVING COUNT(*) > 1)"))
             assertEquals("T-B4.2.3-10 screens idempotent", screens, scalar(upgraded, "SELECT COUNT(*) FROM screens"))
