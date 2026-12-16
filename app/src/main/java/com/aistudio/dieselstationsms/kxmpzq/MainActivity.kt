@@ -16616,13 +16616,13 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         @JavascriptInterface
         fun generateAttendanceReport(jsonData: String = "{}") = operationalReport("hr", "attendance", jsonData)
         @JavascriptInterface
-        fun saveAttendanceRecord(jsonData: String) = operationalSave("hr", "attendance", "hr.create", jsonData)
+        fun saveAttendanceRecord(jsonData: String) = operationalSave("hr", "attendance", "hr.attendance.create", jsonData)
         @JavascriptInterface
-        fun updateAttendanceRecord(id: Long, jsonData: String) = operationalUpdate("hr", "attendance", "hr.update", id, jsonData)
+        fun updateAttendanceRecord(id: Long, jsonData: String) = operationalUpdate("hr", "attendance", "hr.attendance.update", id, jsonData)
         @JavascriptInterface
-        fun deleteAttendanceRecord(id: Long) = operationalDelete("hr", "attendance", "hr.delete", id)
+        fun deleteAttendanceRecord(id: Long) = operationalDelete("hr", "attendance", "hr.attendance.delete", id)
         @JavascriptInterface
-        fun resolveAttendanceRecord(id: Long, note: String = "") = operationalResolve("hr", "attendance", "hr.approve", id, note)
+        fun resolveAttendanceRecord(id: Long, note: String = "") = operationalResolve("hr", "attendance", "hr.attendance.approve", id, note)
 
         @JavascriptInterface
         fun getPayrollRecords(jsonData: String = "{}") = operationalList("hr", "payroll", jsonData)

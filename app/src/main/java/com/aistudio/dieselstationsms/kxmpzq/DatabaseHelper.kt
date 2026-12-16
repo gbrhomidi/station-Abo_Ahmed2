@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 88
+        const val VERSION = 89
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -342,6 +342,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             ensureScreenPermissionsSchema(db)
             migrateToV87(db)
             migrateToV88(db)
+            migrateToV89(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
             ensureMessagingPermissions(db)
@@ -461,6 +462,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     84 -> ensureDriverPerformanceSchema(db)
                     86 -> migrateToV87(db)
                     87 -> migrateToV88(db)
+                    88 -> migrateToV89(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -601,6 +603,66 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         check(linkedCount == 4) { "B4.3a expected four documents screen bindings, found $linkedCount" }
         Log.i(TAG, "Applied B4.3a documents permissions and screen bindings (V88)")
     }
+
+    /** B4.4a: additive attendance permissions and legacy HR role-grant compatibility. */
+    private fun migrateToV89(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "B4.4a migration requires an active transaction" }
+        ensureScreenPermissionsSchema(db)
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar,
+                 action, requires_station, is_active, is_deleted)
+            VALUES
+                ('PER-HR-ATTENDANCE-CREATE-V1','hr.attendance.create','Create Attendance Record','إنشاء سجل حضور','hr','الموارد البشرية','create',1,1,0),
+                ('PER-HR-ATTENDANCE-UPDATE-V1','hr.attendance.update','Update Attendance Record','تعديل سجل حضور','hr','الموارد البشرية','update',1,1,0),
+                ('PER-HR-ATTENDANCE-DELETE-V1','hr.attendance.delete','Delete Attendance Record','حذف سجل حضور','hr','الموارد البشرية','delete',1,1,0),
+                ('PER-HR-ATTENDANCE-APPROVE-V1','hr.attendance.approve','Approve Attendance Record','اعتماد سجل حضور','hr','الموارد البشرية','approve',1,1,0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1
+            FROM screens s JOIN permissions p ON p.module=s.module
+            WHERE s.screen_name IN ('attendance','payroll')
+              AND s.is_active=1 AND s.archived=0
+              AND p.permission_code IN (
+                'hr.attendance.create','hr.attendance.update',
+                'hr.attendance.delete','hr.attendance.approve'
+              )
+              AND p.is_active=1 AND p.is_deleted=0
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO role_permissions
+                (uuid, role_id, permission_id, station_id, branch_id,
+                 can_create, can_read, can_update, can_delete, can_export, can_print, can_approve,
+                 created_at, updated_at, created_by, is_deleted)
+            SELECT 'RP-V89-' || lower(hex(randomblob(16))),
+                   legacy.role_id, target.id, legacy.station_id, legacy.branch_id,
+                   legacy.can_create, legacy.can_read, legacy.can_update, legacy.can_delete,
+                   legacy.can_export, legacy.can_print, legacy.can_approve,
+                   legacy.created_at, legacy.updated_at, legacy.created_by, legacy.is_deleted
+            FROM role_permissions legacy
+            JOIN permissions old_permission ON old_permission.id=legacy.permission_id
+            JOIN permissions target ON target.permission_code =
+                CASE old_permission.permission_code
+                    WHEN 'hr.create' THEN 'hr.attendance.create'
+                    WHEN 'hr.update' THEN 'hr.attendance.update'
+                    WHEN 'hr.delete' THEN 'hr.attendance.delete'
+                    WHEN 'hr.approve' THEN 'hr.attendance.approve'
+                END
+            WHERE old_permission.permission_code IN ('hr.create','hr.update','hr.delete','hr.approve')
+        """.trimIndent())
+        val permissionCount = db.rawQuery("""
+            SELECT COUNT(*) FROM permissions
+            WHERE permission_code IN (
+                'hr.attendance.create','hr.attendance.update',
+                'hr.attendance.delete','hr.attendance.approve'
+            ) AND module='hr' AND module_name_ar='الموارد البشرية'
+              AND is_active=1 AND is_deleted=0
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(permissionCount == 4) { "B4.4a expected four attendance permissions, found $permissionCount" }
+        Log.i(TAG, "Applied B4.4a attendance sub-permissions and legacy role grants (V89)")
+    }
+
     override fun onOpen(db: SQLiteDatabase) {
         // Keep connection-open work intentionally constant-time. Compatibility DDL,
         // indexes and data repair run once in the transactional V51 migration.
