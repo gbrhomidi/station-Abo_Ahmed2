@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 89
+        const val VERSION = 90
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -343,6 +343,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             migrateToV87(db)
             migrateToV88(db)
             migrateToV89(db)
+            migrateToV90(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
             ensureMessagingPermissions(db)
@@ -463,6 +464,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     86 -> migrateToV87(db)
                     87 -> migrateToV88(db)
                     88 -> migrateToV89(db)
+                    89 -> migrateToV90(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -661,6 +663,76 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
         check(permissionCount == 4) { "B4.4a expected four attendance permissions, found $permissionCount" }
         Log.i(TAG, "Applied B4.4a attendance sub-permissions and legacy role grants (V89)")
+    }
+
+    /** B4.4b: additive Payroll sub-permissions and legacy HR role-grant compatibility. */
+    private fun migrateToV90(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "B4.4b migration requires an active transaction" }
+        ensureScreenPermissionsSchema(db)
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar, module, module_name_ar,
+                 action, requires_station, is_active, is_deleted)
+            VALUES
+                ('PER-HR-PAYROLL-CREATE-V1','hr.payroll.create','Create Payroll Record','إنشاء مسيرة رواتب','hr','الموارد البشرية','create',1,1,0),
+                ('PER-HR-PAYROLL-UPDATE-V1','hr.payroll.update','Update Payroll Record','تعديل مسيرة رواتب','hr','الموارد البشرية','update',1,1,0),
+                ('PER-HR-PAYROLL-DELETE-V1','hr.payroll.delete','Delete Payroll Record','حذف مسيرة رواتب','hr','الموارد البشرية','delete',1,1,0),
+                ('PER-HR-PAYROLL-APPROVE-V1','hr.payroll.approve','Approve Payroll Record','اعتماد مسيرة رواتب','hr','الموارد البشرية','approve',1,1,0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1
+            FROM screens s JOIN permissions p ON p.module=s.module
+            WHERE s.screen_name='payroll' AND s.module='hr'
+              AND s.is_active=1 AND s.archived=0
+              AND p.permission_code IN (
+                'hr.payroll.create','hr.payroll.update',
+                'hr.payroll.delete','hr.payroll.approve'
+              )
+              AND p.is_active=1 AND p.is_deleted=0
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO role_permissions
+                (uuid, role_id, permission_id, station_id, branch_id,
+                 can_create, can_read, can_update, can_delete, can_export, can_print, can_approve,
+                 created_at, updated_at, created_by, is_deleted)
+            SELECT 'RP-V90-' || lower(hex(randomblob(16))),
+                   legacy.role_id, target.id, legacy.station_id, legacy.branch_id,
+                   legacy.can_create, legacy.can_read, legacy.can_update, legacy.can_delete,
+                   legacy.can_export, legacy.can_print, legacy.can_approve,
+                   legacy.created_at, legacy.updated_at, legacy.created_by, legacy.is_deleted
+            FROM role_permissions legacy
+            JOIN permissions old_permission ON old_permission.id=legacy.permission_id
+            JOIN permissions target ON target.permission_code =
+                CASE old_permission.permission_code
+                    WHEN 'hr.create' THEN 'hr.payroll.create'
+                    WHEN 'hr.update' THEN 'hr.payroll.update'
+                    WHEN 'hr.delete' THEN 'hr.payroll.delete'
+                    WHEN 'hr.approve' THEN 'hr.payroll.approve'
+                END
+            WHERE old_permission.permission_code IN ('hr.create','hr.update','hr.delete','hr.approve')
+        """.trimIndent())
+        val permissionCount = db.rawQuery("""
+            SELECT COUNT(*) FROM permissions
+            WHERE permission_code IN (
+                'hr.payroll.create','hr.payroll.update',
+                'hr.payroll.delete','hr.payroll.approve'
+            ) AND module='hr' AND module_name_ar='الموارد البشرية'
+              AND is_active=1 AND is_deleted=0
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(permissionCount == 4) { "B4.4b expected four payroll permissions, found $permissionCount" }
+        val linkedCount = db.rawQuery("""
+            SELECT COUNT(*) FROM screen_permissions sp
+            JOIN screens s ON s.id=sp.screen_id
+            JOIN permissions p ON p.id=sp.permission_id
+            WHERE s.screen_name='payroll' AND s.module='hr'
+              AND p.permission_code IN (
+                'hr.payroll.create','hr.payroll.update',
+                'hr.payroll.delete','hr.payroll.approve'
+              ) AND sp.is_granted=1
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(linkedCount == 4) { "B4.4b expected four payroll screen bindings, found $linkedCount" }
+        Log.i(TAG, "Applied B4.4b payroll sub-permissions and legacy role grants (V90)")
     }
 
     override fun onOpen(db: SQLiteDatabase) {
