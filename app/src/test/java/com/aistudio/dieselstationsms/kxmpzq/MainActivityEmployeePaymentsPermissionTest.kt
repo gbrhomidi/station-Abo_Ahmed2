@@ -139,7 +139,7 @@ class MainActivityEmployeePaymentsPermissionTest {
             scalarLong("""SELECT COUNT(*) FROM audit_logs
                 WHERE user_id=? AND action_type='PERMISSION_DENIED'
                   AND table_name='Native Bridge'
-                  AND json_extract(new_row_json, '$.station_id')=?
+                  AND CAST(json_extract(new_row_json, '$.station_id') AS INTEGER)=?
                   AND new_row_json LIKE ?""",
                 viewerId, stationId, "%\\\"permission\\\":\\\"hr.read\\\"%") >= 1L)
     }
@@ -147,8 +147,8 @@ class MainActivityEmployeePaymentsPermissionTest {
     private fun assertNotPermissionDenied(operation: String, raw: String) {
         val response = JSONObject(raw)
         val error = response.optString("error")
-        assertFalse("$operation must not be rejected by Documents RBAC: $response",
-            error.contains("ليس لديك صلاحية") || error.contains("documents."))
+        assertFalse("$operation must not be rejected by HR RBAC: $response",
+            error.contains("ليس لديك صلاحية") || error.contains("hr."))
     }
 
     private fun scalarLong(sql: String, vararg args: Any): Long =
