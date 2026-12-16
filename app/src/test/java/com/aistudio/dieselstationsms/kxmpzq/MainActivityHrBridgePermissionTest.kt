@@ -117,7 +117,7 @@ class MainActivityHrBridgePermissionTest {
     @Test
     fun cashierViewerCannotCreateEmployeeAndDenialIsAudited() {
         val db = helper.writableDatabase
-        assertFalse("CASHIER must not have hr.create", helper.hasPermission(viewerId, "hr.create", stationId))
+        assertFalse("CASHIER must not have hr.payroll.create", helper.hasPermission(viewerId, "hr.payroll.create", stationId))
 
         val beforeEmployees = scalarLong("SELECT COUNT(*) FROM employees")
         val response = JSONObject(
@@ -136,7 +136,7 @@ class MainActivityHrBridgePermissionTest {
         val error = response.optString("error") + " " + response.optString("message")
         assertTrue(
             "Denial must identify the missing permission; response=$response",
-            error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true)
+            error.contains("صلاحية") || error.contains("hr.payroll.create", ignoreCase = true)
         )
 
         val denialCount = scalarLong(
@@ -351,7 +351,7 @@ class MainActivityHrBridgePermissionTest {
         assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
         val error = response.optString("error") + " " + response.optString("message")
         assertTrue(
-            "Denial must identify hr.create; response=$response",
+            "Denial must identify hr.payroll.create; response=$response",
             error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true)
         )
         assertEquals(
@@ -362,10 +362,10 @@ class MainActivityHrBridgePermissionTest {
         val denialCount = scalarLong(
             """SELECT COUNT(*) FROM audit_logs
                WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
-                 AND new_row_json LIKE '%"permission":"hr.create"%'""",
+                 AND new_row_json LIKE '%"permission":"hr.payroll.create"%'""",
             viewerId
         )
-        assertTrue("Expected an audited PERMISSION_DENIED for payroll hr.create", denialCount >= 1L)
+        assertTrue("Expected an audited PERMISSION_DENIED for payroll hr.payroll.create", denialCount >= 1L)
     }
 
 

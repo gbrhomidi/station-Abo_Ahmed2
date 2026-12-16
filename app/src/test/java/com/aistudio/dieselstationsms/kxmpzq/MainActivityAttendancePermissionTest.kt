@@ -36,7 +36,7 @@ class MainActivityAttendancePermissionTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         helper = DatabaseHelper.getInstance(context)
         val sqlDb = helper.writableDatabase
-        assertEquals("V89 migration must be active", 89, sqlDb.version)
+        assertEquals("Database version must be V90", 90, sqlDb.version)
         val codes = listOf(
             "hr.attendance.create", "hr.attendance.update",
             "hr.attendance.delete", "hr.attendance.approve"
