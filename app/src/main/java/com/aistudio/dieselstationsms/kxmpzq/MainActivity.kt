@@ -12893,6 +12893,7 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (permission.isBlank()) return operationalList(module, key, jsonData)
             return try {
                 val actorId = requireBridgeSessionUserId()
+                requireOperationalReadPermission(module)
                 val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
                 val stationId = requireCurrentStationId(db, actorId).toLong()
                 if (!db.hasPermission(actorId, permission, stationId)) {
@@ -12976,6 +12977,8 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             if (permission.isBlank()) return operationalReport(module, key, jsonData)
             return try {
                 val actorId = requireBridgeSessionUserId()
+                requireOperationalReadPermission(module)
+                if (!checkPermission("reports", "export")) throw SecurityException("لا تملك صلاحية reports.export")
                 val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
                 val stationId = requireCurrentStationId(db, actorId).toLong()
                 if (!db.hasPermission(actorId, permission, stationId)) {
