@@ -141,7 +141,7 @@ class MainActivityEmployeePaymentsPermissionTest {
                   AND table_name='Native Bridge'
                   AND CAST(json_extract(new_row_json, '$.station_id') AS INTEGER)=?
                   AND new_row_json LIKE ?""",
-                viewerId, stationId, "%\\\"permission\\\":\\\"hr.read\\\"%") >= 1L)
+                viewerId, stationId, "%\"permission\":\"hr.read\"%") >= 1L)
     }
 
     private fun assertNotPermissionDenied(operation: String, raw: String) {
