@@ -15432,6 +15432,19 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         }
         @JavascriptInterface
         fun getEmployeePaymentsPage(jsonData: String = "{}"): String {
+            if (!requireIamBridgePermission("hr.read")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    requireCurrentStationId(permissionDb ?: return errorResponse("قاعدة البيانات غير متاحة"), actor).toLong()
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    runCatching {
+                        permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية hr.read")
+            }
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); dataResponse(db.getEmployeePaymentsPage(JSONObject(jsonData.ifBlank { "{}" }), requireCurrentStationId(db, activity.currentUserId))) }
             catch (e: Exception) { DebugLogger.logException("EmployeePaymentsPage", e); errorResponse(e.message) }
@@ -16626,6 +16639,19 @@ private fun operationalResolve(module: String, key: String, permission: String, 
 
         @JavascriptInterface
         fun getEmployeePaymentRecords(jsonData: String = "{}"): String  {
+            if (!requireIamBridgePermission("hr.read")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    requireCurrentStationId(permissionDb ?: return errorResponse("قاعدة البيانات غير متاحة"), actor).toLong()
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    runCatching {
+                        permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية hr.read")
+            }
             return try {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
@@ -16634,6 +16660,19 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         }
         @JavascriptInterface
         fun getEmployeePaymentOperators(): String {
+            if (!requireIamBridgePermission("hr.read")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    requireCurrentStationId(permissionDb ?: return errorResponse("قاعدة البيانات غير متاحة"), actor).toLong()
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    runCatching {
+                        permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية hr.read")
+            }
             return try {
                 val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
                 val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
@@ -16675,6 +16714,19 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         }
         @JavascriptInterface
         fun getEmployeePaymentSummary(fromDate: String? = null, toDate: String? = null): String  {
+            if (!requireIamBridgePermission("hr.read")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    requireCurrentStationId(permissionDb ?: return errorResponse("قاعدة البيانات غير متاحة"), actor).toLong()
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    runCatching {
+                        permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.read", null, stationId, false)
+                    }
+                }
+                return errorResponse("ليس لديك صلاحية hr.read")
+            }
             return try {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
