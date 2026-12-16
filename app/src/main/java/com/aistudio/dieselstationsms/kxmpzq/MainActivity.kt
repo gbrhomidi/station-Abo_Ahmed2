@@ -15485,12 +15485,34 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         }
         @JavascriptInterface
         fun createPayroll(jsonData: String): String {
+            if (!requireIamBridgePermission("hr.payroll.create")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    permissionDb?.let { requireCurrentStationId(it, actor).toLong() } ?: 0L
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.payroll.create", null, stationId, false)
+                }
+                return errorResponse("ليس لديك صلاحية hr.payroll.create")
+            }
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.createPayroll(JSONObject(jsonData), requireCurrentStationId(db, activity.currentUserId), activity.currentUserId), "تم احتساب مسيرة الرواتب") }
             catch (e: Exception) { DebugLogger.logException("PayrollCreate", e); errorResponse(e.message) }
         }
         @JavascriptInterface
         fun postPayrollAccrual(payrollId: Long): String {
+            if (!requireIamBridgePermission("hr.payroll.approve")) {
+                val permissionDb = getDbHelper()
+                val actor = requireAuthenticatedSessionUserId() ?: 0L
+                val stationId = runCatching {
+                    permissionDb?.let { requireCurrentStationId(it, actor).toLong() } ?: 0L
+                }.getOrDefault(0L)
+                if (stationId > 0L) {
+                    permissionDb?.logAudit(actor, "PERMISSION_DENIED", "hr.payroll.approve", null, stationId, false)
+                }
+                return errorResponse("ليس لديك صلاحية hr.payroll.approve")
+            }
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try { val activity = getActivity() ?: return errorResponse("النشاط غير متاح"); successResponse(db.postPayrollAccrual(payrollId, requireCurrentStationId(db, activity.currentUserId), activity.currentUserId), "تم ترحيل استحقاق مسيرة الرواتب") }
             catch (e: Exception) { DebugLogger.logException("PayrollAccrual", e); errorResponse(e.message) }
@@ -16629,13 +16651,13 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         @JavascriptInterface
         fun generatePayrollReport(jsonData: String = "{}") = operationalReport("hr", "payroll", jsonData)
         @JavascriptInterface
-        fun savePayrollRecord(jsonData: String) = operationalSave("hr", "payroll", "hr.create", jsonData)
+        fun savePayrollRecord(jsonData: String) = operationalSave("hr", "payroll", "hr.payroll.create", jsonData)
         @JavascriptInterface
-        fun updatePayrollRecord(id: Long, jsonData: String) = operationalUpdate("hr", "payroll", "hr.update", id, jsonData)
+        fun updatePayrollRecord(id: Long, jsonData: String) = operationalUpdate("hr", "payroll", "hr.payroll.update", id, jsonData)
         @JavascriptInterface
-        fun deletePayrollRecord(id: Long) = operationalDelete("hr", "payroll", "hr.delete", id)
+        fun deletePayrollRecord(id: Long) = operationalDelete("hr", "payroll", "hr.payroll.delete", id)
         @JavascriptInterface
-        fun resolvePayrollRecord(id: Long, note: String = "") = operationalResolve("hr", "payroll", "hr.approve", id, note)
+        fun resolvePayrollRecord(id: Long, note: String = "") = operationalResolve("hr", "payroll", "hr.payroll.approve", id, note)
 
         @JavascriptInterface
         fun getEmployeePaymentRecords(jsonData: String = "{}"): String  {
