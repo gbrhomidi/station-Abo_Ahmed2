@@ -299,7 +299,7 @@ class MainActivityHrBridgePermissionTest {
     @Test
     fun t_b4_2_5_cashierViewerCannotSaveAttendanceAndNoRowIsInserted() {
         val db = helper.writableDatabase
-        assertFalse("CASHIER must not have hr.create", helper.hasPermission(viewerId, "hr.create", stationId))
+        assertFalse("CASHIER must not have hr.attendance.create", helper.hasPermission(viewerId, "hr.attendance.create", stationId))
 
         val beforeAttendance = scalarLong("SELECT COUNT(*) FROM attendance")
         val response = JSONObject(
@@ -314,8 +314,8 @@ class MainActivityHrBridgePermissionTest {
         assertFalse("Bridge response must be unsuccessful: $response", response.optBoolean("success"))
         val error = response.optString("error") + " " + response.optString("message")
         assertTrue(
-            "Denial must identify hr.create; response=$response",
-            error.contains("صلاحية") || error.contains("hr.create", ignoreCase = true)
+            "Denial must identify hr.attendance.create; response=$response",
+            error.contains("صلاحية") || error.contains("hr.attendance.create", ignoreCase = true)
         )
         assertEquals(
             "Denied saveAttendanceRecord must not insert an attendance row",
@@ -325,10 +325,10 @@ class MainActivityHrBridgePermissionTest {
         val denialCount = scalarLong(
             """SELECT COUNT(*) FROM audit_logs
                WHERE user_id = ? AND action_type = 'PERMISSION_DENIED'
-                 AND new_row_json LIKE '%"permission":"hr.create"%'""",
+                 AND new_row_json LIKE '%"permission":"hr.attendance.create"%'""",
             viewerId
         )
-        assertTrue("Expected an audited PERMISSION_DENIED for attendance hr.create", denialCount >= 1L)
+        assertTrue("Expected an audited PERMISSION_DENIED for attendance hr.attendance.create", denialCount >= 1L)
     }
 
     @Test
