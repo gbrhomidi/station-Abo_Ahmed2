@@ -91,6 +91,10 @@ class MainActivityPayrollPermissionTest {
         DatabaseHelper.closeInstance(context)
         helper = DatabaseHelper.getInstance(context)
         assertEquals(90, helper.writableDatabase.version)
+        MainActivity::class.java.getDeclaredField("dbHelper").apply {
+            isAccessible = true
+            set(activity, helper)
+        }
         assertTrue("hr.create must backfill to hr.payroll.create", helper.hasPermission(viewerId,"hr.payroll.create",stationId))
         val response = JSONObject(bridge.savePayrollRecord("{}"))
         assertFalse("Legacy grant must not be denied: $response", response.optString("error").contains("hr.payroll.create"))
