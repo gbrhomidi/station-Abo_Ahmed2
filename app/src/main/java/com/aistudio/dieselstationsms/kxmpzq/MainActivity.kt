@@ -12888,6 +12888,23 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
+        /** Explicit permission overload; legacy scoped-list implementation remains unchanged. */
+        private fun operationalList(module: String, key: String, permission: String, jsonData: String): String {
+            if (permission.isBlank()) return operationalList(module, key, jsonData)
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val stationId = requireCurrentStationId(db, actorId).toLong()
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key list")
+                    throw SecurityException("لا تملك صلاحية $permission")
+                }
+                operationalList(module, key, jsonData)
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalListPermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
         private fun operationalList(permission: String, key: String, jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -12954,6 +12971,23 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
+        /** Explicit export gate; legacy report implementation retains reports.export and scope checks. */
+        private fun operationalReport(module: String, key: String, permission: String, jsonData: String): String {
+            if (permission.isBlank()) return operationalReport(module, key, jsonData)
+            return try {
+                val actorId = requireBridgeSessionUserId()
+                val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
+                val stationId = requireCurrentStationId(db, actorId).toLong()
+                if (!db.hasPermission(actorId, permission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key report")
+                    throw SecurityException("لا تملك صلاحية $permission")
+                }
+                operationalReport(module, key, jsonData)
+            } catch (e: Exception) {
+                DebugLogger.logException("OperationalReportPermission-$key", e)
+                errorResponse(e.message)
+            }
+        }
         private fun operationalReport(permission: String, key: String, jsonData: String): String {
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
@@ -13303,30 +13337,30 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         fun resolveStationRecord(id: Long, note: String = "") = operationalResolve("stations", "stations", id, note)
 
         @JavascriptInterface
-        fun getExchangeRateRecords(jsonData: String = "{}") = operationalList("finance", "exchange_rates", jsonData)
+        fun getExchangeRateRecords(jsonData: String = "{}") = operationalList("finance", "exchange_rates", "accounting.read", jsonData)
         @JavascriptInterface
-        fun generateExchangeRateReport(jsonData: String = "{}") = operationalReport("finance", "exchange_rates", jsonData)
+        fun generateExchangeRateReport(jsonData: String = "{}") = operationalReport("finance", "exchange_rates", "accounting.export", jsonData)
         @JavascriptInterface
-        fun saveExchangeRateRecord(jsonData: String) = operationalSave("finance", "exchange_rates", jsonData)
+        fun saveExchangeRateRecord(jsonData: String) = operationalSave("finance", "exchange_rates", "accounting.create", jsonData)
         @JavascriptInterface
-        fun updateExchangeRateRecord(id: Long, jsonData: String) = operationalUpdate("finance", "exchange_rates", id, jsonData)
+        fun updateExchangeRateRecord(id: Long, jsonData: String) = operationalUpdate("finance", "exchange_rates", "accounting.update", id, jsonData)
         @JavascriptInterface
-        fun deleteExchangeRateRecord(id: Long) = operationalDelete("finance", "exchange_rates", id)
+        fun deleteExchangeRateRecord(id: Long) = operationalDelete("finance", "exchange_rates", "accounting.delete", id)
         @JavascriptInterface
-        fun resolveExchangeRateRecord(id: Long, note: String = "") = operationalResolve("finance", "exchange_rates", id, note)
+        fun resolveExchangeRateRecord(id: Long, note: String = "") = operationalResolve("finance", "exchange_rates", "accounting.update", id, note)
 
         @JavascriptInterface
-        fun getBadDebtRecords(jsonData: String = "{}") = operationalList("finance", "bad_debts", jsonData)
+        fun getBadDebtRecords(jsonData: String = "{}") = operationalList("finance", "bad_debts", "accounting.read", jsonData)
         @JavascriptInterface
-        fun generateBadDebtReport(jsonData: String = "{}") = operationalReport("finance", "bad_debts", jsonData)
+        fun generateBadDebtReport(jsonData: String = "{}") = operationalReport("finance", "bad_debts", "accounting.export", jsonData)
         @JavascriptInterface
-        fun saveBadDebtRecord(jsonData: String) = operationalSave("finance", "bad_debts", jsonData)
+        fun saveBadDebtRecord(jsonData: String) = operationalSave("finance", "bad_debts", "accounting.create", jsonData)
         @JavascriptInterface
-        fun updateBadDebtRecord(id: Long, jsonData: String) = operationalUpdate("finance", "bad_debts", id, jsonData)
+        fun updateBadDebtRecord(id: Long, jsonData: String) = operationalUpdate("finance", "bad_debts", "accounting.update", id, jsonData)
         @JavascriptInterface
-        fun deleteBadDebtRecord(id: Long) = operationalDelete("finance", "bad_debts", id)
+        fun deleteBadDebtRecord(id: Long) = operationalDelete("finance", "bad_debts", "accounting.delete", id)
         @JavascriptInterface
-        fun resolveBadDebtRecord(id: Long, note: String = "") = operationalResolve("finance", "bad_debts", id, note)
+        fun resolveBadDebtRecord(id: Long, note: String = "") = operationalResolve("finance", "bad_debts", "accounting.update", id, note)
 
         @JavascriptInterface
         fun getVehicleRecords(jsonData: String = "{}") = operationalList("vehicles", "vehicles", jsonData)
@@ -15297,17 +15331,17 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         fun resolveCashMovementRecord(id: Long, note: String = "") = operationalResolve("finance", "cash_movements", id, note)
 
         @JavascriptInterface
-        fun getExpenseCategoryRecords(jsonData: String = "{}") = operationalList("finance", "expense_categories", jsonData)
+        fun getExpenseCategoryRecords(jsonData: String = "{}") = operationalList("finance", "expense_categories", "accounting.read", jsonData)
         @JavascriptInterface
-        fun generateExpenseCategoryReport(jsonData: String = "{}") = operationalReport("finance", "expense_categories", jsonData)
+        fun generateExpenseCategoryReport(jsonData: String = "{}") = operationalReport("finance", "expense_categories", "accounting.export", jsonData)
         @JavascriptInterface
-        fun saveExpenseCategoryRecord(jsonData: String) = operationalSave("finance", "expense_categories", jsonData)
+        fun saveExpenseCategoryRecord(jsonData: String) = operationalSave("finance", "expense_categories", "accounting.create", jsonData)
         @JavascriptInterface
-        fun updateExpenseCategoryRecord(id: Long, jsonData: String) = operationalUpdate("finance", "expense_categories", id, jsonData)
+        fun updateExpenseCategoryRecord(id: Long, jsonData: String) = operationalUpdate("finance", "expense_categories", "accounting.update", id, jsonData)
         @JavascriptInterface
-        fun deleteExpenseCategoryRecord(id: Long) = operationalDelete("finance", "expense_categories", id)
+        fun deleteExpenseCategoryRecord(id: Long) = operationalDelete("finance", "expense_categories", "accounting.delete", id)
         @JavascriptInterface
-        fun resolveExpenseCategoryRecord(id: Long, note: String = "") = operationalResolve("finance", "expense_categories", id, note)
+        fun resolveExpenseCategoryRecord(id: Long, note: String = "") = operationalResolve("finance", "expense_categories", "accounting.update", id, note)
 
         @JavascriptInterface
         fun getExpenseRecords(jsonData: String = "{}") = operationalList("finance", "expenses", jsonData)
@@ -15378,17 +15412,17 @@ private fun operationalResolve(module: String, key: String, permission: String, 
         }
 
         @JavascriptInterface
-        fun getBudgetRecords(jsonData: String = "{}") = operationalList("finance", "budgets", jsonData)
+        fun getBudgetRecords(jsonData: String = "{}") = operationalList("finance", "budgets", "accounting.read", jsonData)
         @JavascriptInterface
-        fun generateBudgetReport(jsonData: String = "{}") = operationalReport("finance", "budgets", jsonData)
+        fun generateBudgetReport(jsonData: String = "{}") = operationalReport("finance", "budgets", "accounting.export", jsonData)
         @JavascriptInterface
-        fun saveBudgetRecord(jsonData: String) = operationalSave("finance", "budgets", jsonData)
+        fun saveBudgetRecord(jsonData: String) = operationalSave("finance", "budgets", "accounting.create", jsonData)
         @JavascriptInterface
-        fun updateBudgetRecord(id: Long, jsonData: String) = operationalUpdate("finance", "budgets", id, jsonData)
+        fun updateBudgetRecord(id: Long, jsonData: String) = operationalUpdate("finance", "budgets", "accounting.update", id, jsonData)
         @JavascriptInterface
-        fun deleteBudgetRecord(id: Long) = operationalDelete("finance", "budgets", id)
+        fun deleteBudgetRecord(id: Long) = operationalDelete("finance", "budgets", "accounting.delete", id)
         @JavascriptInterface
-        fun resolveBudgetRecord(id: Long, note: String = "") = operationalResolve("finance", "budgets", id, note)
+        fun resolveBudgetRecord(id: Long, note: String = "") = operationalResolve("finance", "budgets", "accounting.update", id, note)
 
         @JavascriptInterface
         fun getCashDepositRecords(jsonData: String = "{}") = operationalList("finance", "cash_deposits", jsonData)
