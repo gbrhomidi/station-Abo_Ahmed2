@@ -13096,12 +13096,27 @@ private fun operationalDelete(module: String, key: String, permission: String, i
             }
         }
 
-        private fun operationalRestore(permission: String, key: String, id: Long): String {
+        private fun operationalRestore(module: String, key: String, id: Long): String =
+            operationalRestore(module, key, "", id)
+
+        private fun operationalRestore(module: String, key: String, permission: String, id: Long): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
             return try {
                 val actorId = requireBridgeSessionUserId()
-                requirePricingPermission(key, "update")
+                if (permission.isBlank()) {
+                    requirePricingPermission(key, "update")
+                } else if (!requireIamBridgePermission(permission)) {
+                    val stationId = runCatching {
+                        requireCurrentStationId(db, actorId).toLong()
+                    }.getOrDefault(0L)
+                    if (stationId > 0L) {
+                        runCatching {
+                            db.logAudit(actorId, "PERMISSION_DENIED", permission, id, stationId, false, "$module.$key restore")
+                        }
+                    }
+                    return errorResponse("لا تملك صلاحية $permission")
+                }
                 if (!SecurityValidator.isTableAllowedForGeneralCrud(key)) return errorResponse("الجدول محمي ويحتاج إلى مسار نطاقي مخصص")
                 val rows = db.restoreOperationalRecord(key, id, actorId, requireCurrentStationId(db, actorId))
                 successResponse(rows > 0, if (rows > 0) "تمت الاستعادة فعلياً" else "لم يتم العثور على سجل مؤرشف")
