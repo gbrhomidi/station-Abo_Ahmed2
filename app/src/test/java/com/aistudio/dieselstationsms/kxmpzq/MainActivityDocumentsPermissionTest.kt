@@ -178,7 +178,8 @@ class MainActivityDocumentsPermissionTest {
         assertTrue("Expected station-scoped PERMISSION_DENIED audit for $permission",
             scalarLong("""SELECT COUNT(*) FROM audit_logs
                 WHERE user_id=? AND action_type='PERMISSION_DENIED'
-                  AND table_name='Native Bridge' AND station_id=?
+                  AND table_name='Native Bridge'
+                  AND CAST(json_extract(new_row_json, '$.station_id') AS INTEGER)=?
                   AND new_row_json LIKE ?""",
                 viewerId, stationId, "%\"permission\":\"$permission\"%") >= 1L)
     }
