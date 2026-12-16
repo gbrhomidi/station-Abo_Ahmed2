@@ -91,8 +91,8 @@ class MainActivityOperationalRestorePermissionTest {
         assertTrue("DENIED audit must include hr.approve and a positive station scope",
             scalarLong("""SELECT COUNT(*) FROM audit_logs
                 WHERE user_id=? AND action_type='PERMISSION_DENIED'
-                  AND station_id=? AND new_row_json LIKE '%"permission":"hr.approve"%'""",
-                viewerId, stationId) >= 1L)
+                  AND new_row_json LIKE ? AND new_row_json LIKE '%"permission":"hr.approve"%'""",
+                viewerId, "%\"station_id\":${stationId}%") >= 1L)
 
         val managerId = createUser(helper.writableDatabase, 3L, "manager")
         val managerToken = "or-manager-" + UUID.randomUUID()

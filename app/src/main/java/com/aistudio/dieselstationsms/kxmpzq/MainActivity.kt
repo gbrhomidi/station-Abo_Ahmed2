@@ -13096,9 +13096,6 @@ private fun operationalDelete(module: String, key: String, permission: String, i
             }
         }
 
-        private fun operationalRestore(module: String, key: String, id: Long): String =
-            operationalRestore(module, key, "", id)
-
         private fun operationalRestore(module: String, key: String, permission: String, id: Long): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
             val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
@@ -13122,6 +13119,9 @@ private fun operationalDelete(module: String, key: String, permission: String, i
                 successResponse(rows > 0, if (rows > 0) "تمت الاستعادة فعلياً" else "لم يتم العثور على سجل مؤرشف")
             } catch (e: Exception) { DebugLogger.logException("OperationalRestore-$key", e); errorResponse(e.message) }
         }
+
+        private fun operationalRestore(module: String, key: String, id: Long): String =
+            operationalRestore(module, key, "", id)
 
         private fun operationalResolve(module: String, key: String, id: Long, note: String): String {
             val activity = getActivity() ?: return errorResponse("النشاط غير متاح")
