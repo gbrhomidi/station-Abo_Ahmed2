@@ -32,7 +32,7 @@ class MainActivityPayrollPermissionTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         helper = DatabaseHelper.getInstance(context)
         val db = helper.writableDatabase
-        assertEquals("V90 migration must be active", 90, db.version)
+        assertEquals("V91 migration must be active", 91, db.version)
         val role = db.rawQuery("SELECT role_code FROM roles WHERE id=4 AND is_active=1 AND is_deleted=0", null)
             .use { c -> require(c.moveToFirst()); c.getString(0) }
         assertEquals("CASHIER", role.uppercase())
