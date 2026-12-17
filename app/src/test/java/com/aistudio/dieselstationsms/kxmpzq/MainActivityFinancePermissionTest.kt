@@ -385,9 +385,12 @@ class MainActivityFinancePermissionTest {
 
     @Test
     fun t_v91_5_viewerHasNoExpensesApprove() {
-        val viewerRoleId = helper.readableDatabase.rawQuery(
-            "SELECT id FROM roles WHERE role_code='VIEWER' AND is_active=1 AND is_deleted=0 ORDER BY id LIMIT 1", null
-        ).use { c -> assertTrue("VIEWER role must exist", c.moveToFirst()); c.getLong(0) }
+        // The production role catalogue has no VIEWER role; CASHIER is the least-privileged
+        // seeded role and is used here as the read-only Viewer fixture.
+        val viewerRoleId = 4L
+        assertEquals("Viewer fixture must use the seeded CASHIER role", "CASHIER",
+            helper.readableDatabase.rawQuery("SELECT role_code FROM roles WHERE id=?", arrayOf(viewerRoleId.toString()))
+                .use { c -> assertTrue("CASHIER role must exist", c.moveToFirst()); c.getString(0) })
         val testViewerId = createV91User(viewerRoleId, "expenses-viewer")
         assertFalse("Viewer should NOT have expenses.approve", helper.hasPermission(testViewerId, "expenses.approve", stationId))
     }
