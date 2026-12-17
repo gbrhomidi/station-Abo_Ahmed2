@@ -1323,7 +1323,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     'hr.attendance.clock',
                     'hr.performance.read', 'hr.performance.create',
                     'hr.performance.update', 'hr.performance.delete',
-                    'vehicles.performance.create', 'vehicles.performance.update'
+                    'vehicles.performance.create', 'vehicles.performance.update',
+                    'expenses.read', 'expenses.create', 'expenses.update',
+                    'expenses.delete', 'expenses.approve'
                   )
                   AND NOT EXISTS (
                     SELECT 1 FROM role_permissions rp
@@ -1343,7 +1345,9 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                         'hr.attendance.clock',
                         'hr.performance.read', 'hr.performance.create',
                         'hr.performance.update', 'hr.performance.delete',
-                        'vehicles.performance.create', 'vehicles.performance.update'
+                        'vehicles.performance.create', 'vehicles.performance.update',
+                    'expenses.read', 'expenses.create', 'expenses.update',
+                    'expenses.delete', 'expenses.approve'
                       )
                  )
             """.trimIndent(), arrayOf<Any>(stationManagerRoleId))
