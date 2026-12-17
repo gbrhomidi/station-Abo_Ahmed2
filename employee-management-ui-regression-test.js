@@ -46,7 +46,7 @@ assert.match(html,/driver_id/,'driver review writes must use driver_id rather th
 assert.match(html,/aria-label=\"رجوع\"/,'performance manager must have a top back button');
 assert.match(html,/employee_performance/,'employee performance remains in its existing SQLite table');
 assert.match(database,/driver_performance/,'driver performance uses a separate SQLite table');
-assert.match(database,/const val VERSION = 90/,'driver performance schema is migrated additively and RBAC advances the version');
+assert.match(database,/const val VERSION = 91/,'driver performance schema is migrated additively and RBAC advances the version');
 assert.match(database,/private fun migrateToV87\(db: SQLiteDatabase\)/,'B4.2.3 permissions and screen bindings are installed by the V87 migration');
 assert.match(database,/86 -> migrateToV87\(db\)/,'existing V86 databases receive the B4.2.3 migration');
 assert.match(database,/84 -> ensureDriverPerformanceSchema/,'existing V84 databases receive the additive migration');
