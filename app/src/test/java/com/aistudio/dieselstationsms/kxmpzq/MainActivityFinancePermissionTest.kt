@@ -352,5 +352,92 @@ class MainActivityFinancePermissionTest {
         assertFalse("Legacy vehicle call must not require accounting permission: $response", message.contains("accounting."))
     }
 
+
+    @Test
+    fun t_v91_1_expensesScreenExistsAndIsActive() {
+        assertEquals(1L, scalarLong("SELECT COUNT(*) FROM screens WHERE screen_name='expenses' AND is_active=1 AND archived=0"))
+    }
+
+    @Test
+    fun t_v91_2_fiveExpensesPermissionsExistAndAreActive() {
+        assertEquals(5L, scalarLong("""SELECT COUNT(*) FROM permissions
+            WHERE permission_code IN ('expenses.read','expenses.create','expenses.update','expenses.delete','expenses.approve')
+              AND is_active=1 AND is_deleted=0"""))
+    }
+
+    @Test
+    fun t_v91_3_fiveExpensesPermissionsAreLinkedToScreen() {
+        assertEquals(5L, scalarLong("""SELECT COUNT(*) FROM screen_permissions
+            WHERE screen_id=(SELECT id FROM screens WHERE screen_name='expenses')
+              AND permission_id IN (SELECT id FROM permissions
+                WHERE permission_code IN ('expenses.read','expenses.create','expenses.update','expenses.delete','expenses.approve'))
+              AND is_granted=1"""))
+    }
+
+    @Test
+    fun t_v91_4_stationManagerHasExpensesApprove() {
+        val managerRoleId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM roles WHERE role_code='STATION_MANAGER' AND is_active=1 AND is_deleted=0 ORDER BY id LIMIT 1", null
+        ).use { c -> assertTrue("STATION_MANAGER role must exist", c.moveToFirst()); c.getLong(0) }
+        val managerId = createV91User(managerRoleId, "expenses-manager")
+        assertTrue("STATION_MANAGER should have expenses.approve (privileged)", helper.hasPermission(managerId, "expenses.approve", stationId))
+    }
+
+    @Test
+    fun t_v91_5_viewerHasNoExpensesApprove() {
+        val viewerRoleId = helper.readableDatabase.rawQuery(
+            "SELECT id FROM roles WHERE role_code='VIEWER' AND is_active=1 AND is_deleted=0 ORDER BY id LIMIT 1", null
+        ).use { c -> assertTrue("VIEWER role must exist", c.moveToFirst()); c.getLong(0) }
+        val testViewerId = createV91User(viewerRoleId, "expenses-viewer")
+        assertFalse("Viewer should NOT have expenses.approve", helper.hasPermission(testViewerId, "expenses.approve", stationId))
+    }
+
+    @Test
+    fun t_v91_6_noAutomaticExpensesRoleGrants() {
+        assertEquals(0L, scalarLong("""SELECT COUNT(*) FROM role_permissions
+            WHERE permission_id IN (SELECT id FROM permissions
+              WHERE permission_code IN ('expenses.read','expenses.create','expenses.update','expenses.delete','expenses.approve'))"""))
+    }
+
+    @Test
+    fun t_v91_7_migrationIsIdempotent() {
+        val db = helper.writableDatabase
+        val before = listOf(
+            scalarLong("SELECT COUNT(*) FROM screens WHERE screen_name='expenses'"),
+            scalarLong("SELECT COUNT(*) FROM permissions WHERE permission_code LIKE 'expenses.%'"),
+            scalarLong("SELECT COUNT(*) FROM screen_permissions WHERE screen_id=(SELECT id FROM screens WHERE screen_name='expenses')")
+        )
+        db.beginTransaction()
+        try {
+            DatabaseHelper::class.java.getDeclaredMethod("migrateToV91", android.database.sqlite.SQLiteDatabase::class.java).apply {
+                isAccessible = true
+                invoke(helper, db)
+            }
+            db.setTransactionSuccessful()
+        } finally {
+            db.endTransaction()
+        }
+        val after = listOf(
+            scalarLong("SELECT COUNT(*) FROM screens WHERE screen_name='expenses'"),
+            scalarLong("SELECT COUNT(*) FROM permissions WHERE permission_code LIKE 'expenses.%'"),
+            scalarLong("SELECT COUNT(*) FROM screen_permissions WHERE screen_id=(SELECT id FROM screens WHERE screen_name='expenses')")
+        )
+        assertEquals("V91 rerun must not change screen/permission/link counts", before, after)
+    }
+
+    private fun createV91User(roleId: Long, prefix: String): Long =
+        helper.writableDatabase.insertOrThrow("users", null, ContentValues().apply {
+            put("uuid", UUID.randomUUID().toString())
+            put("username", "$prefix-" + UUID.randomUUID().toString().take(10))
+            put("password_hash", "test-only")
+            put("password_salt", "test-only")
+            put("full_name", "V91 $prefix fixture")
+            put("role_id", roleId)
+            put("station_id", stationId)
+            put("company_id", companyId)
+            put("status", "active")
+            put("is_deleted", 0)
+        })
+
     private fun scalarLong(sql: String, vararg args: Any): Long = helper.readableDatabase.rawQuery(sql, args.map { it.toString() }.toTypedArray()).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
 }

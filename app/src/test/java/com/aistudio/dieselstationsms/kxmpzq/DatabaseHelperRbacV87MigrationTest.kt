@@ -22,7 +22,7 @@ class DatabaseHelperRbacV87MigrationTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         try {
             val db = DatabaseHelper.getInstance(context).writableDatabase
-            assertEquals(90, db.version)
+            assertEquals(91, db.version)
             val codes = "'hr.read','hr.create','hr.update','hr.delete','hr.approve','hr.attendance.clock'," +
                 "'hr.performance.read','hr.performance.create','hr.performance.update','hr.performance.delete'," +
                 "'vehicles.performance.create','vehicles.performance.update'"
@@ -93,7 +93,7 @@ class DatabaseHelperRbacV87MigrationTest {
                 scalar(raw, "SELECT COUNT(*) FROM screen_flags")
             } finally { raw.close() }
             val upgraded = DatabaseHelper.getInstance(context).writableDatabase
-            assertEquals(90, upgraded.version)
+            assertEquals(91, upgraded.version)
             // Compatibility repair may add unrelated module search/import permissions on upgrade.
             // Assert idempotency only for the twelve permissions owned by V87, not the global catalog.
             assertEquals("T-B4.2.3-10 V87 permissions remain exactly twelve", 12,

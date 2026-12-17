@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 90
+        const val VERSION = 91
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -344,6 +344,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             migrateToV88(db)
             migrateToV89(db)
             migrateToV90(db)
+            migrateToV91(db)
             ensureContractSchema(db)
             ensureActivityPermissions(db)
             ensureMessagingPermissions(db)
@@ -465,6 +466,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     87 -> migrateToV88(db)
                     88 -> migrateToV89(db)
                     89 -> migrateToV90(db)
+                    90 -> migrateToV91(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -733,6 +735,64 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
         check(linkedCount == 4) { "B4.4b expected four payroll screen bindings, found $linkedCount" }
         Log.i(TAG, "Applied B4.4b payroll sub-permissions and legacy role grants (V90)")
+    }
+
+
+    /** V90 -> V91: register the Expenses screen and its five screen-scoped permissions. */
+    private fun migrateToV91(db: SQLiteDatabase) {
+        check(db.inTransaction()) { "V91 migration requires an active transaction" }
+        ensureScreenPermissionsSchema(db)
+        db.execSQL("""
+            INSERT OR IGNORE INTO screens
+                (uuid, screen_name, module, description, is_active, archived)
+            VALUES
+                ('SCR-EXPENSES-V1', 'expenses', 'expenses', 'المصروفات', 1, 0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO permissions
+                (uuid, permission_code, permission_name, permission_name_ar,
+                 module, module_name_ar, action, is_active, is_deleted)
+            VALUES
+                ('PER-EXPENSES-READ-V1', 'expenses.read', 'Read Expenses', 'عرض المصروفات', 'expenses', 'المصروفات', 'read', 1, 0),
+                ('PER-EXPENSES-CREATE-V1', 'expenses.create', 'Create Expenses', 'إنشاء المصروفات', 'expenses', 'المصروفات', 'create', 1, 0),
+                ('PER-EXPENSES-UPDATE-V1', 'expenses.update', 'Update Expenses', 'تعديل المصروفات', 'expenses', 'المصروفات', 'update', 1, 0),
+                ('PER-EXPENSES-DELETE-V1', 'expenses.delete', 'Delete Expenses', 'حذف المصروفات', 'expenses', 'المصروفات', 'delete', 1, 0),
+                ('PER-EXPENSES-APPROVE-V1', 'expenses.approve', 'Approve Expenses', 'اعتماد المصروفات', 'expenses', 'المصروفات', 'approve', 1, 0)
+        """.trimIndent())
+        db.execSQL("""
+            INSERT OR IGNORE INTO screen_permissions (screen_id, permission_id, is_granted)
+            SELECT s.id, p.id, 1
+            FROM screens s
+            JOIN permissions p ON p.module = 'expenses'
+            WHERE s.screen_name = 'expenses'
+              AND s.is_active = 1 AND s.archived = 0
+              AND p.permission_code IN (
+                'expenses.read', 'expenses.create', 'expenses.update',
+                'expenses.delete', 'expenses.approve'
+              )
+              AND p.is_active = 1 AND p.is_deleted = 0
+        """.trimIndent())
+        val permissionCount = db.rawQuery("""
+            SELECT COUNT(*) FROM permissions
+            WHERE permission_code IN (
+                'expenses.read', 'expenses.create', 'expenses.update',
+                'expenses.delete', 'expenses.approve'
+            ) AND is_active = 1 AND is_deleted = 0
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(permissionCount == 5) { "V91 expected five active expenses permissions, found $permissionCount" }
+        val linkCount = db.rawQuery("""
+            SELECT COUNT(*) FROM screen_permissions sp
+            JOIN screens s ON s.id = sp.screen_id
+            JOIN permissions p ON p.id = sp.permission_id
+            WHERE s.screen_name = 'expenses' AND s.is_active = 1 AND s.archived = 0
+              AND p.permission_code IN (
+                'expenses.read', 'expenses.create', 'expenses.update',
+                'expenses.delete', 'expenses.approve'
+              ) AND p.is_active = 1 AND p.is_deleted = 0
+              AND sp.is_granted = 1
+        """.trimIndent(), null).use { c -> c.moveToFirst(); c.getInt(0) }
+        check(linkCount == 5) { "V91 expected five expenses screen bindings, found $linkCount" }
+        Log.i(TAG, "Applied Expenses screen and five permissions (V91); no role grants created")
     }
 
     override fun onOpen(db: SQLiteDatabase) {
