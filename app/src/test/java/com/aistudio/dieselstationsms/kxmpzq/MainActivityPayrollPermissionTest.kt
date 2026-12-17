@@ -90,7 +90,7 @@ class MainActivityPayrollPermissionTest {
         db.version = 89
         DatabaseHelper.closeInstance(context)
         helper = DatabaseHelper.getInstance(context)
-        assertEquals(90, helper.writableDatabase.version)
+        assertEquals("V91 migration must also run after the V89 legacy fixture", 91, helper.writableDatabase.version)
         MainActivity::class.java.getDeclaredField("dbHelper").apply {
             isAccessible = true
             set(activity, helper)
