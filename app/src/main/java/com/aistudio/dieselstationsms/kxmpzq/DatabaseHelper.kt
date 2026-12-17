@@ -17327,6 +17327,8 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                                AND (rp.station_id IS NULL OR (? > 0 AND rp.station_id = ?))
                                AND CASE p.action
                                    WHEN 'read' THEN rp.can_read
+                                   WHEN 'search' THEN rp.can_search
+                                   WHEN 'import' THEN rp.can_import
                                    WHEN 'create' THEN rp.can_create
                                    WHEN 'update' THEN rp.can_update
                                    WHEN 'delete' THEN rp.can_delete

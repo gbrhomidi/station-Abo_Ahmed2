@@ -132,6 +132,79 @@ class DatabaseHelperRbacV87MigrationTest {
         }
     }
 
+    @Test
+    @Config(sdk = [26])
+    fun hasPermissionResolvesRoleSearchAndImportFlags() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        DatabaseHelper.closeInstance()
+        context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+        try {
+            val helper = DatabaseHelper.getInstance(context)
+            val db = helper.writableDatabase
+            val roleId = db.rawQuery(
+                """SELECT id FROM roles
+                   WHERE is_active=1 AND is_deleted=0
+                     AND upper(trim(role_code)) NOT IN ('SUPER_ADMIN','ADMIN','STATION_MANAGER')
+                   ORDER BY id LIMIT 1""",
+                null
+            ).use { c ->
+                assertTrue("A non-privileged role fixture must exist", c.moveToFirst())
+                c.getLong(0)
+            }
+            val modulePermissions = db.rawQuery(
+                """SELECT search.id, search.permission_code, imported.id, imported.permission_code
+                   FROM permissions search
+                   JOIN permissions imported ON imported.module=search.module
+                       AND imported.action='import' AND imported.is_active=1 AND imported.is_deleted=0
+                   WHERE search.action='search' AND search.is_active=1 AND search.is_deleted=0
+                   ORDER BY search.module LIMIT 1""",
+                null
+            ).use { c ->
+                assertTrue("A module with active search and import permissions must exist", c.moveToFirst())
+                arrayOf(c.getLong(0), c.getString(1), c.getLong(2), c.getString(3))
+            }
+            val userId = db.insertOrThrow("users", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("username", "rbac-search-import-" + UUID.randomUUID().toString().take(12))
+                put("password_hash", "test-only")
+                put("password_salt", "test-only")
+                put("full_name", "RBAC Search Import test")
+                put("role_id", roleId)
+                put("station_id", 1)
+                put("status", "active")
+                put("is_deleted", 0)
+            })
+            val searchId = modulePermissions[0] as Long
+            val searchCode = modulePermissions[1] as String
+            val importId = modulePermissions[2] as Long
+            val importCode = modulePermissions[3] as String
+
+            assertTrue("Search is denied before an explicit role flag", !helper.hasPermission(userId, searchCode))
+            assertTrue("Import is denied before an explicit role flag", !helper.hasPermission(userId, importCode))
+            db.insertOrThrow("role_permissions", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("role_id", roleId)
+                put("permission_id", searchId)
+                put("can_search", 1)
+                put("is_deleted", 0)
+            })
+            assertTrue("can_search must authorize the search action", helper.hasPermission(userId, searchCode))
+            assertTrue("can_search must not authorize the separate import action", !helper.hasPermission(userId, importCode))
+
+            db.insertOrThrow("role_permissions", null, ContentValues().apply {
+                put("uuid", UUID.randomUUID().toString())
+                put("role_id", roleId)
+                put("permission_id", importId)
+                put("can_import", 1)
+                put("is_deleted", 0)
+            })
+            assertTrue("can_import must authorize the import action", helper.hasPermission(userId, importCode))
+        } finally {
+            DatabaseHelper.closeInstance()
+            context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
+        }
+    }
+
     private fun scalar(db: SQLiteDatabase, sql: String): Int =
         db.rawQuery(sql, null).use { c -> assertTrue("query returned no row: $sql", c.moveToFirst()); c.getInt(0) }
 }
