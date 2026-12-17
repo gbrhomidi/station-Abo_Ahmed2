@@ -12888,18 +12888,19 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
-        /** Explicit permission overload; legacy scoped-list implementation remains unchanged. */
-        private fun operationalList(module: String, key: String, permission: String, jsonData: String): String {
-            if (permission.isBlank()) return operationalList(module, key, jsonData)
+        /** Explicit permission overload; audit the requested permission before the legacy module gate. */
+        private fun operationalList(module: String, key: String, requiredPermission: String, jsonData: String): String {
+            if (requiredPermission.isBlank()) return operationalList(module, key, jsonData)
             return try {
                 val actorId = requireBridgeSessionUserId()
-                requireOperationalReadPermission(module)
                 val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
                 val stationId = requireCurrentStationId(db, actorId).toLong()
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key list")
-                    throw SecurityException("لا تملك صلاحية $permission")
+                if (!db.hasPermission(actorId, requiredPermission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", requiredPermission, null, stationId, false, "$module.$key list")
+                    throw SecurityException("لا تملك صلاحية $requiredPermission")
                 }
+                val permission = module
+                requireOperationalReadPermission(permission)
                 operationalList(module, key, jsonData)
             } catch (e: Exception) {
                 DebugLogger.logException("OperationalListPermission-$key", e)
@@ -12972,19 +12973,20 @@ fun getDashboardStats(jsonData: String = "{}"): String {
             }
         }
 
-        /** Explicit export gate; legacy report implementation retains reports.export and scope checks. */
-        private fun operationalReport(module: String, key: String, permission: String, jsonData: String): String {
-            if (permission.isBlank()) return operationalReport(module, key, jsonData)
+        /** Explicit export gate; audit the requested export permission before legacy report gates. */
+        private fun operationalReport(module: String, key: String, requiredPermission: String, jsonData: String): String {
+            if (requiredPermission.isBlank()) return operationalReport(module, key, jsonData)
             return try {
                 val actorId = requireBridgeSessionUserId()
-                requireOperationalReadPermission(module)
-                if (!checkPermission("reports", "export")) throw SecurityException("لا تملك صلاحية reports.export")
                 val db = getDbHelper() ?: return errorResponse("قاعدة البيانات غير متاحة")
                 val stationId = requireCurrentStationId(db, actorId).toLong()
-                if (!db.hasPermission(actorId, permission, stationId)) {
-                    db.logAudit(actorId, "PERMISSION_DENIED", permission, null, stationId, false, "$module.$key report")
-                    throw SecurityException("لا تملك صلاحية $permission")
+                if (!db.hasPermission(actorId, requiredPermission, stationId)) {
+                    db.logAudit(actorId, "PERMISSION_DENIED", requiredPermission, null, stationId, false, "$module.$key report")
+                    throw SecurityException("لا تملك صلاحية $requiredPermission")
                 }
+                val permission = module
+                requireOperationalReadPermission(permission)
+                if (!checkPermission("reports", "export")) throw SecurityException("لا تملك صلاحية reports.export")
                 operationalReport(module, key, jsonData)
             } catch (e: Exception) {
                 DebugLogger.logException("OperationalReportPermission-$key", e)
