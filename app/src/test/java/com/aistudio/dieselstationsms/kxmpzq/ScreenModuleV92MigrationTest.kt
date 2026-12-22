@@ -95,6 +95,28 @@ class ScreenModuleV92MigrationTest {
         assertEquals(17, helper.getModules().length())
     }
 
+    @Test fun legacyExpensesScreenCanBeUpdatedWithoutChangingItsModule() {
+        val rows = helper.getScreens()
+        var expenses: JSONObject? = null
+        for (i in 0 until rows.length()) {
+            val row = rows.getJSONObject(i)
+            if (row.optString("screen_name") == "expenses") expenses = row
+        }
+        assertNotNull("V91 migration must retain the expenses screen", expenses)
+        val id = expenses!!.getLong("id")
+        assertEquals("expenses", expenses.getString("module"))
+        assertEquals(1, helper.updateScreen(id, JSONObject().put("description", "وصف محدث")))
+        val updated = helper.getScreens()
+        var after: JSONObject? = null
+        for (i in 0 until updated.length()) {
+            val row = updated.getJSONObject(i)
+            if (row.optLong("id") == id) after = row
+        }
+        assertNotNull(after)
+        assertEquals("expenses", after!!.getString("module"))
+        assertEquals("وصف محدث", after.getString("description"))
+    }
+
     @Test fun migrationCanBeReappliedAndScreenCountsIncludeZero() {
         val migration = helper.javaClass.getDeclaredMethod("migrateV91ToV92", SQLiteDatabase::class.java)
         migration.isAccessible = true
@@ -119,5 +141,9 @@ class ScreenModuleV92MigrationTest {
         assertTrue(html.contains("populateModuleSelects('edit', screen.module || '')"))
         assertTrue(html.contains("populateModuleSelects('both')"))
         assertTrue(html.contains("id=\"modalScreenNameAr\""))
+        assertTrue(html.contains("(s.screen_name_ar || '').toLowerCase().includes(q)"))
+        assertTrue(html.contains("وحدة قديمة — محفوظة"))
+        assertTrue(html.contains("preservingLegacyModule"))
+        assertFalse(html.contains("selected disabled>⚠"))
     }
 }
