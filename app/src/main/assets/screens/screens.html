@@ -2426,6 +2426,7 @@
                     const q = screenSearchQuery.toLowerCase();
                     filtered = filtered.filter(s =>
                         (s.screen_name || '').toLowerCase().includes(q) ||
+                        (s.screen_name_ar || '').toLowerCase().includes(q) ||
                         (s.module || '').toLowerCase().includes(q) ||
                         (s.description || '').toLowerCase().includes(q)
                     );
@@ -2572,7 +2573,9 @@
                     });
                     if (current && !sorted.some(module =>
                         String(module.module_key || module.module_name) === String(current))) {
-                        html += `<option value="${escapeHtml(current)}" selected disabled>⚠ ${escapeHtml(current)} (وحدة غير مسجلة)</option>`;
+                        // Preserve a legacy module key so existing screens remain editable.
+                        // It stays selectable for edits, but is not offered for newly created screens.
+                        html += `<option value="${escapeHtml(current)}" selected>⚠ ${escapeHtml(current)} (وحدة قديمة — محفوظة)</option>`;
                     }
                     return html;
                 };
@@ -3016,8 +3019,13 @@
                 const moduleExists = (Array.isArray(allModules) ? allModules : []).some(
                     m => String(m.module_key || m.module_name) === String(moduleKey)
                 );
-                if (!moduleExists) {
-                    showToast('⚠️ الوحدة المختارة غير مسجلة في قاعدة البيانات', 'error');
+                const existingScreen = id > 0
+                    ? allScreens.find(screen => Number(screen.id || screen.screen_id) === id)
+                    : null;
+                const preservingLegacyModule = !!existingScreen &&
+                    String(existingScreen.module || '') === String(moduleKey);
+                if (!moduleExists && !preservingLegacyModule) {
+                    showToast('⚠️ لا يمكن تعيين وحدة جديدة غير مسجلة. يمكن الاحتفاظ بوحدة الشاشة القديمة عند تعديلها.', 'error');
                     return;
                 }
                 showLoading(true);
