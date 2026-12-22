@@ -247,6 +247,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          chmod +x ./gradlew
           ./gradlew :app:assembleRelease --no-daemon --stacktrace
 
       - name: Remove production keystore from runner
