@@ -12,6 +12,11 @@ on:
       - 'app/src/main/java/**/DatabaseHelper.kt'
       - 'app/src/main/assets/screens/screens.html'
       - 'app/src/test/**'
+      - '.github/scripts/test-v92-migration.sh'
+      - 'app/src/main/assets/assets-local/menu.json'
+      - 'app/src/main/assets/migrations/092_screen_name_ar_modules.sql'
+      - 'app/src/main/assets/main.html'
+      - 'app/src/main/java/**/MainActivity.kt'
       - 'app/build.gradle.kts'
       - 'gradle/**'
       - 'gradlew'
@@ -103,12 +108,27 @@ jobs:
           test -f package-lock.json
           npm ci --ignore-scripts --no-audit --no-fund
 
+      - name: Install SQLite CLI for migration fixture test
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes sqlite3
+          sqlite3 --version
+
+      - name: Run standalone V91 to V92 SQLite migration fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./.github/scripts/test-v92-migration.sh
+
       - name: Run screen UI smoke and regression tests
         shell: bash
         run: |
           set -euo pipefail
           python3 ./screen-smoke-test.py
           node ./employee-management-ui-regression-test.js
+          node ./app/src/test/js/menu-json-parity.test.js
 
       - name: Run V92 migration, module, legacy-screen and UI contract tests
         shell: bash
