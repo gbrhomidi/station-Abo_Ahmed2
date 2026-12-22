@@ -1,0 +1,323 @@
+{
+  "menu": [
+    {
+      "id": "security",
+      "label": "الأمان والمصادقة",
+      "icon": "fa-shield-alt",
+      "children": [
+        "إدارة المستخدمين",
+        "الأدوار والصلاحيات",
+        "إدارة الشاشات",
+        "سجل النشاطات"
+      ]
+    },
+    {
+      "id": "admin",
+      "label": "الإدارة الأساسية",
+      "icon": "fa-building",
+      "children": [
+        "إعدادات الشركة",
+        "إدارة المحطات",
+        "إعدادات النظام",
+        "أسعار الصرف",
+        "متصفح قاعدة البيانات"
+      ]
+    },
+    {
+      "id": "parties",
+      "label": "الأطراف والعملاء",
+      "icon": "fa-users",
+      "children": [
+        "إدارة العملاء",
+        "إدارة الموردين",
+        "أنواع الأطراف",
+        "إدارة العقود",
+        "الديون المعدومة",
+        "CRM - العلاقات"
+      ]
+    },
+    {
+      "id": "vehicles",
+      "label": "المركبات والسائقين",
+      "icon": "fa-truck",
+      "children": [
+        "إدارة المركبات",
+        "إدارة السائقين",
+        "تتبع المركبات",
+        "رحلات المركبات",
+        "مصروفات المركبات"
+      ]
+    },
+    {
+      "id": "products",
+      "label": "المنتجات والوقود",
+      "icon": "fa-boxes",
+      "children": [
+        "أنواع الوقود",
+        "إدارة المنتجات",
+        "فئات المنتجات",
+        "قوائم الأسعار",
+        "العروض والمناسبات",
+        "سجل تغيير الأسعار"
+      ]
+    },
+    {
+      "id": "tanks",
+      "label": "الخزانات والمضخات",
+      "icon": "fa-oil-can",
+      "children": [
+        "إدارة الخزانات",
+        "إدارة المضخات",
+        "قراءات العدادات",
+        "تعبئة الخزانات",
+        "فحوصات الجودة",
+        "معايرة المعدات"
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "المخزون والمستودعات",
+      "icon": "fa-warehouse",
+      "children": [
+        "إدارة المستودعات",
+        "مشتريات/توريد وقود",
+        "مستويات المخزون",
+        "حركات المخزون",
+        "الجرد والتسوية",
+        "المنتجات التالفة",
+        "تنبيهات المخزون"
+      ]
+    },
+    {
+      "id": "sales",
+      "label": "المبيعات والورديات",
+      "icon": "fa-shopping-cart",
+      "children": [
+        "مبيعات الوقود",
+        "نقطة البيع (POS)",
+        "إدارة الورديات",
+        "سجل المبيعات",
+        "إدارة الطلبات",
+        "إدارة التوصيلات"
+      ]
+    },
+    {
+      "id": "finance",
+      "label": "المالية والحسابات",
+      "icon": "fa-money-bill-wave",
+      "children": [
+        "إدارة المدفوعات",
+        "إدارة الإيصالات",
+        "إدارة الصناديق",
+        "حركات النقدية",
+        "البنوك والحسابات",
+        "شجرة الحسابات",
+        "القيود المحاسبية",
+        "قائمة الاعتمادات المالية",
+        "فئات المصروفات",
+        "إدارة المصروفات",
+        "الميزانيات",
+        "الميزانية العمومية",
+        "الإيداعات النقدية",
+        "دفتر الأستاذ",
+        "ديون العملاء",
+        "الفترات المحاسبية",
+        "مطابقة أرصدة البنوك",
+        "تدقيق النزاهة المالية",
+        "استثناءات التقارير المالية"
+      ]
+    },
+    {
+      "id": "hr",
+      "label": "الموارد البشرية",
+      "icon": "fa-user-tie",
+      "children": [
+        "إدارة الموظفين",
+        "الحضور والانصراف",
+        "إدارة الرواتب",
+        "دفعات الموظفين"
+      ]
+    },
+    {
+      "id": "assets",
+      "label": "الأصول والصيانة",
+      "icon": "fa-tools",
+      "children": [
+        "الأصول الثابتة",
+        "طلبات الصيانة",
+        "جدولة الصيانة",
+        "سجل الصيانة",
+        "الإهلاك"
+      ]
+    },
+    {
+      "id": "notifications",
+      "label": "الإشعارات والرسائل",
+      "icon": "fa-bell",
+      "children": [
+        "قوالب الإشعارات",
+        "صندوق الإشعارات",
+        "إدارة الرسائل",
+        "سجل الرسائل",
+        "تذكيرات الديون",
+        "القائمة البيضاء",
+        "فحص الرسائل"
+      ]
+    },
+    {
+      "id": "reports",
+      "label": "التقارير والتحليلات",
+      "icon": "fa-chart-bar",
+      "children": [
+        "لوحة التحكم",
+        "تقارير المبيعات",
+        "تقرير نهاية اليوم",
+        "تقارير المخزون",
+        "تقارير العملاء",
+        "تقارير الوقود",
+        "مؤشرات الأداء KPI",
+        "التنبؤات والتحليلات",
+        "التقارير المحاسبية"
+      ]
+    },
+    {
+      "id": "system",
+      "label": "النظام والسجلات",
+      "icon": "fa-server",
+      "children": [
+        "سجلات النظام",
+        "سجلات التدقيق",
+        "إدارة الوثائق"
+      ]
+    },
+    {
+      "id": "sync",
+      "label": "المزامنة والنسخ الاحتياطي",
+      "icon": "fa-sync",
+      "children": [
+        "إدارة الأجهزة",
+        "سجل المزامنة",
+        "النسخ الاحتياطي"
+      ]
+    },
+    {
+      "id": "printing",
+      "label": "الطباعة والقوالب",
+      "icon": "fa-print",
+      "children": [
+        "إعدادات الطابعات",
+        "قوالب الإيصالات",
+        "قوالب الفواتير"
+      ]
+    },
+    {
+      "id": "ai",
+      "label": "المساعد الذكي",
+      "icon": "fa-robot",
+      "children": [
+        "المساعد الذكي"
+      ]
+    }
+  ],
+  "routes": {
+    "إدارة المستخدمين": "screens/users.html",
+    "الأدوار والصلاحيات": "screens/roles.html",
+    "إدارة الشاشات": "screens/screens.html",
+    "سجل النشاطات": "screens/activity-log.html",
+    "إعدادات الشركة": "screens/company-settings.html",
+    "إدارة المحطات": "screens/stations.html",
+    "إعدادات النظام": "screens/settings.html",
+    "أسعار الصرف": "screens/exchange-rates.html",
+    "متصفح قاعدة البيانات": "screens/database_browser.html",
+    "إدارة العملاء": "screens/customers.html",
+    "إدارة الموردين": "screens/suppliers.html",
+    "أنواع الأطراف": "screens/party-types.html",
+    "إدارة العقود": "screens/contracts.html",
+    "الديون المعدومة": "screens/bad-debts.html",
+    "CRM - العلاقات": "screens/crm.html",
+    "إدارة المركبات": "screens/vehicles.html",
+    "إدارة السائقين": "screens/drivers.html",
+    "تتبع المركبات": "screens/vehicle-tracking.html",
+    "رحلات المركبات": "screens/trips.html",
+    "مصروفات المركبات": "screens/vehicle-expenses.html",
+    "أنواع الوقود": "screens/fuel-types.html",
+    "إدارة المنتجات": "screens/products.html",
+    "فئات المنتجات": "screens/product-categories.html",
+    "قوائم الأسعار": "screens/price-lists.html",
+    "العروض والمناسبات": "screens/promotions.html",
+    "سجل تغيير الأسعار": "screens/price-change-log.html",
+    "إدارة الخزانات": "screens/tanks.html",
+    "إدارة المضخات": "screens/pumps.html",
+    "قراءات العدادات": "screens/meter-readings.html",
+    "تعبئة الخزانات": "screens/tank-filling.html",
+    "فحوصات الجودة": "screens/quality-checks.html",
+    "معايرة المعدات": "screens/equipment-calibration.html",
+    "إدارة المستودعات": "screens/warehouses.html",
+    "مشتريات/توريد وقود": "screens/fuel-supplies.html",
+    "مستويات المخزون": "screens/stock-levels.html",
+    "حركات المخزون": "screens/inventory-movements.html",
+    "الجرد والتسوية": "screens/stocktake.html",
+    "المنتجات التالفة": "screens/damaged-products.html",
+    "تنبيهات المخزون": "screens/inventory-alerts.html",
+    "نقطة البيع (POS)": "screens/pos.html",
+    "إدارة الورديات": "screens/shifts.html",
+    "سجل المبيعات": "screens/sales-log.html",
+    "إدارة الطلبات": "screens/orders.html",
+    "إدارة التوصيلات": "screens/deliveries.html",
+    "مبيعات الوقود": "screens/fuel-sales.html",
+    "إدارة المدفوعات": "screens/payments.html",
+    "إدارة الإيصالات": "screens/receipts.html",
+    "إدارة الصناديق": "screens/cashboxes.html",
+    "حركات النقدية": "screens/cash-movements.html",
+    "البنوك والحسابات": "screens/banks-accounts.html",
+    "شجرة الحسابات": "screens/chart-of-accounts.html",
+    "القيود المحاسبية": "screens/journal-entries.html",
+    "قائمة الاعتمادات المالية": "screens/approval-queue.html",
+    "فئات المصروفات": "screens/expense-categories.html",
+    "إدارة المصروفات": "screens/expenses.html",
+    "الميزانيات": "screens/budgets.html",
+    "الميزانية العمومية": "screens/balance-sheet.html",
+    "الإيداعات النقدية": "screens/cash-deposits.html",
+    "دفتر الأستاذ": "screens/ledger.html",
+    "ديون العملاء": "screens/customer-debts.html",
+    "الفترات المحاسبية": "screens/fiscal-periods.html",
+    "مطابقة أرصدة البنوك": "screens/bank-reconciliation.html",
+    "تدقيق النزاهة المالية": "screens/financial-integrity.html",
+    "استثناءات التقارير المالية": "screens/reports-reconciliation.html",
+    "إدارة الموظفين": "screens/employees.html",
+    "الحضور والانصراف": "screens/attendance.html",
+    "إدارة الرواتب": "screens/payroll.html",
+    "دفعات الموظفين": "screens/employee-payments.html",
+    "الأصول الثابتة": "screens/fixed-assets.html",
+    "طلبات الصيانة": "screens/maintenance-requests.html",
+    "جدولة الصيانة": "screens/maintenance-schedule.html",
+    "سجل الصيانة": "screens/maintenance-log.html",
+    "الإهلاك": "screens/depreciation.html",
+    "قوالب الإشعارات": "screens/notification-templates.html",
+    "صندوق الإشعارات": "screens/notification-inbox.html",
+    "إدارة الرسائل": "screens/messages.html",
+    "سجل الرسائل": "screens/message-log.html",
+    "تذكيرات الديون": "screens/debt-reminders.html",
+    "القائمة البيضاء": "screens/whitelist.html",
+    "فحص الرسائل": "screens/SmsCoreDiagnostics.html",
+    "لوحة التحكم": "dashboard",
+    "تقارير المبيعات": "screens/sales-reports.html",
+    "تقرير نهاية اليوم": "screens/eod-report.html",
+    "تقارير المخزون": "screens/inventory-reports.html",
+    "تقارير العملاء": "screens/customer-reports.html",
+    "تقارير الوقود": "screens/fuel-reports.html",
+    "مؤشرات الأداء KPI": "screens/kpi.html",
+    "التنبؤات والتحليلات": "screens/forecasts.html",
+    "التقارير المحاسبية": "screens/accounting-reports.html",
+    "سجلات النظام": "screens/system-logs.html",
+    "سجلات التدقيق": "screens/audit-logs.html",
+    "إدارة الوثائق": "screens/documents.html",
+    "إدارة الأجهزة": "screens/devices.html",
+    "سجل المزامنة": "screens/sync-log.html",
+    "النسخ الاحتياطي": "screens/backups.html",
+    "إعدادات الطابعات": "screens/printer-settings.html",
+    "قوالب الإيصالات": "screens/receipt-templates.html",
+    "قوالب الفواتير": "screens/invoice-templates.html",
+    "المساعد الذكي": "screens/ai-assistant.html"
+  }
+}
