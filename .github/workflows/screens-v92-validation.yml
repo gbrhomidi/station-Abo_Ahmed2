@@ -267,29 +267,56 @@ jobs:
           SIZE="$(stat -c%s "$APK")"
           echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
           echo "APK size: $SIZE bytes"
-          if [ "$SIZE" -gt 14000000 ]; then
-            echo "::error::Optimized V92 Release APK exceeds the strict 14,000,000-byte limit."
-            exit 1
-          fi
+
+          # Publish the verified, correctly signed candidate even when it is
+          # above the size gate. This keeps a usable install candidate available
+          # while preserving a failing CI gate until the <=14,000,000 target is met.
           mkdir -p release-artifact
-          cp "$APK" release-artifact/Screens_V92_Release.apk
-          (cd release-artifact && sha256sum Screens_V92_Release.apk > SHA256SUMS.txt)
+          cp "$APK" release-artifact/Screens_V92_Release_Candidate.apk
+          (cd release-artifact && sha256sum Screens_V92_Release_Candidate.apk > SHA256SUMS.txt)
           (cd release-artifact && sha256sum --check SHA256SUMS.txt)
+
+          # Produce a diagnostic APK contents inventory to identify the largest
+          # packaged entries before attempting further size reductions.
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n1)"
+          if [ -n "$APKANALYZER" ]; then
+            "$APKANALYZER" apk file-size "$APK" > release-artifact/apk-file-size.txt || true
+            "$APKANALYZER" files list "$APK" > release-artifact/apk-files-list.txt || true
+          fi
+
           {
-            echo "## Optimized V92 Release APK"
+            echo "## Optimized V92 Release APK candidate"
             echo "- Size: $SIZE bytes"
             echo "- Limit: 14,000,000 bytes"
             echo "- Signature: verified"
             echo "- SHA-256: generated and verified"
+            if [ "$SIZE" -gt 14000000 ]; then
+              echo "- Status: candidate uploaded for install validation; size gate FAILED."
+            else
+              echo "- Status: size gate PASSED."
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload optimized V92 Release APK
+      - name: Upload signed V92 Release candidate and size diagnostics
+        if: always() && hashFiles('release-artifact/Screens_V92_Release_Candidate.apk') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Screens_V92_Release_APK
+          name: Screens_V92_Release_Candidate
           path: |
-            release-artifact/Screens_V92_Release.apk
+            release-artifact/Screens_V92_Release_Candidate.apk
             release-artifact/SHA256SUMS.txt
-          if-no-files-found: error
+            release-artifact/apk-file-size.txt
+            release-artifact/apk-files-list.txt
+          if-no-files-found: warn
           compression-level: 0
           retention-days: 7
+
+      - name: Enforce maximum Release APK size of 14 MB
+        shell: bash
+        run: |
+          set -euo pipefail
+          SIZE="$(stat -c%s app/build/outputs/apk/release/app-release.apk)"
+          if [ "$SIZE" -gt 14000000 ]; then
+            echo "::error::Release APK is $SIZE bytes; required maximum is 14,000,000 bytes."
+            exit 1
+          fi
