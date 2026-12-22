@@ -36,7 +36,7 @@ class MainActivityEmployeePaymentsPermissionTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         helper = DatabaseHelper.getInstance(context)
         val sqlDb = helper.writableDatabase
-        assertEquals("V91 migration must be active", 91, sqlDb.version)
+        assertEquals("V92 migration must be active", 92, sqlDb.version)
         val roleCode = sqlDb.rawQuery(
             "SELECT role_code FROM roles WHERE id=4 AND is_active=1 AND is_deleted=0", null
         ).use { c -> require(c.moveToFirst()) { "Seeded CASHIER role id=4 must exist" }; c.getString(0) }

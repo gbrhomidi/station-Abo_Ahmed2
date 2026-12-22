@@ -36,7 +36,7 @@ class MainActivityDocumentsPermissionTest {
         context.deleteDatabase(DatabaseHelper.DATABASE_NAME)
         helper = DatabaseHelper.getInstance(context)
         val sqlDb = helper.writableDatabase
-        assertEquals("V91 migration must be active", 91, sqlDb.version)
+        assertEquals("V92 migration must be active", 92, sqlDb.version)
         val codes = listOf("documents.read", "documents.create", "documents.update", "documents.delete")
         codes.forEach { code ->
             assertEquals("V88 must seed exactly one active $code", 1,

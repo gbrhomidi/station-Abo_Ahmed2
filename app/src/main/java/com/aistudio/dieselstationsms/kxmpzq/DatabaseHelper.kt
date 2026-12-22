@@ -100,7 +100,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         private const val TAG = "DatabaseHelper"
         private const val DB_NAME = "diesel_station.db"
         const val DATABASE_NAME = DB_NAME
-        const val VERSION = 91
+        const val VERSION = 92
         private const val REVERSIBLE_LEGACY_RETURN_REFERENCE_TYPE = "legacy_return"
 
         private const val HASH_ITERATIONS = 10000
@@ -323,6 +323,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         db.beginTransaction()
         try {
             createAllTables(db)
+            migrateV91ToV92(db)
             ensureAuditLogsAppendOnly(db)
             ensureDriverPerformanceSchema(db)
             ensureFleetSchema(db)
@@ -467,6 +468,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                     88 -> migrateToV89(db)
                     89 -> migrateToV90(db)
                     90 -> migrateToV91(db)
+                    91 -> migrateV91ToV92(db)
                 }
             }
             // V64 repairs Fleet schema for every legacy database, including installations already at V63.
@@ -511,6 +513,54 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             db.setTransactionSuccessful()
         } finally {
             db.endTransaction()
+        }
+    }
+
+
+    /** V91 -> V92: additive, idempotent screen Arabic label and canonical module catalogue. */
+    private fun migrateV91ToV92(db: SQLiteDatabase) {
+        val hasArabicName = db.rawQuery("PRAGMA table_info(screens)", null).use { cursor ->
+            val nameIndex = cursor.getColumnIndex("name")
+            var found = false
+            while (cursor.moveToNext()) {
+                if (nameIndex >= 0 && cursor.getString(nameIndex).equals("screen_name_ar", ignoreCase = true)) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+        if (!hasArabicName) db.execSQL("ALTER TABLE screens ADD COLUMN screen_name_ar TEXT DEFAULT NULL")
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS modules (
+                module_key TEXT PRIMARY KEY NOT NULL,
+                module_name_ar TEXT NOT NULL,
+                module_name_en TEXT,
+                is_active INTEGER NOT NULL DEFAULT 1,
+                sort_order INTEGER NOT NULL DEFAULT 0
+            )
+        """.trimIndent())
+        val canonicalModules = listOf(
+            "security" to "الأمان والمصادقة", "admin" to "الإدارة الأساسية",
+            "parties" to "الأطراف والعملاء", "vehicles" to "المركبات والسائقين",
+            "products" to "المنتجات والوقود", "tanks" to "الخزانات والمضخات",
+            "inventory" to "المخزون والمستودعات", "sales" to "المبيعات والورديات",
+            "finance" to "المالية والحسابات", "hr" to "الموارد البشرية",
+            "assets" to "الأصول والصيانة", "notifications" to "الإشعارات والرسائل",
+            "reports" to "التقارير والتحليلات", "system" to "النظام والسجلات",
+            "sync" to "المزامنة والنسخ الاحتياطي", "printing" to "الطباعة والقوالب",
+            "ai" to "المساعد الذكي"
+        )
+        canonicalModules.forEachIndexed { index, (key, arabicName) ->
+            val values = ContentValues().apply {
+                put("module_key", key)
+                put("module_name_ar", arabicName)
+                // No authoritative English label exists in fallbackSidebarData; retain the stable key.
+                put("module_name_en", key)
+                put("is_active", 1)
+                put("sort_order", index)
+            }
+            db.insertWithOnConflict("modules", null, values, SQLiteDatabase.CONFLICT_IGNORE)
         }
     }
 
@@ -4356,6 +4406,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 uuid TEXT UNIQUE NOT NULL,
                 screen_name TEXT UNIQUE NOT NULL,
+                screen_name_ar TEXT DEFAULT NULL,
                 module TEXT,
                 description TEXT,
                 is_active INTEGER DEFAULT 1,
@@ -18398,7 +18449,7 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         dbLock.lock()
         return try {
             readableDatabase.rawQuery(
-                "SELECT id, uuid, screen_name, module, description, is_active, archived, created_at FROM screens WHERE archived = 0 ORDER BY id",
+                "SELECT id, uuid, screen_name, screen_name_ar, module, description, is_active, archived, created_at FROM screens WHERE archived = 0 ORDER BY id",
                 null
             ).use { cursor -> cursorToJsonArray(cursor) }
         } finally { dbLock.unlock() }
@@ -18408,7 +18459,16 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
         dbLock.lock()
         return try {
             readableDatabase.rawQuery(
-                "SELECT module AS module_name, COUNT(*) AS screen_count, 1 AS is_active FROM screens WHERE archived = 0 GROUP BY module ORDER BY module",
+                """
+                SELECT m.module_key, m.module_key AS module_name, m.module_name_ar,
+                       m.module_name_en, m.is_active, m.sort_order,
+                       COUNT(s.id) AS screen_count
+                FROM modules m
+                LEFT JOIN screens s ON s.module = m.module_key AND s.archived = 0
+                WHERE m.is_active = 1
+                GROUP BY m.module_key, m.module_name_ar, m.module_name_en, m.is_active, m.sort_order
+                ORDER BY m.sort_order, m.module_key
+                """.trimIndent(),
                 null
             ).use { cursor -> cursorToJsonArray(cursor) }
         } finally { dbLock.unlock() }
@@ -18420,6 +18480,10 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             val values = ContentValues().apply {
                 put("uuid", UUID.randomUUID().toString())
                 put("screen_name", data.optString("screen_name").trim())
+                val arabicScreenName = data.optString("screen_name_ar").trim()
+                if (data.has("screen_name_ar") && !data.isNull("screen_name_ar") && arabicScreenName.isNotEmpty()) {
+                    put("screen_name_ar", arabicScreenName)
+                } else putNull("screen_name_ar")
                 put("module", data.optString("module").trim())
                 put("description", data.optString("description").trim())
                 put("is_active", if (data.optInt("is_active", 1) == 1) 1 else 0)
@@ -18440,6 +18504,11 @@ class DatabaseHelper private constructor(context: Context) : SQLiteOpenHelper(co
             require(id > 0) { "معرف الشاشة غير صالح" }
             val values = ContentValues().apply {
                 if (data.has("screen_name")) put("screen_name", data.optString("screen_name").trim())
+                if (data.has("screen_name_ar")) {
+                    val arabicScreenName = data.optString("screen_name_ar").trim()
+                    if (data.isNull("screen_name_ar") || arabicScreenName.isEmpty()) putNull("screen_name_ar")
+                    else put("screen_name_ar", arabicScreenName)
+                }
                 if (data.has("module")) put("module", data.optString("module").trim())
                 if (data.has("description")) put("description", data.optString("description").trim())
                 if (data.has("is_active")) put("is_active", if (data.optInt("is_active") == 1) 1 else 0)

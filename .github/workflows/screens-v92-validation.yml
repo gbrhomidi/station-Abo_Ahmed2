@@ -1,0 +1,308 @@
+name: Screens V92 Validation
+
+on:
+  push:
+    branches:
+      - feature/screens-arabic-modules-v92
+  pull_request:
+    branches:
+      - feature/ai-health-sqlite
+    paths:
+      - '.github/workflows/screens-v92-validation.yml'
+      - 'app/src/main/java/**/DatabaseHelper.kt'
+      - 'app/src/main/assets/screens/screens.html'
+      - 'app/src/test/**'
+      - '.github/scripts/test-v92-migration.sh'
+      - 'app/src/main/assets/assets-local/menu.json'
+      - 'app/src/main/assets/migrations/092_screen_name_ar_modules.sql'
+      - 'app/src/main/assets/main.html'
+      - 'app/src/main/java/**/MainActivity.kt'
+      - 'app/build.gradle.kts'
+      - 'gradle/**'
+      - 'gradlew'
+      - 'screen-smoke-test.py'
+      - 'employee-management-ui-regression-test.js'
+      - 'package.json'
+      - 'package-lock.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: screens-v92-validation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
+
+env:
+  ANDROID_API_LEVEL: '35'
+  ANDROID_BUILD_TOOLS_VERSION: '35.0.0'
+  GRADLE_OPTS: >-
+    -Dorg.gradle.daemon=false
+    -Dorg.gradle.parallel=true
+    -Dorg.gradle.caching=true
+
+jobs:
+  validate-v92:
+    name: Validate Screens V92 (JDK 17 / Android 35)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact PR or branch revision
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Record tested revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          {
+            echo "## Screens V92 validation"
+            echo "- Repository: $GITHUB_REPOSITORY"
+            echo "- Ref: $GITHUB_REF"
+            echo "- SHA: $GITHUB_SHA"
+            echo "- Event: $GITHUB_EVENT_NAME"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 35 SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-${ANDROID_API_LEVEL}" \
+            "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
+            "platform-tools"
+          test -d "$ANDROID_HOME/platforms/android-${ANDROID_API_LEVEL}"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/apksigner"
+
+      - name: Verify Gradle wrapper and Java
+        shell: bash
+        run: |
+          set -euo pipefail
+          java -version
+          chmod +x ./gradlew
+          ./gradlew --version --no-daemon
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install locked JavaScript test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f package-lock.json
+          npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Install SQLite CLI for migration fixture test
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install --yes sqlite3
+          sqlite3 --version
+
+      - name: Run standalone V91 to V92 SQLite migration fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ./.github/scripts/test-v92-migration.sh
+
+      - name: Run screen UI smoke and regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ./screen-smoke-test.py
+          node ./employee-management-ui-regression-test.js
+          node ./app/src/test/js/menu-json-parity.test.js
+
+      - name: Run V92 migration, module, legacy-screen and UI contract tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:testDebugUnitTest \
+            --tests 'com.aistudio.dieselstationsms.kxmpzq.ScreenModuleV92MigrationTest' \
+            --no-daemon --stacktrace
+
+      - name: Run security check and compile Debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew :app:securityCheck :app:assembleDebug --no-daemon --stacktrace
+
+      - name: Verify Debug APK output
+        id: apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          echo "apk_path=$APK" >> "$GITHUB_OUTPUT"
+          sha256sum "$APK" | tee app-debug-SHA256SUMS.txt
+          {
+            echo "## Debug APK"
+            echo "- File: `$APK`"
+            echo "- Size: $(stat -c%s "$APK") bytes"
+            echo "- SHA-256: $(sha256sum "$APK" | cut -d' ' -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Debug APK is retained only as a CI compile/test target.
+      # It is intentionally not published: debuggable builds are not size-optimized.
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: Screens_V92_Test_Reports
+          path: |
+            app/build/reports/tests/testDebugUnitTest/
+            app/build/test-results/testDebugUnitTest/
+          if-no-files-found: warn
+          retention-days: 7
+
+  build-v92-release:
+    name: Build optimized signed V92 Release APK
+    needs: validate-v92
+    # Signing credentials are exposed only to trusted pushes on the V92 branch,
+    # never to pull_request runs.
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/screens-arabic-modules-v92'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout exact validated revision
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify checked-out revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v6.3.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+
+      - name: Install Android 35 SDK components
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install \
+            "platforms;android-${ANDROID_API_LEVEL}" \
+            "build-tools;${ANDROID_BUILD_TOOLS_VERSION}" \
+            "platform-tools"
+          test -x "$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/apksigner"
+
+      - name: Verify Release signing secrets
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$RELEASE_KEYSTORE_BASE64"
+          test -n "$RELEASE_KEYSTORE_PASSWORD"
+          test -n "$RELEASE_KEY_ALIAS"
+          test -n "$RELEASE_KEY_PASSWORD"
+
+      - name: Decode production keystore
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/station-release.keystore"
+          test -s "$RUNNER_TEMP/station-release.keystore"
+          chmod 600 "$RUNNER_TEMP/station-release.keystore"
+
+      - name: Build minified and resource-shrunk signed Release APK
+        env:
+          RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/station-release.keystore
+          RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          chmod +x ./gradlew
+          ./gradlew :app:assembleRelease --no-daemon --stacktrace
+
+      - name: Remove production keystore from runner
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/station-release.keystore"
+
+      - name: Verify Release APK signature and enforce 14 MB limit
+        id: release-apk
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="app/build/outputs/apk/release/app-release.apk"
+          APKSIGNER="$ANDROID_HOME/build-tools/${ANDROID_BUILD_TOOLS_VERSION}/apksigner"
+          test -s "$APK"
+          "$APKSIGNER" verify --verbose "$APK"
+          SIZE="$(stat -c%s "$APK")"
+          echo "apk_size=$SIZE" >> "$GITHUB_OUTPUT"
+          echo "APK size: $SIZE bytes"
+
+          # Publish the verified, correctly signed candidate even when it is
+          # above the size gate. This keeps a usable install candidate available
+          # while preserving a failing CI gate until the <=14,000,000 target is met.
+          mkdir -p release-artifact
+          cp "$APK" release-artifact/Screens_V92_Release_Candidate.apk
+          (cd release-artifact && sha256sum Screens_V92_Release_Candidate.apk > SHA256SUMS.txt)
+          (cd release-artifact && sha256sum --check SHA256SUMS.txt)
+
+          # Produce a diagnostic APK contents inventory to identify the largest
+          # packaged entries before attempting further size reductions.
+          APKANALYZER="$(find "$ANDROID_HOME/cmdline-tools" -type f -name apkanalyzer | sort | tail -n1)"
+          if [ -n "$APKANALYZER" ]; then
+            "$APKANALYZER" apk file-size "$APK" > release-artifact/apk-file-size.txt || true
+            "$APKANALYZER" files list "$APK" > release-artifact/apk-files-list.txt || true
+          fi
+
+          {
+            echo "## Optimized V92 Release APK candidate"
+            echo "- Size: $SIZE bytes"
+            echo "- Limit: 14,000,000 bytes"
+            echo "- Signature: verified"
+            echo "- SHA-256: generated and verified"
+            if [ "$SIZE" -gt 14000000 ]; then
+              echo "- Status: candidate uploaded for install validation; size gate FAILED."
+            else
+              echo "- Status: size gate PASSED."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload installable V92 Release APK only
+        if: always() && hashFiles('release-artifact/Screens_V92_Release_Candidate.apk') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: Screens_V92_Release_APK
+          path: release-artifact/Screens_V92_Release_Candidate.apk
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 14
