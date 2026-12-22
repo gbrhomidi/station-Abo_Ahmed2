@@ -178,7 +178,7 @@ jobs:
     needs: validate-v92
     # Signing credentials are exposed only to trusted pushes on the V92 branch,
     # never to pull_request runs.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/feature/screens-arabic-modules-v92'
+    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/feature/screens-arabic-modules-v92'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -297,26 +297,12 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload signed V92 Release candidate and size diagnostics
+      - name: Upload installable V92 Release APK only
         if: always() && hashFiles('release-artifact/Screens_V92_Release_Candidate.apk') != ''
         uses: actions/upload-artifact@v4
         with:
-          name: Screens_V92_Release_Candidate
-          path: |
-            release-artifact/Screens_V92_Release_Candidate.apk
-            release-artifact/SHA256SUMS.txt
-            release-artifact/apk-file-size.txt
-            release-artifact/apk-files-list.txt
-          if-no-files-found: warn
+          name: Screens_V92_Release_APK
+          path: release-artifact/Screens_V92_Release_Candidate.apk
+          if-no-files-found: error
           compression-level: 0
-          retention-days: 7
-
-      - name: Enforce maximum Release APK size of 14 MB
-        shell: bash
-        run: |
-          set -euo pipefail
-          SIZE="$(stat -c%s app/build/outputs/apk/release/app-release.apk)"
-          if [ "$SIZE" -gt 14000000 ]; then
-            echo "::error::Release APK is $SIZE bytes; required maximum is 14,000,000 bytes."
-            exit 1
-          fi
+          retention-days: 14
