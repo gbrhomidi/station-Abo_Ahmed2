@@ -1913,29 +1913,13 @@
                             <input type="text" class="form-input" id="screenName" placeholder="مثال: dashboard" required>
                         </div>
                         <div class="form-group">
+                            <label class="form-label" for="screenNameAr">اسم الشاشة بالعربية</label>
+                            <input type="text" class="form-input" id="screenNameAr" placeholder="الاسم العربي المعتمد (اختياري)">
+                        </div>
+                        <div class="form-group">
                             <label class="form-label" for="screenModule">الوحدة *</label>
                             <select class="form-input" id="screenModule" required>
                                 <option value="">اختر الوحدة</option>
-                                <option value="users">المستخدمين</option>
-                                <option value="reports">التقارير</option>
-                                <option value="settings">الإعدادات</option>
-                                <option value="permissions">الصلاحيات</option>
-                                <option value="inventory">المخزون</option>
-                                <option value="finance">المالية</option>
-                                <option value="parties">الجهات</option>
-                                <option value="sales">المبيعات</option>
-                                <option value="tanks">الخزانات</option>
-                                <option value="pumps">المضخات</option>
-                                <option value="vehicles">المركبات</option>
-                                <option value="drivers">السائقين</option>
-                                <option value="employees">الموظفين</option>
-                                <option value="maintenance">الصيانة</option>
-                                <option value="sms">الرسائل القصيرة</option>
-                                <option value="notifications">الإشعارات</option>
-                                <option value="audit">التدقيق</option>
-                                <option value="backup">النسخ الاحتياطي</option>
-                                <option value="sync">المزامنة</option>
-                                <option value="ai">الذكاء الاصطناعي</option>
                             </select>
                         </div>
                     </div>
@@ -2087,7 +2071,10 @@
                         <h4 class="screen-section-title"><i class="fas fa-layer-group" aria-hidden="true"></i>بيانات الشاشة</h4>
                         <div class="screen-grid">
                             <div class="form-group"><label class="form-label" for="modalScreenName">اسم الشاشة *</label><input type="text" class="form-input" id="modalScreenName" placeholder="مثال: dashboard" required></div>
-                            <div class="form-group"><label class="form-label" for="modalScreenModule">الوحدة *</label><select class="form-input" id="modalScreenModule" required><option value="">اختر الوحدة</option><option value="users">المستخدمين</option><option value="reports">التقارير</option><option value="settings">الإعدادات</option><option value="permissions">الصلاحيات</option><option value="inventory">المخزون</option><option value="finance">المالية</option><option value="parties">الجهات</option><option value="sales">المبيعات</option><option value="tanks">الخزانات</option><option value="pumps">المضخات</option><option value="vehicles">المركبات</option><option value="drivers">السائقين</option><option value="employees">الموظفين</option><option value="maintenance">الصيانة</option><option value="sms">الرسائل القصيرة</option><option value="notifications">الإشعارات</option><option value="audit">التدقيق</option><option value="backup">النسخ الاحتياطي</option><option value="sync">المزامنة</option><option value="ai">الذكاء الاصطناعي</option></select></div>
+                            <div class="form-group"><label class="form-label" for="modalScreenNameAr">اسم الشاشة بالعربية</label><input type="text" class="form-input" id="modalScreenNameAr" placeholder="الاسم العربي المعتمد (اختياري)"></div>
+                            <div class="form-group"><label class="form-label" for="modalScreenModule">الوحدة *</label><select class="form-input" id="modalScreenModule" required>
+                                <option value="">اختر الوحدة</option>
+                            </select></div>
                             <div class="form-group"><label class="form-label" for="modalScreenUuid">UUID</label><input type="text" class="form-input readonly-field" id="modalScreenUuid" readonly></div>
                             <div class="form-group"><label class="form-label" for="modalScreenCreatedAt">تاريخ الإنشاء</label><input type="text" class="form-input readonly-field" id="modalScreenCreatedAt" readonly></div>
                             <div class="form-group full-width"><label class="form-label" for="modalScreenDescription">الوصف</label><input type="text" class="form-input" id="modalScreenDescription" placeholder="وصف الشاشة ووظيفتها"></div>
@@ -2414,6 +2401,7 @@
                     allPermissions = Array.isArray(permissionsRes.data) ? permissionsRes.data : [];
                     renderScreensTable();
                     renderModulesTable();
+                    populateModuleSelects('both');
                     populateScreenSelectForPermissions();
                 } catch (e) {
                     allScreens = [];
@@ -2421,6 +2409,7 @@
                     allPermissions = [];
                     renderScreensTable();
                     renderModulesTable();
+                    populateModuleSelects('both');
                     populateScreenSelectForPermissions();
                     showToast(e.error || e.message || 'فشل تحميل البيانات من قاعدة البيانات', 'error');
                 } finally {
@@ -2454,8 +2443,8 @@
                 } else {
                     tbody.innerHTML = pageItems.map((s, idx) => {
                         const id = s.id || s.screen_id;
-                        const name = s.screen_name || '---';
-                        const module = s.module || '---';
+                        const name = getScreenDisplayName(s) || '---';
+                        const module = getModuleDisplayName(s.module) || '---';
                         const description = s.description || '---';
                         const isActive = s.is_active !== undefined ? s.is_active : true;
                         const statusClass = getStatusClass(isActive ? 'active' : 'inactive');
@@ -2567,6 +2556,36 @@
                 }
             }
 
+            function populateModuleSelects(target = 'both', selectedValue) {
+                const modules = Array.isArray(allModules) ? allModules : [];
+                const sorted = [...modules].sort((a, b) =>
+                    getModuleDisplayName(a).localeCompare(getModuleDisplayName(b), 'ar')
+                );
+                const buildOptions = current => {
+                    let html = '<option value="">اختر الوحدة</option>';
+                    sorted.forEach(module => {
+                        const key = module.module_key || module.module_name;
+                        if (!key) return;
+                        const name = getModuleDisplayName(module);
+                        const selected = String(current || '') === String(key) ? ' selected' : '';
+                        html += `<option value="${escapeHtml(key)}"${selected}>${escapeHtml(name)}</option>`;
+                    });
+                    if (current && !sorted.some(module =>
+                        String(module.module_key || module.module_name) === String(current))) {
+                        html += `<option value="${escapeHtml(current)}" selected disabled>⚠ ${escapeHtml(current)} (وحدة غير مسجلة)</option>`;
+                    }
+                    return html;
+                };
+                const addSel = document.getElementById('screenModule');
+                const modalSel = document.getElementById('modalScreenModule');
+                if (target === 'add' || target === 'both') {
+                    if (addSel) addSel.innerHTML = buildOptions(target === 'add' && selectedValue !== undefined ? selectedValue : addSel.value);
+                }
+                if (target === 'edit' || target === 'both') {
+                    if (modalSel) modalSel.innerHTML = buildOptions(target === 'edit' && selectedValue !== undefined ? selectedValue : modalSel.value);
+                }
+            }
+
             /* ============================================================
                11. Modules Table
                ============================================================ */
@@ -2580,8 +2599,9 @@
                 document.getElementById('modulesCount').textContent = allModules.length;
 
                 tbody.innerHTML = allModules.map((m, idx) => {
-                    const name = m.module_name || m.name || '---';
-                    const screenCount = m.screen_count || 0;
+                    const name = m.module_name_ar || m.name_ar || m.module_name || m.name || '---';
+                    const rawCount = Number(m.screen_count);
+                    const screenCount = Number.isFinite(rawCount) && rawCount >= 0 ? rawCount : 0;
                     const isActive = m.is_active !== undefined ? m.is_active : true;
                     const statusClass = getStatusClass(isActive ? 'active' : 'inactive');
                     const statusLabel = getStatusLabel(isActive ? 'active' : 'inactive');
@@ -2602,6 +2622,7 @@
                     if (!res.success) throw new Error(res.error || res.message || 'فشل تحميل الوحدات');
                     allModules = Array.isArray(res.data) ? res.data : [];
                     renderModulesTable();
+                    populateModuleSelects('both');
                     showToast('✅ تم تحديث الوحدات', 'success');
                 } catch (e) {
                     showToast(e.error || e.message || 'فشل تحميل الوحدات', 'error');
@@ -2611,14 +2632,41 @@
             /* ============================================================
                12. Screen Permissions Tab – REAL grant/revoke from SQLite
                ============================================================ */
+            function getScreenDisplayName(screen) {
+                if (!screen) return 'شاشة';
+                const arabicName = String(screen.screen_name_ar || '').trim();
+                return arabicName || String(screen.screen_name || 'شاشة').trim();
+            }
+
+            function getModuleDisplayName(module) {
+                if (module && typeof module === 'object') {
+                    return String(module.module_name_ar || module.module_name_en ||
+                        module.module_name || module.module_key || '').trim();
+                }
+                const key = String(module || '').trim();
+                const record = (Array.isArray(allModules) ? allModules : []).find(item =>
+                    String(item.module_key || item.module_name || '') === key
+                );
+                return record ? String(record.module_name_ar || record.module_name_en ||
+                    record.module_name || record.module_key || key).trim() : key;
+            }
+
             function populateScreenSelectForPermissions() {
                 const select = document.getElementById('screenForPermissionList');
                 if (!select) return;
+                const selectedId = String(select.value || currentSelectedScreenId || '');
+                const screens = Array.isArray(allScreens) ? allScreens : [];
+                const sorted = [...screens].sort((a, b) =>
+                    getScreenDisplayName(a).localeCompare(getScreenDisplayName(b), 'ar')
+                );
                 select.innerHTML = '<option value="">-- اختر شاشة --</option>';
-                allScreens.forEach(s => {
+                sorted.forEach(screen => {
+                    const id = screen.id || screen.screen_id;
+                    if (id === undefined || id === null) return;
                     const opt = document.createElement('option');
-                    opt.value = s.id || s.screen_id;
-                    opt.textContent = s.screen_name || s.module || 'شاشة';
+                    opt.value = String(id);
+                    opt.textContent = getScreenDisplayName(screen);
+                    if (selectedId && String(id) === selectedId) opt.selected = true;
                     select.appendChild(opt);
                 });
             }
@@ -2940,7 +2988,8 @@
                 document.getElementById('screenModalTitle').innerHTML = '<i class="fas fa-edit" aria-hidden="true"></i> تعديل شاشة';
                 document.getElementById('editScreenId').value = id;
                 setScreenField('modalScreenName', screen.screen_name || '');
-                setScreenField('modalScreenModule', screen.module || '');
+                setScreenField('modalScreenNameAr', screen.screen_name_ar || '');
+                populateModuleSelects('edit', screen.module || '');
                 setScreenField('modalScreenDescription', screen.description || '');
                 setScreenField('modalScreenUuid', screen.uuid || '');
                 setScreenField('modalScreenCreatedAt', screen.created_at || '');
@@ -2954,12 +3003,21 @@
                 const id = Number(document.getElementById('editScreenId').value || 0);
                 const data = {
                     screen_name: document.getElementById('modalScreenName').value.trim(),
+                    screen_name_ar: document.getElementById('modalScreenNameAr').value.trim() || null,
                     module: document.getElementById('modalScreenModule').value,
                     description: document.getElementById('modalScreenDescription').value.trim(),
                     is_active: document.getElementById('modalScreenIsActive').checked ? 1 : 0
                 };
                 if (!data.screen_name || !data.module) {
                     showToast('اسم الشاشة والوحدة مطلوبان', 'error');
+                    return;
+                }
+                const moduleKey = data.module;
+                const moduleExists = (Array.isArray(allModules) ? allModules : []).some(
+                    m => String(m.module_key || m.module_name) === String(moduleKey)
+                );
+                if (!moduleExists) {
+                    showToast('⚠️ الوحدة المختارة غير مسجلة في قاعدة البيانات', 'error');
                     return;
                 }
                 showLoading(true);
@@ -2978,6 +3036,7 @@
 
             function addNewScreen() {
                 document.getElementById('modalScreenName').value = document.getElementById('screenName').value;
+                document.getElementById('modalScreenNameAr').value = document.getElementById('screenNameAr').value;
                 document.getElementById('modalScreenModule').value = document.getElementById('screenModule').value;
                 document.getElementById('modalScreenDescription').value = document.getElementById('screenDescription').value;
                 document.getElementById('modalScreenIsActive').checked = document.getElementById('screenIsActive').checked;
@@ -3022,8 +3081,8 @@
                     title: '📋 تفاصيل الشاشة',
                     html: `
                         <div style="text-align:right;direction:rtl;font-size:0.9rem;line-height:1.8;">
-                            <strong>اسم الشاشة:</strong> ${escapeHtml(screen.screen_name || '---')}<br>
-                            <strong>الوحدة:</strong> ${escapeHtml(screen.module || '---')}<br>
+                            <strong>اسم الشاشة:</strong> ${escapeHtml(getScreenDisplayName(screen) || '---')}<br>
+                            <strong>الوحدة:</strong> ${escapeHtml(getModuleDisplayName(screen.module) || '---')}<br>
                             <strong>الوصف:</strong> ${escapeHtml(screen.description || '---')}<br>
                             <strong>الحالة:</strong> <span class="status-badge ${statusClass}">${statusLabel}</span><br>
                             <strong>تاريخ الإنشاء:</strong> ${screen.created_at || '---'}
@@ -3066,8 +3125,8 @@
                         html = screensReportTable(
                             ['الشاشة', 'الوحدة', 'الحالة', 'UUID', 'تاريخ الإنشاء'],
                             allScreens.map(screen => [
-                                screen.screen_name || '',
-                                screen.module || '',
+                                getScreenDisplayName(screen),
+                                getModuleDisplayName(screen.module),
                                 Number(screen.is_active) === 1 ? 'مفعلة' : 'غير مفعلة',
                                 screen.uuid || '',
                                 screen.created_at || ''
@@ -3080,7 +3139,7 @@
                         html = screensReportTable(
                             ['الوحدة', 'عدد الشاشات', 'الحالة'],
                             (Array.isArray(result.data) ? result.data : []).map(item => [
-                                item.module_name || '',
+                                getModuleDisplayName(item),
                                 item.screen_count || 0,
                                 Number(item.is_active) === 1 ? 'نشطة' : 'غير نشطة'
                             ])
@@ -3157,8 +3216,8 @@
 
             function exportData(format) {
                 const data = allScreens.map(s => ({
-                    'اسم الشاشة': s.screen_name || '',
-                    'الوحدة': s.module || '',
+                    'اسم الشاشة': getScreenDisplayName(s),
+                    'الوحدة': getModuleDisplayName(s.module),
                     'الوصف': s.description || '',
                     'الحالة': s.is_active ? 'مفعلة' : 'غير مفعلة',
                     'تاريخ الإنشاء': s.created_at || ''
@@ -3346,6 +3405,7 @@
                ============================================================ */
             window.loadAllData = loadAllData;
             window.renderScreensTable = renderScreensTable;
+            window.populateModuleSelects = populateModuleSelects;
             window.searchScreens = searchScreens;
             window.performSearch = performSearch;
             window.loadAllScreensData = loadAllScreensData;
